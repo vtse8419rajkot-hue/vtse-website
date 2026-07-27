@@ -1,0 +1,446 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { motion } from "framer-motion";
+import {
+  ShieldCheck, Truck, Wrench, Zap, Award, Heart, Leaf, Factory,
+  TrendingUp, Settings, Star, Quote, ArrowRight, MessageCircle, Cpu,
+} from "lucide-react";
+import { VTSE } from "@/lib/constants";
+import { Stars } from "./helpers";
+
+const TRUST_BADGES = [
+  { icon: Award, value: "25+", label: "Years Experience", color: "text-teal-600" },
+  { icon: Truck, value: "500+", label: "Machines Installed", color: "text-amber-600" },
+  { icon: ShieldCheck, value: "1-Year", label: "Warranty", color: "text-teal-600" },
+  { icon: Wrench, value: "Free", label: "Installation & Demo", color: "text-amber-600" },
+];
+
+const WHY_VTSE = [
+  { icon: ShieldCheck, title: "1-Year Warranty", desc: "Comprehensive warranty on all machines with 2-year motor warranty on select models." },
+  { icon: Zap, title: "40% Energy Saving", desc: "Engineered for maximum efficiency, reducing your operating costs significantly." },
+  { icon: Heart, title: "Lifetime Service", desc: "We don't just sell machines — we support them for life with genuine spare parts." },
+  { icon: Leaf, title: "SS 304 Grade", desc: "Food-grade stainless steel construction for hygiene, durability, and corrosion resistance." },
+  { icon: Factory, title: "Made in India", desc: "Proudly manufactured in Rajkot, supporting Make in India with world-class quality." },
+  { icon: Award, title: "ISO 9001:2015", desc: "Certified quality management system ensuring consistent excellence in every machine." },
+];
+
+const SPECS = [
+  { icon: Zap, value: "40%", label: "Energy Savings", desc: "Optimized designs reduce power consumption by up to 40%." },
+  { icon: ShieldCheck, value: "SS 304", label: "Food Grade Steel", desc: "Premium stainless steel for maximum hygiene and longevity." },
+  { icon: Wrench, value: "2-Year", label: "Motor Warranty", desc: "Extended motor warranty on select high-performance machines." },
+  { icon: Heart, value: "Lifetime", label: "Service Support", desc: "Lifetime service and genuine spare parts availability." },
+];
+
+const ABOUT_STATS = [
+  { value: "25+", label: "Years of Excellence" },
+  { value: "500+", label: "Machines Installed" },
+  { value: "70+", label: "Machine Models" },
+  { value: "100%", label: "SS 304 Construction" },
+];
+
+export function TrustBadges() {
+  return (
+    <section className="py-10 bg-white border-y border-teal-100">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+          {TRUST_BADGES.map((b, i) => {
+            const Icon = b.icon;
+            return (
+              <motion.div
+                key={b.label}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.4, delay: i * 0.1 }}
+                className="flex items-center gap-3 p-4 rounded-xl bg-gradient-to-br from-teal-50/50 to-transparent border border-teal-100/50"
+              >
+                <div className="w-12 h-12 rounded-xl bg-teal-600/10 flex items-center justify-center shrink-0">
+                  <Icon className={`w-6 h-6 ${b.color}`} />
+                </div>
+                <div>
+                  <div className="text-xl font-bold text-slate-900">{b.value}</div>
+                  <div className="text-xs text-slate-500">{b.label}</div>
+                </div>
+              </motion.div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function WhyVTSE() {
+  return (
+    <section id="why-vtse" className="py-16 sm:py-24 bg-background scroll-mt-20">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        <div className="text-center mb-12">
+          <span className="inline-block px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-xs font-semibold uppercase tracking-wide mb-3">
+            Why Choose VTSE
+          </span>
+          <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 mb-3">
+            Built Different. Built to Last.
+          </h2>
+          <p className="text-slate-500 max-w-2xl mx-auto">
+            Six reasons why 500+ businesses trust VTSE for their commercial
+            kitchen and food processing needs.
+          </p>
+        </div>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {WHY_VTSE.map((item, i) => {
+            const Icon = item.icon;
+            return (
+              <motion.div
+                key={item.title}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: "-50px" }}
+                transition={{ duration: 0.4, delay: (i % 3) * 0.1 }}
+                className="group p-6 rounded-2xl bg-card border border-border hover:border-teal-500/40 hover:shadow-lg transition-all"
+              >
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-teal-600 to-teal-700 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                  <Icon className="w-7 h-7 text-white" />
+                </div>
+                <h3 className="font-bold text-slate-900 text-lg mb-2">{item.title}</h3>
+                <p className="text-slate-500 text-sm leading-relaxed">{item.desc}</p>
+              </motion.div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function SpecsShowcase() {
+  return (
+    <section className="py-16 sm:py-24 bg-teal-gradient relative overflow-hidden">
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(212,175,55,0.1),transparent_60%)]" />
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 relative">
+        <div className="text-center mb-12">
+          <span className="inline-block px-3 py-1 rounded-full bg-white/10 text-amber-300 text-xs font-semibold uppercase tracking-wide mb-3">
+            Specifications That Matter
+          </span>
+          <h2 className="text-3xl sm:text-4xl font-bold text-white mb-3">
+            Engineering Excellence in Every Detail
+          </h2>
+        </div>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {SPECS.map((s, i) => {
+            const Icon = s.icon;
+            return (
+              <motion.div
+                key={s.label}
+                initial={{ opacity: 0, scale: 0.9 }}
+                whileInView={{ opacity: 1, scale: 1 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.4, delay: i * 0.1 }}
+                className="p-6 rounded-2xl bg-white/10 backdrop-blur border border-white/15 text-center"
+              >
+                <Icon className="w-10 h-10 text-amber-300 mx-auto mb-3" />
+                <div className="text-3xl font-bold text-gold-gradient mb-1">{s.value}</div>
+                <div className="text-white font-semibold text-sm mb-2">{s.label}</div>
+                <p className="text-teal-100/70 text-xs">{s.desc}</p>
+              </motion.div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function CertificatesSection({ certificates }: { certificates: any[] }) {
+  return (
+    <section className="py-16 sm:py-24 bg-background">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        <div className="text-center mb-12">
+          <span className="inline-block px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-xs font-semibold uppercase tracking-wide mb-3">
+            Certifications
+          </span>
+          <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 mb-3">
+            Certified Quality You Can Trust
+          </h2>
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+          {certificates.map((c, i) => (
+            <motion.div
+              key={c.id}
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.4, delay: i * 0.1 }}
+              className="p-6 rounded-2xl bg-card border border-border text-center hover:shadow-lg transition-all"
+            >
+              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center">
+                <Award className="w-8 h-8 text-white" />
+              </div>
+              <h3 className="font-bold text-slate-900 text-sm mb-1">{c.title}</h3>
+              <p className="text-slate-500 text-xs">{c.description}</p>
+              <p className="text-teal-600 text-[10px] font-medium mt-2 uppercase tracking-wide">
+                {c.issuer} • {c.date}
+              </p>
+            </motion.div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function AboutSection() {
+  return (
+    <section id="about" className="py-16 sm:py-24 bg-gradient-to-b from-background to-teal-50/30 scroll-mt-20">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        <div className="grid lg:grid-cols-2 gap-10 lg:gap-16 items-center">
+          <motion.div
+            initial={{ opacity: 0, x: -30 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.5 }}
+            className="relative"
+          >
+            <div className="relative aspect-[4/3] rounded-3xl overflow-hidden shadow-2xl">
+              <Image
+                src="/images/about-factory.jpg"
+                alt="VTSE Manufacturing Facility"
+                fill
+                className="object-cover"
+                sizes="(max-width: 1024px) 100vw, 50vw"
+              />
+            </div>
+            <div className="absolute -bottom-6 -right-6 bg-gradient-to-br from-teal-600 to-teal-700 text-white p-6 rounded-2xl shadow-xl hidden sm:block">
+              <div className="text-3xl font-bold">25+</div>
+              <div className="text-teal-100 text-sm">Years of Manufacturing Excellence</div>
+            </div>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, x: 30 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.5 }}
+          >
+            <span className="inline-block px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-xs font-semibold uppercase tracking-wide mb-3">
+              About VTSE
+            </span>
+            <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 mb-4">
+              Vishvakarma Techno Steel Equipments
+            </h2>
+            <p className="text-slate-600 leading-relaxed mb-4">
+              Based in Rajkot, Gujarat — India's engineering hub — VTSE has been
+              manufacturing premium commercial kitchen equipments and food
+              processing machinery for over 25 years. We are an ISO 9001:2015
+              certified company committed to quality, durability, and customer
+              satisfaction.
+            </p>
+            <p className="text-slate-600 leading-relaxed mb-6">
+              With 500+ machines installed across India and abroad, we combine
+              traditional craftsmanship with modern engineering to deliver
+              equipment that stands the test of time. Every machine is built with
+              SS 304 food-grade stainless steel and backed by lifetime service.
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+              {ABOUT_STATS.map((s) => (
+                <div key={s.label} className="text-center sm:text-left">
+                  <div className="text-2xl sm:text-3xl font-bold text-teal-700">{s.value}</div>
+                  <div className="text-xs text-slate-500">{s.label}</div>
+                </div>
+              ))}
+            </div>
+            <a
+              href="#contact"
+              className="inline-flex items-center gap-2 bg-teal-600 text-white font-semibold px-6 py-3 rounded-xl hover:bg-teal-700 transition-colors"
+            >
+              Get in Touch <ArrowRight size={18} />
+            </a>
+          </motion.div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function ClientsSection({ clients }: { clients: any[] }) {
+  return (
+    <section className="py-16 sm:py-20 bg-white border-y border-teal-100">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        <div className="text-center mb-10">
+          <span className="inline-block px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-xs font-semibold uppercase tracking-wide mb-3">
+            Valuable Clients
+          </span>
+          <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 mb-3">
+            Trusted by 500+ Businesses
+          </h2>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+          {clients.map((c, i) => (
+            <motion.div
+              key={c.id}
+              initial={{ opacity: 0, scale: 0.9 }}
+              whileInView={{ opacity: 1, scale: 1 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.3, delay: i * 0.05 }}
+              className="p-4 rounded-xl bg-slate-50 border border-slate-100 text-center hover:shadow-md transition-all"
+            >
+              <div className="w-12 h-12 mx-auto mb-2 rounded-lg bg-teal-gradient flex items-center justify-center text-white font-bold text-lg">
+                {c.companyName.charAt(0)}
+              </div>
+              <p className="text-xs font-semibold text-slate-700 line-clamp-2">{c.companyName}</p>
+              <p className="text-[10px] text-slate-400 mt-0.5">{c.industry}</p>
+            </motion.div>
+          ))}
+        </div>
+        <div className="text-center mt-8">
+          <Link href="/clients" className="text-sm font-semibold text-teal-700 hover:underline">
+            View all clients →
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function TestimonialsSection({ reviews }: { reviews: any[] }) {
+  return (
+    <section className="py-16 sm:py-24 bg-gradient-to-b from-teal-50/30 to-background">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        <div className="text-center mb-12">
+          <span className="inline-block px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-xs font-semibold uppercase tracking-wide mb-3">
+            Testimonials
+          </span>
+          <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 mb-3">
+            What Our Customers Say
+          </h2>
+          <p className="text-slate-500 max-w-2xl mx-auto">
+            Real reviews from businesses that trust VTSE equipment.
+          </p>
+        </div>
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {reviews.slice(0, 6).map((r, i) => (
+            <motion.div
+              key={r.id}
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.4, delay: (i % 3) * 0.1 }}
+              className="p-6 rounded-2xl bg-card border border-border relative"
+            >
+              <Quote className="absolute top-4 right-4 w-8 h-8 text-teal-100" />
+              <Stars rating={r.displayRating} size={16} />
+              <p className="text-slate-600 text-sm leading-relaxed my-4 relative z-10">
+                "{r.reviewText}"
+              </p>
+              <div className="flex items-center gap-3 pt-4 border-t border-border">
+                <div className="w-10 h-10 rounded-full bg-teal-gradient flex items-center justify-center text-white font-bold">
+                  {r.customerName.charAt(0)}
+                </div>
+                <div>
+                  <div className="font-semibold text-slate-900 text-sm">{r.customerName}</div>
+                  <div className="text-xs text-slate-500">{r.companyName} • {r.city}</div>
+                </div>
+              </div>
+            </motion.div>
+          ))}
+        </div>
+        <div className="text-center mt-8">
+          <Link href="/reviews" className="text-sm font-semibold text-teal-700 hover:underline">
+            Read all reviews →
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function AICtaSection() {
+  return (
+    <section className="py-16 sm:py-20 bg-slate-900 relative overflow-hidden">
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(13,107,107,0.3),transparent_70%)]" />
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center relative">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          whileInView={{ opacity: 1, scale: 1 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.5 }}
+          className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-teal-500 to-teal-700 flex items-center justify-center"
+        >
+          <Cpu className="w-10 h-10 text-white" />
+        </motion.div>
+        <h2 className="text-3xl sm:text-4xl font-bold text-white mb-4">
+          Have Questions? Ask Our AI Assistant
+        </h2>
+        <p className="text-slate-300 max-w-2xl mx-auto mb-8">
+          Our AI assistant knows everything about VTSE machines — specs, prices,
+          recommendations, and more. Available 24/7 in multiple languages. Click
+          the chat button at the bottom right to start.
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-4 text-slate-400 text-sm">
+          <span className="flex items-center gap-1.5"><MessageCircle size={15} /> Instant Responses</span>
+          <span className="flex items-center gap-1.5"><Settings size={15} /> Product Recommendations</span>
+          <span className="flex items-center gap-1.5"><Star size={15} /> Multi-Language Support</span>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function BlogPreview({ blogs }: { blogs: any[] }) {
+  if (!blogs || blogs.length === 0) return null;
+  return (
+    <section className="py-16 sm:py-24 bg-background">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        <div className="text-center mb-12">
+          <span className="inline-block px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-xs font-semibold uppercase tracking-wide mb-3">
+            Latest from Blog
+          </span>
+          <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 mb-3">
+            Insights & Buying Guides
+          </h2>
+        </div>
+        <div className="grid md:grid-cols-2 gap-6 max-w-4xl mx-auto">
+          {blogs.slice(0, 2).map((b, i) => (
+            <motion.div
+              key={b.id}
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.4, delay: i * 0.1 }}
+            >
+              <Link
+                href={`/blog/${b.id}`}
+                className="group block p-6 rounded-2xl bg-card border border-border hover:shadow-lg hover:border-teal-500/40 transition-all h-full"
+              >
+                <div className="flex items-center gap-2 mb-3">
+                  {b.tags && b.tags.slice(0, 2).map((t: string) => (
+                    <span key={t} className="px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 text-[10px] font-medium uppercase">
+                      {t}
+                    </span>
+                  ))}
+                </div>
+                <h3 className="font-bold text-slate-900 text-lg mb-2 group-hover:text-teal-700 transition-colors line-clamp-2">
+                  {b.title}
+                </h3>
+                <p className="text-slate-500 text-sm line-clamp-3 mb-4">{b.excerpt}</p>
+                <div className="flex items-center gap-2 text-xs text-slate-400">
+                  <span>{b.author}</span>
+                  <span>•</span>
+                  <span className="text-teal-700 font-semibold group-hover:underline">
+                    Read more →
+                  </span>
+                </div>
+              </Link>
+            </motion.div>
+          ))}
+        </div>
+        <div className="text-center mt-8">
+          <Link href="/blog" className="text-sm font-semibold text-teal-700 hover:underline">
+            View all articles →
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}

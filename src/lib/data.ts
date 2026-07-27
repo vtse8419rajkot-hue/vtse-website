@@ -1,0 +1,152 @@
+import "server-only";
+import { db } from "@/lib/db";
+
+export async function getMainCategories() {
+  return db.category.findMany({
+    where: { parentCategoryId: "" },
+    orderBy: { name: "asc" },
+  });
+}
+
+export async function getSubCategories(mainId: string) {
+  return db.category.findMany({
+    where: { parentCategoryId: mainId },
+    orderBy: { name: "asc" },
+  });
+}
+
+export async function getAllCategories() {
+  return db.category.findMany({ orderBy: { name: "asc" } });
+}
+
+export async function getProducts(opts?: { featured?: boolean; take?: number; subcategoryId?: string; mainCategoryId?: string }) {
+  const where: Record<string, unknown> = { active: true };
+  if (opts?.featured) where.featured = true;
+  if (opts?.subcategoryId) where.subcategoryId = opts.subcategoryId;
+  if (opts?.mainCategoryId) where.mainCategoryId = opts.mainCategoryId;
+  return db.product.findMany({
+    where,
+    orderBy: { featured: "desc" },
+    take: opts?.take,
+  });
+}
+
+export async function getProductById(id: string) {
+  return db.product.findUnique({ where: { id } });
+}
+
+export async function getRelatedProducts(productId: string, subcategoryId: string) {
+  const related = await db.relatedProduct.findMany({
+    where: { OR: [{ productId }, { relatedId: productId }] },
+  });
+  const ids = new Set<string>();
+  related.forEach((r) => {
+    if (r.productId === productId) ids.add(r.relatedId);
+    if (r.relatedId === productId) ids.add(r.productId);
+  });
+  let items = await Promise.all(Array.from(ids).map((id) => db.product.findUnique({ where: { id } })));
+  items = items.filter(Boolean);
+  // Fallback: same subcategory
+  if (items.length < 4) {
+    const sameSub = await db.product.findMany({
+      where: { subcategoryId, active: true, id: { not: productId } as any },
+      take: 4,
+    });
+    items = [...items, ...sameSub].slice(0, 4);
+  }
+  return items.slice(0, 4);
+}
+
+export async function incrementViewCount(id: string) {
+  try {
+    await db.$executeRaw(`UPDATE "Product" SET "viewCount" = "viewCount" + 1 WHERE id = ?`, id);
+  } catch {
+    /* noop */
+  }
+}
+
+export async function getFaqs() {
+  return db.faq.findMany({
+    where: { active: true },
+    orderBy: { order: "asc" },
+  });
+}
+
+export async function getCertificates() {
+  return db.certificate.findMany({
+    where: { active: true },
+    orderBy: { order: "asc" },
+  });
+}
+
+export async function getClients() {
+  return db.client.findMany({
+    where: { active: true },
+    orderBy: { order: "asc" },
+  });
+}
+
+export async function getApprovedReviews() {
+  return db.review.findMany({
+    where: { approved: true },
+    orderBy: { rating: "desc" },
+  });
+}
+
+export async function getBlogs(opts?: { take?: number }) {
+  return db.blog.findMany({
+    where: { active: true },
+    orderBy: { id: "desc" },
+    take: opts?.take,
+  });
+}
+
+export async function getSocialLinks() {
+  return db.socialLink.findMany({
+    where: { active: true },
+    orderBy: { order: "asc" },
+  });
+}
+
+export async function getFooterContacts() {
+  return db.footerContact.findMany({
+    where: { active: true },
+    orderBy: { order: "asc" },
+  });
+}
+
+export async function getSiteContent() {
+  return db.siteContent.findUnique({ where: { id: "content-1" } });
+}
+
+export async function getCustomSections() {
+  return db.customSection.findMany({
+    where: { active: true },
+    orderBy: { position: "asc" },
+  });
+}
+
+export async function getDashboardStats() {
+  const [total, featured, categories, inStock, blogs, reviews, clients, quotes] = await Promise.all([
+    db.product.count(),
+    db.product.count({ where: { featured: true } }),
+    db.category.count({ where: { parentCategoryId: "" } }),
+    db.product.count({ where: { stockStatus: "In Stock" } }),
+    db.blog.count(),
+    db.review.count({ where: { approved: true } }),
+    db.client.count(),
+    db.quoteRequest.count(),
+  ]);
+  return { total, featured, categories, inStock, blogs, reviews, clients, quotes };
+}
+
+export async function getAITraining() {
+  return db.aiTraining.findMany({ where: { active: true } });
+}
+
+export async function getSeoSettings() {
+  const rows = await db.seoSetting.findMany({});
+  const map: Record<string, any> = {};
+  rows.forEach((r) => { map[r.pageKey] = r; });
+  return map;
+}

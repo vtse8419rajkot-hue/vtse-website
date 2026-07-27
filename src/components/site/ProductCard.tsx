@@ -1,0 +1,113 @@
+"use client";
+
+import Link from "next/link";
+import { ShoppingCart, Eye, CheckCircle2 } from "lucide-react";
+import { motion } from "framer-motion";
+import { useCart } from "@/lib/store";
+import { PlaceholderImage, Stars } from "./helpers";
+import { toast } from "sonner";
+
+export interface ProductCardData {
+  id: string;
+  name: string;
+  model: string;
+  shortDesc: string;
+  capacity: string;
+  power: string;
+  rating: number;
+  stockStatus: string;
+  badge: string;
+  color: string;
+  icon: string;
+  subcategoryName?: string;
+}
+
+export default function ProductCard({ p, index = 0 }: { p: ProductCardData; index?: number }) {
+  const addItem = useCart((s) => s.addItem);
+
+  const onAdd = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    addItem({
+      id: p.id,
+      name: p.name,
+      model: p.model,
+      capacity: p.capacity,
+    });
+    toast.success(`${p.name} added to cart`, {
+      description: p.model,
+    });
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-50px" }}
+      transition={{ duration: 0.4, delay: Math.min(index * 0.03, 0.3) }}
+      className="group bg-card rounded-2xl overflow-hidden border border-border shadow-sm hover:shadow-xl hover:border-teal-500/40 transition-all duration-300 flex flex-col"
+    >
+      {/* Image */}
+      <Link href={`/product/${p.id}`} className="relative block aspect-[4/3] overflow-hidden">
+        <div className="w-full h-full transition-transform duration-500 group-hover:scale-105">
+          <PlaceholderImage color={p.color} model={p.model} name={p.name} icon={p.icon} />
+        </div>
+        {p.badge && (
+          <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-amber-500 text-white text-[10px] font-bold uppercase tracking-wide shadow-md">
+            {p.badge}
+          </span>
+        )}
+        {p.stockStatus === "In Stock" && (
+          <span className="absolute top-3 right-3 flex items-center gap-1 px-2 py-1 rounded-full bg-green-600/90 text-white text-[10px] font-medium backdrop-blur">
+            <CheckCircle2 size={10} /> In Stock
+          </span>
+        )}
+      </Link>
+
+      {/* Body */}
+      <div className="p-4 flex flex-col flex-1">
+        <div className="flex items-center justify-between gap-2 mb-1.5">
+          <Stars rating={p.rating} />
+          <span className="text-xs font-medium text-teal-700">{p.rating.toFixed(1)}</span>
+        </div>
+        <Link href={`/product/${p.id}`}>
+          <h3 className="font-semibold text-slate-800 text-sm leading-snug line-clamp-2 group-hover:text-teal-700 transition-colors min-h-[2.5rem]">
+            {p.name}
+          </h3>
+        </Link>
+        <p className="text-[11px] text-slate-500 font-mono mt-0.5">{p.model}</p>
+        {p.subcategoryName && (
+          <p className="text-[11px] text-slate-400 mt-1">{p.subcategoryName}</p>
+        )}
+
+        {/* Specs */}
+        <div className="grid grid-cols-2 gap-1.5 mt-3 text-[11px]">
+          <div className="bg-slate-50 dark:bg-slate-800/50 rounded-md px-2 py-1.5">
+            <span className="block text-slate-400 text-[9px] uppercase">Capacity</span>
+            <span className="font-medium text-slate-700 truncate">{p.capacity}</span>
+          </div>
+          <div className="bg-slate-50 dark:bg-slate-800/50 rounded-md px-2 py-1.5">
+            <span className="block text-slate-400 text-[9px] uppercase">Power</span>
+            <span className="font-medium text-slate-700 truncate">{p.power}</span>
+          </div>
+        </div>
+
+        {/* Actions */}
+        <div className="flex gap-2 mt-4 pt-1">
+          <Link
+            href={`/product/${p.id}`}
+            className="flex-1 inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-2.5 rounded-lg border border-teal-600 text-teal-700 hover:bg-teal-50 transition-colors"
+          >
+            <Eye size={14} /> View
+          </Link>
+          <button
+            onClick={onAdd}
+            className="flex-1 inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-2.5 rounded-lg bg-teal-600 text-white hover:bg-teal-700 transition-colors"
+          >
+            <ShoppingCart size={14} /> Add
+          </button>
+        </div>
+      </div>
+    </motion.div>
+  );
+}

@@ -1,0 +1,160 @@
+import { notFound } from "next/navigation";
+import Link from "next/link";
+import { getProductById, getRelatedProducts, getAllCategories, incrementViewCount } from "@/lib/data";
+import { db } from "@/lib/db";
+import { VTSE } from "@/lib/constants";
+import { getIcon, PlaceholderImage, Stars } from "@/components/site/helpers";
+import ProductDetailClient from "./ProductDetailClient";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const product = await getProductById(id);
+  if (!product) return { title: "Product Not Found" };
+  return {
+    title: `${product.name} (${product.model})`,
+    description: product.shortDesc,
+    openGraph: { title: product.name, description: product.shortDesc },
+  };
+}
+
+export default async function ProductPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const product = await getProductById(id);
+  if (!product) notFound();
+
+  // Increment view count (fire and forget)
+  incrementViewCount(id);
+
+  const [related, allCats] = await Promise.all([
+    getRelatedProducts(id, product.subcategoryId),
+    getAllCategories(),
+  ]);
+  const catMap = new Map(allCats.map((c) => [c.id, c]));
+  const mainCat = catMap.get(product.mainCategoryId);
+  const subCat = catMap.get(product.subcategoryId);
+
+  const whatsappMsg = `Hello VTSE, I'm interested in ${product.name} (${product.model}). Capacity: ${product.capacity}. Please share details and quotation.`;
+
+  return (
+    <main className="min-h-screen flex flex-col bg-background pt-20">
+      {/* Breadcrumb */}
+      <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-4 text-sm text-slate-500">
+        <Link href="/" className="hover:text-teal-700">Home</Link>
+        <span className="mx-2">/</span>
+        {mainCat && (
+          <>
+            <Link href={`/category/${mainCat.id}`} className="hover:text-teal-700">{mainCat.name}</Link>
+            <span className="mx-2">/</span>
+          </>
+        )}
+        {subCat && <span className="text-slate-700">{subCat.name}</span>}
+      </div>
+
+      <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 pb-16 grid lg:grid-cols-2 gap-8">
+        {/* Image */}
+        <div className="relative aspect-square rounded-2xl overflow-hidden shadow-lg">
+          <PlaceholderImage
+            color={subCat?.color || "teal"}
+            model={product.model}
+            name={product.name}
+            icon={subCat?.icon || "CookingPot"}
+          />
+          {product.badge && (
+            <span className="absolute top-4 left-4 px-3 py-1.5 rounded-full bg-amber-500 text-white text-xs font-bold uppercase shadow-md">
+              {product.badge}
+            </span>
+          )}
+        </div>
+
+        {/* Info */}
+        <div>
+          <div className="flex items-center gap-2 mb-2">
+            <Stars rating={product.rating} size={16} />
+            <span className="text-sm font-medium text-teal-700">{product.rating.toFixed(1)}</span>
+            <span className="text-xs text-slate-400">• {product.viewCount} views</span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 mb-2">{product.name}</h1>
+          <p className="text-sm font-mono text-slate-500 mb-4">Model: {product.model}</p>
+          <p className="text-slate-600 leading-relaxed mb-6">{product.fullDesc}</p>
+
+          {/* Quick specs */}
+          <div className="grid grid-cols-2 gap-3 mb-6">
+            <SpecCard label="Capacity" value={product.capacity} />
+            <SpecCard label="Power" value={product.power} />
+            <SpecCard label="Warranty" value={product.warranty} />
+            <SpecCard label="Stock" value={product.stockStatus} />
+          </div>
+
+          {/* CTAs */}
+          <div className="flex flex-col sm:flex-row gap-3 mb-6">
+            <ProductDetailClient product={product} whatsappMsg={whatsappMsg} />
+          </div>
+
+          {/* Tech specs table */}
+          {product.techSpecs && product.techSpecs.length > 0 && (
+            <div className="mb-6">
+              <h2 className="font-bold text-slate-900 mb-3">Technical Specifications</h2>
+              <div className="rounded-xl border border-border overflow-hidden">
+                {product.techSpecs.map((s: any, i: number) => (
+                  <div key={i} className={`flex ${i % 2 === 0 ? "bg-slate-50" : "bg-card"}`}>
+                    <div className="w-1/2 px-4 py-2.5 text-sm font-medium text-slate-700">{s[0]}</div>
+                    <div className="w-1/2 px-4 py-2.5 text-sm text-slate-600">{s[1]}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Key features */}
+          {product.keyFeatures && product.keyFeatures.length > 0 && (
+            <div className="mb-6">
+              <h2 className="font-bold text-slate-900 mb-3">Key Features</h2>
+              <ul className="space-y-2">
+                {product.keyFeatures.map((f: string, i: number) => (
+                  <li key={i} className="flex items-start gap-2 text-sm text-slate-600">
+                    <span className="w-1.5 h-1.5 rounded-full bg-teal-500 mt-1.5 shrink-0" />
+                    {f}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Related products */}
+      {related.length > 0 && (
+        <section className="bg-slate-50 py-12">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6">
+            <h2 className="text-xl font-bold text-slate-900 mb-6">Related Machines</h2>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              {related.map((rp) => {
+                const rsub = catMap.get(rp.subcategoryId);
+                return (
+                  <Link key={rp.id} href={`/product/${rp.id}`} className="group bg-card rounded-xl overflow-hidden border border-border hover:shadow-lg transition-all">
+                    <div className="aspect-square">
+                      <PlaceholderImage color={rsub?.color || "teal"} model={rp.model} name={rp.name} icon={rsub?.icon} />
+                    </div>
+                    <div className="p-3">
+                      <h3 className="font-medium text-sm text-slate-800 line-clamp-2 group-hover:text-teal-700">{rp.name}</h3>
+                      <p className="text-[11px] text-slate-400 font-mono mt-0.5">{rp.model}</p>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+    </main>
+  );
+}
+
+function SpecCard({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+      <div className="text-[10px] uppercase tracking-wide text-slate-400">{label}</div>
+      <div className="font-semibold text-sm text-slate-800">{value}</div>
+    </div>
+  );
+}
