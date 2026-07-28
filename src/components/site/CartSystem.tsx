@@ -19,6 +19,10 @@ export default function CartSystem() {
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({ customerName: "", companyName: "", mobile: "", email: "", gstNumber: "" });
   const [reminder, setReminder] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  // Hydration guard — only show cart UI after mount to prevent SSR mismatch
+  useEffect(() => setMounted(true), []);
 
   // 7-day reminder notification
   useEffect(() => {
@@ -77,7 +81,7 @@ export default function CartSystem() {
         aria-label="Open cart"
       >
         <ShoppingCart className="w-6 h-6" />
-        {total > 0 && (
+        {mounted && total > 0 && (
           <span className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-amber-500 text-white text-xs font-bold flex items-center justify-center border-2 border-white">
             {total}
           </span>

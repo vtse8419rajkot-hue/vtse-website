@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { verifyPassword, constantTimeEqual, signToken, setSessionCookie, clearSessionCookie, dummyCompare } from "@/lib/auth";
+import { ensureSeeded } from "@/lib/data";
 
 // Simple in-memory rate limiter: 5 attempts per 15 min per IP
 const attempts = new Map<string, { count: number; firstAt: number }>();
@@ -35,6 +36,10 @@ export async function POST(req: NextRequest) {
   if (!email || !password || !accessCode) {
     return NextResponse.json({ error: GENERIC }, { status: 401 });
   }
+
+  // Ensure database is seeded (admin exists) before checking credentials.
+  // This is critical for fresh Turso databases on Vercel.
+  await ensureSeeded();
 
   const admin = await db.admin.findFirst({ where: { email: { contains: email.toLowerCase() } } });
 
