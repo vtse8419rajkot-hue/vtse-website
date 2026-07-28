@@ -203,49 +203,56 @@ export async function runFullSeed() {
     });
   }
 
-  // FAQs
-  FAQS.forEach(async ([q, a], i) => {
+  // FAQs (use for...of to await each upsert properly)
+  for (let i = 0; i < FAQS.length; i++) {
+    const [q, a] = FAQS[i];
     await db.faq.upsert({ where: { id: `faq-${i}` }, create: { id: `faq-${i}`, question: q, answer: a, category: "General", order: i, active: 1 }, update: {} });
-  });
+  }
 
   // Certificates
-  CERTS.forEach(async ([title, desc, issuer, date], i) => {
+  for (let i = 0; i < CERTS.length; i++) {
+    const [title, desc, issuer, date] = CERTS[i];
     await db.certificate.upsert({ where: { id: `cert-${i}` }, create: { id: `cert-${i}`, title, description: desc, image: "", issuer, date, order: i, active: 1 }, update: {} });
-  });
+  }
 
   // Clients
-  CLIENTS.forEach(async ([name, desc, industry, location], i) => {
+  for (let i = 0; i < CLIENTS.length; i++) {
+    const [name, desc, industry, location] = CLIENTS[i];
     await db.client.upsert({
       where: { id: `client-${i}` },
       create: { id: `client-${i}`, companyName: name, logo: "", shortDesc: desc, fullDesc: `${name} is a valued client of VTSE.`, industry, location, established: "2010", testimonial: "VTSE machines have been reliable and efficient.", order: i, active: 1 },
       update: {},
     });
-  });
+  }
 
   // Reviews (smart rating)
   const smartMap: Record<number, number> = { 1: 3, 2: 4, 3: 3, 4: 4, 5: 5 };
-  REVIEWS.forEach(async ([name, company, rating, text, city], i) => {
+  for (let i = 0; i < REVIEWS.length; i++) {
+    const [name, company, rating, text, city] = REVIEWS[i];
     await db.review.upsert({
       where: { id: `rev-${i}` },
       create: { id: `rev-${i}`, customerName: name, companyName: company, rating, displayRating: smartMap[rating], reviewText: text, email: "", mobile: "", city, approved: 1, source: "website" },
       update: {},
     });
-  });
+  }
 
   // Social links
-  SOCIALS.forEach(async ([platform, url, icon, color], i) => {
+  for (let i = 0; i < SOCIALS.length; i++) {
+    const [platform, url, icon, color] = SOCIALS[i];
     await db.socialLink.upsert({ where: { id: `soc-${i}` }, create: { id: `soc-${i}`, platform, url, icon, color, active: 1, order: i }, update: {} });
-  });
+  }
 
   // Footer contacts
-  CONTACTS.forEach(async ([name, phone, role, whatsapp, email], i) => {
+  for (let i = 0; i < CONTACTS.length; i++) {
+    const [name, phone, role, whatsapp, email] = CONTACTS[i];
     await db.footerContact.upsert({ where: { id: `fc-${i}` }, create: { id: `fc-${i}`, name, phone, role, whatsappNumber: whatsapp, email, active: 1, order: i }, update: {} });
-  });
+  }
 
   // AI training
-  AI_TRAINING.forEach(async ([q, a, keywords], i) => {
+  for (let i = 0; i < AI_TRAINING.length; i++) {
+    const [q, a, keywords] = AI_TRAINING[i];
     await db.aiTraining.upsert({ where: { id: `ai-${i}` }, create: { id: `ai-${i}`, question: q, answer: a, language: "en", keywords, active: 1 }, update: {} });
-  });
+  }
 
   // SiteContent
   await db.siteContent.upsert({

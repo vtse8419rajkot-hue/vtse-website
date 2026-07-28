@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import ErrorBoundary from "@/components/site/ErrorBoundary";
 import SourceProtection from "@/components/site/SourceProtection";
 import Loader from "@/components/site/Loader";
+import ScrollProgress from "@/components/site/ScrollProgress";
 import { VTSE } from "@/lib/constants";
 
 const inter = Inter({
@@ -132,6 +133,7 @@ export default function RootLayout({
         className={`${inter.variable} ${playfair.variable} antialiased bg-background text-foreground`}
       >
         <Loader />
+        <ScrollProgress />
         <ErrorBoundary>
           {children}
           <SourceProtection />

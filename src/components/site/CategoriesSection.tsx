@@ -46,7 +46,7 @@ export default function CategoriesSection({ categories }: { categories: MainCate
               >
                 <Link
                   href={`/category/${cat.id}`}
-                  className="group block bg-card rounded-3xl overflow-hidden border border-border shadow-sm hover:shadow-2xl transition-all duration-300 h-full"
+                  className="group block glass-card rounded-3xl overflow-hidden shadow-sm hover:shadow-2xl transition-all duration-300 h-full"
                 >
                   {/* Image header */}
                   <div className="relative h-48 overflow-hidden">

@@ -46,7 +46,7 @@ export default function ProductCard({ p, index = 0 }: { p: ProductCardData; inde
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-50px" }}
       transition={{ duration: 0.4, delay: Math.min(index * 0.03, 0.3) }}
-      className="group bg-card rounded-2xl overflow-hidden border border-border shadow-sm hover:shadow-xl hover:border-teal-500/40 transition-all duration-300 flex flex-col"
+      className="group glass-card rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col"
     >
       {/* Image */}
       <Link href={`/product/${p.id}`} className="relative block aspect-[4/3] overflow-hidden bg-slate-100">

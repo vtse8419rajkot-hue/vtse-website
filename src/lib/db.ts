@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS "QuoteRequest" ("id" TEXT PRIMARY KEY, "name" TEXT, "
 // Auto-ensure schema exists on first use (defensive against DB resets)
 let schemaEnsured = false;
 let schemaEnsuring: Promise<void> | null = null;
-async function ensureSchema() {
+export async function ensureSchema() {
   if (schemaEnsured) return;
   // Prevent concurrent schema creation
   if (schemaEnsuring) return schemaEnsuring;
