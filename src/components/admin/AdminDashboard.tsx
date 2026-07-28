@@ -13,6 +13,7 @@ import {
 import { useUI } from "@/lib/store";
 import { toast } from "sonner";
 import AdminLoginModal from "@/components/site/AdminLoginModal";
+import ImageUploader from "@/components/admin/ImageUploader";
 import { notifyAdminUpdate } from "@/lib/cross-tab-sync";
 
 const TABS = [
@@ -230,7 +231,7 @@ function TabContent({ tab }: { tab: string }) {
   if (tab === "content") return <ContentTab />;
   if (tab === "custom") return <CustomSectionsTab />;
   if (tab === "social") return <SimpleCrudTab table="socialLink" section="social" fields={[{ key: "platform", label: "Platform" }, { key: "url", label: "URL" }, { key: "icon", label: "Icon" }, { key: "color", label: "Color" }, { key: "order", label: "Order", type: "number" }]} title="Social Links" />;
-  if (tab === "certificates") return <SimpleCrudTab table="certificate" section="certificates" fields={[{ key: "title", label: "Title" }, { key: "description", label: "Description", area: true }, { key: "issuer", label: "Issuer" }, { key: "date", label: "Date" }, { key: "order", label: "Order", type: "number" }]} title="Certificates" />;
+  if (tab === "certificates") return <SimpleCrudTab table="certificate" section="certificates" fields={[{ key: "title", label: "Title" }, { key: "description", label: "Description", area: true }, { key: "image", label: "Certificate Image", image: true }, { key: "issuer", label: "Issuer" }, { key: "date", label: "Date" }, { key: "order", label: "Order", type: "number" }]} title="Certificates" />;
   if (tab === "blog") return <BlogTab />;
   if (tab === "clients") return <ClientsTab />;
   if (tab === "ai") return <SimpleCrudTab table="aiTraining" section="ai-training" fields={[{ key: "question", label: "Question", area: true }, { key: "answer", label: "Answer", area: true }, { key: "keywords", label: "Keywords" }, { key: "language", label: "Language" }]} title="AI Training Data" />;
@@ -375,6 +376,13 @@ function ProductEditor({ product, categories, onSave, onCancel }: any) {
       <TextArea label="Short Description" value={p.shortDesc} onChange={(v) => up("shortDesc", v)} />
       <TextArea label="Key Features (one per line)" value={(p.keyFeatures || []).join("\n")} onChange={(v) => up("keyFeatures", v.split("\n").filter(Boolean))} />
       <TextArea label="SEO Hashtags (comma separated)" value={(p.seoHashtags || []).join(", ")} onChange={(v) => up("seoHashtags", v.split(",").map((s) => s.trim()).filter(Boolean))} />
+      {/* Image uploader — file (base64) + URL paste */}
+      <ImageUploader
+        images={Array.isArray(p.images) ? p.images : []}
+        onChange={(imgs) => up("images", imgs)}
+        label="Product Images"
+        maxImages={8}
+      />
       <div className="flex items-center gap-4">
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!p.featured} onChange={(e) => up("featured", e.target.checked)} /> Featured</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={p.active !== false} onChange={(e) => up("active", e.target.checked)} /> Active</label>
@@ -421,6 +429,13 @@ function CategoriesTab() {
               </select>
             </div>
           </div>
+          {/* Category logo upload (optional) */}
+          <ImageUploader
+            images={editing.logoUrl ? [editing.logoUrl] : []}
+            onChange={(imgs) => setEditing({ ...editing, logoUrl: imgs[0] || "" })}
+            label="Category Logo (Optional)"
+            maxImages={1}
+          />
           <div className="flex gap-2">
             <button onClick={() => save(editing)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-600 text-white text-sm font-medium"><Save size={14} /> Save</button>
             <button onClick={() => setEditing(null)} className="px-4 py-2 rounded-lg border border-slate-200 text-sm">Cancel</button>
@@ -555,6 +570,12 @@ function BlogTab() {
           <TextArea label="Content" value={editing.content} onChange={(v) => setEditing({ ...editing, content: v })} rows={6} />
           <Input label="Author" value={editing.author} onChange={(v) => setEditing({ ...editing, author: v })} />
           <Input label="Tags (comma separated)" value={(editing.tags || []).join(", ")} onChange={(v) => setEditing({ ...editing, tags: v.split(",").map((s: string) => s.trim()).filter(Boolean) })} />
+          <ImageUploader
+            images={Array.isArray(editing.images) ? editing.images : []}
+            onChange={(imgs) => setEditing({ ...editing, images: imgs })}
+            label="Blog Images"
+            maxImages={5}
+          />
           <button onClick={() => save(editing)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-600 text-white text-sm font-medium"><Save size={14} /> Save</button>
           <button onClick={() => setEditing(null)} className="ml-2 px-4 py-2 rounded-lg border border-slate-200 text-sm">Cancel</button>
         </Card>
@@ -583,7 +604,7 @@ function ClientsTab() {
   const del = async (id: string) => { if (confirm("Delete?")) { await api(`/api/admin/clients?id=${id}`, { method: "DELETE" }); reload(); } };
   return (
     <div>
-      <SectionHeader title="Clients" onAdd={() => setEditing({ companyName: "", shortDesc: "", fullDesc: "", industry: "", location: "", website: "", testimonial: "", established: "", active: true, order: 0 })} />
+      <SectionHeader title="Clients" onAdd={() => setEditing({ companyName: "", shortDesc: "", fullDesc: "", industry: "", location: "", website: "", testimonial: "", established: "", logo: "", active: true, order: 0 })} />
       {editing && (
         <Card className="mb-4 space-y-3 border-teal-200">
           <Input label="Company Name" value={editing.companyName} onChange={(v) => setEditing({ ...editing, companyName: v })} />
@@ -591,6 +612,12 @@ function ClientsTab() {
           <Input label="Location" value={editing.location} onChange={(v) => setEditing({ ...editing, location: v })} />
           <TextArea label="Short Description" value={editing.shortDesc} onChange={(v) => setEditing({ ...editing, shortDesc: v })} />
           <TextArea label="Testimonial" value={editing.testimonial} onChange={(v) => setEditing({ ...editing, testimonial: v })} />
+          <ImageUploader
+            images={editing.logo ? [editing.logo] : []}
+            onChange={(imgs) => setEditing({ ...editing, logo: imgs[0] || "" })}
+            label="Company Logo (Optional)"
+            maxImages={1}
+          />
           <button onClick={() => save(editing)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-600 text-white text-sm font-medium"><Save size={14} /> Save</button>
           <button onClick={() => setEditing(null)} className="ml-2 px-4 py-2 rounded-lg border border-slate-200 text-sm">Cancel</button>
         </Card>
@@ -796,11 +823,24 @@ function SimpleCrudTab({ table, section, fields, title }: { table: string; secti
       <SectionHeader title={title} onAdd={() => setEditing(blank())} />
       {editing && (
         <Card className="mb-4 space-y-3 border-teal-200">
-          {fields.map((f) => f.area ? (
-            <TextArea key={f.key} label={f.label} value={editing[f.key] || ""} onChange={(v) => setEditing({ ...editing, [f.key]: v })} />
-          ) : (
-            <Input key={f.key} label={f.label} type={f.type || "text"} value={editing[f.key] || ""} onChange={(v) => setEditing({ ...editing, [f.key]: f.type === "number" ? Number(v) : v })} />
-          ))}
+          {fields.map((f) => {
+            if (f.image) {
+              return (
+                <ImageUploader
+                  key={f.key}
+                  images={editing[f.key] ? [editing[f.key]] : []}
+                  onChange={(imgs) => setEditing({ ...editing, [f.key]: imgs[0] || "" })}
+                  label={f.label}
+                  maxImages={1}
+                />
+              );
+            }
+            return f.area ? (
+              <TextArea key={f.key} label={f.label} value={editing[f.key] || ""} onChange={(v) => setEditing({ ...editing, [f.key]: v })} />
+            ) : (
+              <Input key={f.key} label={f.label} type={f.type || "text"} value={editing[f.key] || ""} onChange={(v) => setEditing({ ...editing, [f.key]: f.type === "number" ? Number(v) : v })} />
+            );
+          })}
           <div className="flex gap-2">
             <button onClick={() => save(editing)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-600 text-white text-sm font-medium"><Save size={14} /> Save</button>
             <button onClick={() => setEditing(null)} className="px-4 py-2 rounded-lg border border-slate-200 text-sm">Cancel</button>

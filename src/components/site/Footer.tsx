@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { Phone, Mail, MapPin, Clock, MessageCircle, ArrowUp } from "lucide-react";
 import { VTSE } from "@/lib/constants";
@@ -37,8 +36,9 @@ export default function Footer({
           {/* Company info */}
           <div>
             <div className="flex items-center gap-2.5 mb-4">
-              <div className="relative w-12 h-12 bg-white rounded-lg p-1.5">
-                <Image src={VTSE.logo} alt="VTSE" fill className="object-contain p-1" sizes="48px" />
+              <div className="w-12 h-12 bg-white rounded-lg p-1.5 flex items-center justify-center shrink-0">
+                { }
+                <img src={VTSE.logo} alt="VTSE" className="w-full h-full object-contain" />
               </div>
               <div>
                 <div className="font-bold text-white">VTSE</div>

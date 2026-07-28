@@ -3,8 +3,9 @@ import Link from "next/link";
 import { getProductById, getRelatedProducts, getAllCategories, incrementViewCount } from "@/lib/data";
 import { db } from "@/lib/db";
 import { VTSE } from "@/lib/constants";
-import { getIcon, PlaceholderImage, Stars } from "@/components/site/helpers";
+import { PlaceholderImage, Stars } from "@/components/site/helpers";
 import ProductDetailClient from "./ProductDetailClient";
+import ProductGallery from "./ProductGallery";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -51,20 +52,15 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
       </div>
 
       <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 pb-16 grid lg:grid-cols-2 gap-8">
-        {/* Image */}
-        <div className="relative aspect-square rounded-2xl overflow-hidden shadow-lg">
-          <PlaceholderImage
-            color={subCat?.color || "teal"}
-            model={product.model}
-            name={product.name}
-            icon={subCat?.icon || "CookingPot"}
-          />
-          {product.badge && (
-            <span className="absolute top-4 left-4 px-3 py-1.5 rounded-full bg-amber-500 text-white text-xs font-bold uppercase shadow-md">
-              {product.badge}
-            </span>
-          )}
-        </div>
+        {/* Image gallery */}
+        <ProductGallery
+          images={Array.isArray(product.images) ? product.images : []}
+          model={product.model}
+          name={product.name}
+          color={subCat?.color || "teal"}
+          icon={subCat?.icon || "CookingPot"}
+          badge={product.badge}
+        />
 
         {/* Info */}
         <div>

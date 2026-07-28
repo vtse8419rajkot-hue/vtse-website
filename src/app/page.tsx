@@ -44,6 +44,7 @@ export default async function Home() {
       badge: p.badge,
       color: sub?.color || "teal",
       icon: sub?.icon || "CookingPot",
+      images: Array.isArray(p.images) ? p.images : [],
       subcategoryName: sub?.name,
     };
   });

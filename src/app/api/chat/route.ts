@@ -12,6 +12,23 @@ interface Msg {
   content: string;
 }
 
+// Common words that should NOT trigger product matches
+const STOPWORDS = new Set([
+  "the", "a", "an", "is", "are", "was", "were", "be", "been", "being", "have", "has", "had",
+  "do", "does", "did", "will", "would", "could", "should", "may", "might", "must", "can",
+  "i", "you", "he", "she", "it", "we", "they", "me", "him", "her", "us", "them",
+  "my", "your", "his", "its", "our", "their", "this", "that", "these", "those",
+  "and", "or", "but", "in", "on", "at", "to", "for", "of", "with", "by", "from",
+  "up", "about", "into", "through", "during", "before", "after", "above", "below",
+  "how", "what", "when", "where", "why", "who", "which", "whose", "whom",
+  "hello", "hi", "hey", "namaste", "namaskar", "please", "thanks", "thank",
+  "tell", "show", "give", "get", "want", "need", "like", "know", "see",
+  "good", "bad", "ok", "okay", "yes", "no", "not", "very", "just", "also",
+  "there", "here", "now", "then", "so", "if", "as", "than", "too", "more",
+  "some", "any", "all", "each", "every", "both", "few", "many", "much",
+  "help", "helping", "about", "company", "your", "name", "who", "are", "you",
+]);
+
 export async function POST(req: NextRequest) {
   try {
     const { message, history = [] } = await req.json();
@@ -20,8 +37,15 @@ export async function POST(req: NextRequest) {
     }
 
     const lower = message.toLowerCase().trim();
-    const reply = await processMessage(message, lower, history);
-    return NextResponse.json(reply);
+    const result = await processMessage(message, lower, history);
+    // Ensure we always return a valid reply
+    if (!result || !result.reply) {
+      return NextResponse.json({
+        reply: `I'm here to help! Could you tell me more about what you're looking for? You can ask about our kitchen equipment, request a quote, or browse our products.`,
+        chips: [{ label: "Browse products" }, { label: "Get quote on WhatsApp" }],
+      });
+    }
+    return NextResponse.json(result);
   } catch (e) {
     console.error("Chat error:", e);
     return NextResponse.json({
@@ -32,14 +56,27 @@ export async function POST(req: NextRequest) {
 }
 
 async function processMessage(message: string, lower: string, history: Msg[]) {
+  // Greeting detection — friendly response, don't search products
+  const greetings = ["hello", "hi", "hey", "namaste", "namaskar", "good morning", "good evening", "good afternoon"];
+  const isGreeting = greetings.some((g) => lower === g || lower.startsWith(g + " ") || lower.startsWith(g + "!") || lower.startsWith(g + ","));
+  if (isGreeting && lower.split(/\s+/).length <= 4) {
+    return {
+      reply: `Namaste! 🙏 Welcome to VTSE (Vishvakarma Techno Steel Equipments). I'm your AI assistant. I can help you:\n\n• Find the right commercial kitchen or food processing machine\n• Get product specifications and details\n• Request a quote via WhatsApp\n\nWhat are you looking for today? You can ask about namkeen machines, fryers, cooking kettles, and more!`,
+      chips: [
+        { label: "Show namkeen machines" },
+        { label: "Show cooking kettles" },
+        { label: "Show fryers" },
+        { label: "Get quote on WhatsApp" },
+      ],
+    };
+  }
+
   // Step 1: Check if follow-up about specs (uses history context)
   const followUpKeywords = ["price", "cost", "warranty", "spec", "capacity", "power", "size", "dimension", "more detail", "tell me more", "what about"];
   const isFollowUp = followUpKeywords.some((k) => lower.includes(k)) && history.length > 0;
   if (isFollowUp) {
-    // Find last product mentioned in history
     const lastProductCtx = [...history].reverse().find((m) => m.role === "assistant" && m.content.includes("VTSE-"));
     if (lastProductCtx) {
-      // Try to extract model and get product
       const modelMatch = lastProductCtx.content.match(/VTSE-[A-Z]+-\d+/);
       if (modelMatch) {
         const product = await db.product.findFirst({ where: { model: { contains: modelMatch[0] } } });
@@ -56,7 +93,7 @@ async function processMessage(message: string, lower: string, history: Msg[]) {
     }
   }
 
-  // Step 2: Search product catalog (with kitchen terms mapping)
+  // Step 2: Search product catalog (smarter — only match meaningful keywords)
   const productMatches = await searchProducts(lower);
   if (productMatches.length > 0) {
     const top = productMatches[0];
@@ -79,7 +116,7 @@ async function processMessage(message: string, lower: string, history: Msg[]) {
   const training = await db.aiTraining.findMany({ where: { active: true } });
   for (const t of training) {
     const keywords = (t.keywords || "").toLowerCase().split(/[,\s]+/).filter(Boolean);
-    if (keywords.some((k) => lower.includes(k))) {
+    if (keywords.some((k) => k.length > 2 && lower.includes(k))) {
       return { reply: t.answer, chips: [{ label: "Browse products" }, { label: "Get quote on WhatsApp" }] };
     }
   }
@@ -89,19 +126,32 @@ async function processMessage(message: string, lower: string, history: Msg[]) {
 }
 
 async function searchProducts(lower: string) {
-  // Apply kitchen terms mapping
-  let searchTerms = [lower];
+  // Apply kitchen terms mapping (samosa→fryer, namkeen→extruder, etc.)
+  const searchTerms = new Set<string>();
   for (const [term, mapped] of Object.entries(KITCHEN_TERMS)) {
     if (lower.includes(term)) {
-      searchTerms.push(mapped);
+      searchTerms.add(mapped);
+      searchTerms.add(term);
     }
   }
+
+  // Extract meaningful keywords from the user message (exclude stopwords)
+  const userWords = lower
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length > 2 && !STOPWORDS.has(w));
+  userWords.forEach((w) => searchTerms.add(w));
+
+  // If no meaningful terms, return empty (don't match random products)
+  if (searchTerms.size === 0) return [];
 
   const allProducts = await db.product.findMany({ where: { active: true }, take: 200 });
   const scored = allProducts.map((p) => {
     let score = 0;
     const haystack = `${p.name} ${p.model} ${p.shortDesc} ${(p.seoHashtags || []).join(" ")}`.toLowerCase();
     for (const term of searchTerms) {
+      // Match whole term phrase first (higher weight)
+      if (term.length > 3 && haystack.includes(term)) score += 5;
+      // Then match individual words in term
       const words = term.split(/\s+/).filter((w) => w.length > 2);
       for (const w of words) {
         if (haystack.includes(w)) score += 2;
@@ -109,9 +159,14 @@ async function searchProducts(lower: string) {
     }
     if (p.featured) score += 1;
     return { p, score };
-  }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score);
+  });
 
-  return scored.slice(0, 5).map((x) => x.p);
+  // Only return products with a meaningful score (>= 4 to avoid weak matches)
+  return scored
+    .filter((x) => x.score >= 4)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 5)
+    .map((x) => x.p);
 }
 
 function buildProductDetail(p: any, question: string) {
@@ -139,14 +194,13 @@ async function aiFallback(message: string, history: Msg[]) {
   try {
     zai = await ZAI.create();
   } catch (e) {
-    // SDK not configured — return helpful fallback
     return {
       reply: `I'd be happy to help with that! For detailed information, please contact our team directly:\n\n📞 Call: ${VTSE.phone}\n💬 WhatsApp: ${VTSE.whatsapp}\n📧 Email: ${VTSE.email}\n\nWe're available ${VTSE.hours}.`,
       chips: [{ label: "Open WhatsApp" }, { label: "Browse products" }],
     };
   }
 
-  // Build product catalog context
+  // Build product catalog context (compact)
   const products = await db.product.findMany({ where: { active: true }, take: 60 });
   const catalog = products.map((p) => `- ${p.name} (${p.model}): ${p.shortDesc} | Capacity: ${p.capacity} | Power: ${p.power}`).join("\n");
 
@@ -178,18 +232,28 @@ Guidelines:
     { role: "user", content: message },
   ];
 
-  const completion = await zai.chat.completions.create({
-    model: "glm-4-flash",
-    messages: messages as any,
-    temperature: 0.7,
-    max_tokens: 400,
-    thinking: { type: "disabled" },
-  } as any);
+  try {
+    const completion = await zai.chat.completions.create({
+      model: "glm-4-flash",
+      messages: messages as any,
+      temperature: 0.7,
+      max_tokens: 400,
+      thinking: { type: "disabled" },
+    } as any);
 
-  const reply = (completion as any)?.choices?.[0]?.message?.content || "I'm here to help! Could you rephrase your question?";
-
-  return {
-    reply,
-    chips: [{ label: "Get quote on WhatsApp" }, { label: "Browse products" }],
-  };
+    const reply = (completion as any)?.choices?.[0]?.message?.content;
+    if (!reply || !reply.trim()) {
+      throw new Error("Empty response from AI");
+    }
+    return {
+      reply: reply.trim(),
+      chips: [{ label: "Get quote on WhatsApp" }, { label: "Browse products" }],
+    };
+  } catch (e) {
+    console.error("GLM-4 fallback error:", e);
+    return {
+      reply: `I understand you're asking about "${message}". I'd love to help! For the most accurate information, please reach our team:\n\n📞 ${VTSE.phone}\n💬 WhatsApp: ${VTSE.whatsapp}\n\nOr ask me about specific machines like namkeen maker, fryer, cooking kettle, etc.`,
+      chips: [{ label: "Open WhatsApp" }, { label: "Browse products" }],
+    };
+  }
 }

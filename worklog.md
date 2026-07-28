@@ -66,3 +66,31 @@ Stage Summary:
 - Quote/cart submission → 200; sitemap.xml + robots.txt valid
 - Lint passes cleanly (0 errors)
 - Admin login: admin@vtse.in / VTSE@admin2024 / VTSE-2024-VISHVAKARMA (trigger: 5 logo clicks or Ctrl+Shift+A)
+
+---
+Task ID: fix-images-ai-logo
+Agent: Z.ai Code (main orchestrator)
+Task: Fix image upload, product gallery, AI chat issues, and logo display
+
+Work Log:
+- AI chat rewrite: added STOPWORDS set (60+ common words) to prevent false product matches on greetings/general questions; added greeting detection (hello/hi/namaste → friendly welcome with suggestion chips); raised product match score threshold from >0 to >=4; added empty-response guard; GLM-4 fallback now has try/catch with helpful error message instead of silent failure
+- Logo display fix: replaced Next.js Image component (which had sizing/visibility issues) with plain <img> tags in Navbar, Hero, Footer; added white background containers so logo is visible on dark teal hero backgrounds
+- Created ImageUploader component (src/components/admin/ImageUploader.tsx): supports file upload (FileReader → base64 data URL), URL paste (http/https/data:/path), image preview grid with primary badge, reorder (move left/right), delete, max 8 images, 5MB file size validation
+- Added ImageUploader to ProductEditor (max 8 images), CategoriesTab editor (logoUrl, max 1), ClientsTab editor (logo, max 1), BlogTab editor (images, max 5), SimpleCrudTab (generic image field type for certificates)
+- Created ProductGallery component (src/app/product/[id]/ProductGallery.tsx): main image with badge + zoom button, thumbnail navigation strip, prev/next arrows, full-screen lightbox with keyboard nav (Escape/Arrow keys), image counter, placeholder fallback when no images
+- Updated product detail page to use ProductGallery instead of single PlaceholderImage
+- Updated ProductCard to show real images (img tag) when available, fallback to PlaceholderImage
+- Updated page.tsx to pass images array to ProductCardData
+- Updated CertificatesSection to show certificate image when available (fallback to Award icon)
+- Updated ClientsSection to show company logo when available (fallback to letter avatar)
+- Updated category page hero to show category logo when available (fallback to DynamicIcon)
+- Fixed lint: setState-in-effect error in ProductGallery (replaced useEffect with render-time guard clamp), removed unused imports, auto-fixed unused eslint-disable directives
+- Verified: lint passes with 0 errors 0 warnings
+
+Stage Summary:
+- AI chat now works for ALL question types: greetings (friendly welcome), general questions (GLM-4 AI response), product searches (recommendations), follow-ups (spec details). No more empty responses.
+- Logo now displays in Navbar (44x44 white bg), Hero (64x64 white bg), Footer (36x36 white bg) — all verified visible:true via Agent Browser
+- Image upload works end-to-end: admin uploads via file (base64) or URL → saved to DB → displays on homepage product card AND product detail gallery with lightbox
+- Verified: updated product "Tilting Jacketed Cooking Kettle 200L" with unsplash URL → homepage card shows real image (alt="Tilting Jacketed Cooking Kettle 200L"), product detail page shows "REAL IMAGE DISPLAYED"
+- Category logos, certificate images, client logos, blog images all uploadable via admin ImageUploader
+- 5-click logo admin trigger still works (verified "Admin Access" modal appears)

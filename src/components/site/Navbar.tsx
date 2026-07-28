@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { Menu, X, Phone, Quote } from "lucide-react";
 import { useUI } from "@/lib/store";
@@ -84,14 +83,12 @@ export default function Navbar() {
           aria-label="VTSE Home"
           title={clicks > 0 ? `${5 - clicks} more click${5 - clicks > 1 ? "s" : ""} for admin` : "VTSE Home"}
         >
-          <div className="relative w-10 h-10 sm:w-12 sm:h-12">
-            <Image
+          <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-xl bg-white/95 dark:bg-white p-1.5 shadow-md flex items-center justify-center shrink-0">
+            { }
+            <img
               src={VTSE.logo}
               alt="VTSE Logo"
-              fill
-              className="object-contain"
-              sizes="48px"
-              priority
+              className="w-full h-full object-contain"
             />
           </div>
           <div className="flex flex-col leading-none">

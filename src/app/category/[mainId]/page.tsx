@@ -41,8 +41,13 @@ export default async function CategoryPage({ params }: { params: Promise<{ mainI
               <Link href="/" className="hover:underline">Home</Link> / Categories
             </div>
             <div className="flex items-center gap-3 mb-3">
-              <div className="w-14 h-14 rounded-2xl bg-white/15 backdrop-blur flex items-center justify-center">
-                <DynamicIcon name={mainCat.icon} className="w-7 h-7" />
+              <div className="w-14 h-14 rounded-2xl bg-white flex items-center justify-center p-2 shrink-0">
+                {mainCat.logoUrl ? (
+                   
+                  <img src={mainCat.logoUrl} alt={mainCat.name} className="w-full h-full object-contain" />
+                ) : (
+                  <DynamicIcon name={mainCat.icon} className="w-7 h-7 text-teal-700" />
+                )}
               </div>
               <h1 className="text-3xl sm:text-4xl font-bold">{mainCat.name}</h1>
             </div>

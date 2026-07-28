@@ -20,6 +20,7 @@ export interface ProductCardData {
   color: string;
   icon: string;
   subcategoryName?: string;
+  images?: string[];
 }
 
 export default function ProductCard({ p, index = 0 }: { p: ProductCardData; index?: number }) {
@@ -48,9 +49,14 @@ export default function ProductCard({ p, index = 0 }: { p: ProductCardData; inde
       className="group bg-card rounded-2xl overflow-hidden border border-border shadow-sm hover:shadow-xl hover:border-teal-500/40 transition-all duration-300 flex flex-col"
     >
       {/* Image */}
-      <Link href={`/product/${p.id}`} className="relative block aspect-[4/3] overflow-hidden">
+      <Link href={`/product/${p.id}`} className="relative block aspect-[4/3] overflow-hidden bg-slate-100">
         <div className="w-full h-full transition-transform duration-500 group-hover:scale-105">
-          <PlaceholderImage color={p.color} model={p.model} name={p.name} icon={p.icon} />
+          {p.images && p.images.length > 0 && p.images[0] ? (
+             
+            <img src={p.images[0]} alt={p.name} className="w-full h-full object-cover" />
+          ) : (
+            <PlaceholderImage color={p.color} model={p.model} name={p.name} icon={p.icon} />
+          )}
         </div>
         {p.badge && (
           <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-amber-500 text-white text-[10px] font-bold uppercase tracking-wide shadow-md">

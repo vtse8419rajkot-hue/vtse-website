@@ -174,9 +174,16 @@ export function CertificatesSection({ certificates }: { certificates: any[] }) {
               transition={{ duration: 0.4, delay: i * 0.1 }}
               className="p-6 rounded-2xl bg-card border border-border text-center hover:shadow-lg transition-all"
             >
-              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center">
-                <Award className="w-8 h-8 text-white" />
-              </div>
+              {c.image ? (
+                <div className="w-24 h-24 mx-auto mb-4 rounded-xl overflow-hidden bg-slate-50 border border-slate-100 flex items-center justify-center">
+                  { }
+                  <img src={c.image} alt={c.title} className="w-full h-full object-contain" />
+                </div>
+              ) : (
+                <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center">
+                  <Award className="w-8 h-8 text-white" />
+                </div>
+              )}
               <h3 className="font-bold text-slate-900 text-sm mb-1">{c.title}</h3>
               <p className="text-slate-500 text-xs">{c.description}</p>
               <p className="text-teal-600 text-[10px] font-medium mt-2 uppercase tracking-wide">
@@ -285,8 +292,15 @@ export function ClientsSection({ clients }: { clients: any[] }) {
               transition={{ duration: 0.3, delay: i * 0.05 }}
               className="p-4 rounded-xl bg-slate-50 border border-slate-100 text-center hover:shadow-md transition-all"
             >
-              <div className="w-12 h-12 mx-auto mb-2 rounded-lg bg-teal-gradient flex items-center justify-center text-white font-bold text-lg">
-                {c.companyName.charAt(0)}
+              <div className="w-12 h-12 mx-auto mb-2 rounded-lg bg-white border border-slate-200 flex items-center justify-center overflow-hidden">
+                {c.logo ? (
+                   
+                  <img src={c.logo} alt={c.companyName} className="w-full h-full object-contain p-1" />
+                ) : (
+                  <div className="w-full h-full bg-teal-gradient flex items-center justify-center text-white font-bold text-lg">
+                    {c.companyName.charAt(0)}
+                  </div>
+                )}
               </div>
               <p className="text-xs font-semibold text-slate-700 line-clamp-2">{c.companyName}</p>
               <p className="text-[10px] text-slate-400 mt-0.5">{c.industry}</p>

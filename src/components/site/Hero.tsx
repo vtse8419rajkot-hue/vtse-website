@@ -41,13 +41,12 @@ export default function Hero() {
             transition={{ duration: 0.6 }}
             className="flex items-center gap-4 mb-6"
           >
-            <div className="relative w-20 h-20 bg-white/10 backdrop-blur rounded-2xl p-2 border border-white/20">
-              <Image
+            <div className="w-20 h-20 bg-white rounded-2xl p-2 shadow-lg flex items-center justify-center">
+              { }
+              <img
                 src={VTSE.logo}
                 alt="VTSE Logo"
-                fill
-                className="object-contain p-1"
-                sizes="80px"
+                className="w-full h-full object-contain"
               />
             </div>
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-200 text-xs font-semibold tracking-wide uppercase">
