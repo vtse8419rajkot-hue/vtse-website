@@ -7,19 +7,42 @@ import { createClient, type Client } from "@libsql/client";
  * Auto-generates IDs, handles JSON & boolean conversions.
  */
 
+// Stable local database path — the sandbox regenerates .env on restart which
+// resets DATABASE_URL to the scaffold's custom.db. Always use vtse.db for local
+// dev so our schema/data persist. Turso is used in production via TURSO_* env.
+const LOCAL_DB_PATH = "file:/home/z/my-project/db/vtse.db";
+
 function getClient(): Client {
   const tursoUrl = process.env.TURSO_DATABASE_URL;
   const tursoToken = process.env.TURSO_AUTH_TOKEN;
-  // Prefer local file for dev reliability when DATABASE_URL points to a file
-  const dbUrl = process.env.DATABASE_URL || "file:/home/z/my-project/db/vtse.db";
+  // Only use Turso when explicitly configured AND DATABASE_URL is not a local file
+  const envDbUrl = process.env.DATABASE_URL || "";
+  const useTurso = tursoUrl && tursoToken && !envDbUrl.startsWith("file:") && tursoUrl.startsWith("libsql:");
 
-  if (tursoUrl && tursoToken && !dbUrl.startsWith("file:")) {
-    return createClient({ url: tursoUrl, authToken: tursoToken });
+  if (useTurso) {
+    return createClient({ url: tursoUrl!, authToken: tursoToken });
   }
-  return createClient({ url: dbUrl });
+  return createClient({ url: LOCAL_DB_PATH });
 }
 
 const client = getClient();
+
+// Auto-ensure schema exists on first use (defensive against DB resets)
+let schemaEnsured = false;
+async function ensureSchema() {
+  if (schemaEnsured) return;
+  try {
+    const { readFileSync } = await import("fs");
+    const schema = readFileSync("./prisma/schema.sql", "utf8");
+    const statements = schema.split(/;\s*\n/).map((s) => s.trim()).filter(Boolean);
+    for (const stmt of statements) {
+      await client.execute(stmt + ";");
+    }
+    schemaEnsured = true;
+  } catch {
+    // Schema file may not be accessible; queries will surface the real error
+  }
+}
 
 // ---- Field metadata per model ----
 // jsonFields: stored as TEXT but represent JSON arrays/objects
@@ -183,6 +206,7 @@ function makeModel(name: string): ModelDelegate {
 
   return {
     async findMany(opts) {
+      await ensureSchema();
       const where = buildWhere(opts?.where, meta);
       const orderBy = buildOrderBy(opts?.orderBy);
       let sql = `SELECT * FROM "${table}"`;
@@ -194,6 +218,7 @@ function makeModel(name: string): ModelDelegate {
       return res.rows.map((r) => deserializeRow(r as any, meta));
     },
     async findFirst(opts) {
+      await ensureSchema();
       const where = buildWhere(opts?.where, meta);
       const orderBy = buildOrderBy(opts?.orderBy);
       let sql = `SELECT * FROM "${table}"`;
@@ -205,6 +230,7 @@ function makeModel(name: string): ModelDelegate {
       return row ? deserializeRow(row as any, meta) : null;
     },
     async findUnique(opts) {
+      await ensureSchema();
       const keys = Object.keys(opts.where);
       const where = buildWhere(opts.where as Where, meta);
       const sql = `SELECT * FROM "${table}" WHERE ${where.sql} LIMIT 1`;
@@ -213,6 +239,7 @@ function makeModel(name: string): ModelDelegate {
       return row ? deserializeRow(row as any, meta) : null;
     },
     async count(opts) {
+      await ensureSchema();
       const where = buildWhere(opts?.where, meta);
       let sql = `SELECT COUNT(*) as c FROM "${table}"`;
       if (where.sql) sql += ` WHERE ${where.sql}`;
@@ -220,6 +247,7 @@ function makeModel(name: string): ModelDelegate {
       return Number((res.rows[0] as any)?.c ?? 0);
     },
     async create(opts) {
+      await ensureSchema();
       const data = { ...opts.data };
       if (!data.id) data.id = genId();
       const keys = Object.keys(data);

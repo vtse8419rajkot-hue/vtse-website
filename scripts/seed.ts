@@ -6,7 +6,8 @@ import { createClient } from "@libsql/client";
 import bcrypt from "bcryptjs";
 import { readFileSync } from "fs";
 
-const dbUrl = process.env.DATABASE_URL || "file:/home/z/my-project/db/vtse.db";
+// Always seed the stable local vtse.db (DATABASE_URL may be reset by sandbox)
+const dbUrl = "file:/home/z/my-project/db/vtse.db";
 const client = createClient({ url: dbUrl });
 
 async function exec(sql: string, args: any[] = []) {

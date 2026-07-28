@@ -1,7 +1,27 @@
 import "server-only";
 import { db } from "@/lib/db";
 
+// Auto-seed: if the Product table is empty, run the seed script to populate
+// the database with default categories, products, and content. This makes the
+// app self-healing after sandbox resets that wipe the DB.
+let autoSeedChecked = false;
+async function ensureSeeded() {
+  if (autoSeedChecked) return;
+  autoSeedChecked = true;
+  try {
+    const count = await db.product.count();
+    if (count === 0) {
+      const { exec } = await import("child_process");
+      const { promisify } = await import("util");
+      await promisify(exec)("bun run scripts/seed.ts", { cwd: process.cwd() });
+    }
+  } catch {
+    // Silently fail — queries will return empty arrays, not crash
+  }
+}
+
 export async function getMainCategories() {
+  await ensureSeeded();
   return db.category.findMany({
     where: { parentCategoryId: "" },
     orderBy: { name: "asc" },
