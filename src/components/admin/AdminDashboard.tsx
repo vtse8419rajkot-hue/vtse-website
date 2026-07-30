@@ -76,7 +76,7 @@ export default function AdminDashboard() {
     return (
       <div className="fixed inset-0 z-[100] bg-slate-100 overflow-y-auto">
         {/* Top bar */}
-        <div className="sticky top-0 z-10 bg-teal-gradient text-white px-4 py-3 flex items-center justify-between shadow-md">
+        <div className="sticky top-0 z-20 bg-teal-gradient text-white px-4 py-3 flex items-center justify-between shadow-md shrink-0">
           <div className="flex items-center gap-3">
             <ShieldIcon />
             <div>
@@ -87,32 +87,37 @@ export default function AdminDashboard() {
           <div className="flex items-center gap-2">
             <button
               onClick={async () => {
-                toast.info("Running setup — seeding database...");
+                toast.info("Running setup — seeding database...", { duration: 10000 });
                 try {
-                  const res = await fetch("/api/setup");
+                  const res = await fetch("/api/setup?force=true");
                   const data = await res.json();
                   if (data.success) {
-                    toast.success(`Setup complete: ${data.stats?.products || 0} products, ${data.stats?.categories || 0} categories`);
-                    setTimeout(() => window.location.reload(), 1500);
+                    toast.success(`✅ Setup complete! ${data.stats?.products || 0} products, ${data.stats?.categories || 0} categories, ${data.stats?.admins || 0} admin`, { duration: 5000 });
+                    setTimeout(() => window.location.reload(), 2000);
                   } else {
-                    toast.error(data.error || "Setup failed");
+                    toast.error(`❌ Setup failed: ${data.error || "Unknown error"}`, { duration: 10000 });
+                    if (data.env) {
+                      console.error("Environment check:", data.env);
+                    }
                   }
-                } catch (e) { toast.error("Setup failed: " + (e as Error).message); }
+                } catch (e) {
+                  toast.error(`❌ Network error: ${(e as Error).message}`, { duration: 10000 });
+                }
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/80 hover:bg-amber-500 text-sm font-medium transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/90 hover:bg-amber-500 text-sm font-medium transition-colors whitespace-nowrap"
               title="Force seed database"
             >
               <RefreshCw size={14} /> Setup DB
             </button>
             <button
               onClick={() => { setFullScreen(false); closeAdmin(); }}
-              className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-sm font-medium transition-colors"
+              className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-sm font-medium transition-colors whitespace-nowrap"
             >
               Close
             </button>
             <button
               onClick={logout}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/80 hover:bg-red-500 text-sm font-medium transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/80 hover:bg-red-500 text-sm font-medium transition-colors whitespace-nowrap"
             >
               <LogOut size={14} /> Logout
             </button>
@@ -120,17 +125,17 @@ export default function AdminDashboard() {
         </div>
 
         {/* Tabs */}
-        <div className="max-w-7xl mx-auto p-4">
+        <div className="max-w-7xl mx-auto p-4 min-h-[calc(100vh-60px)]">
           <Tabs value={adminTab} onValueChange={setAdminTab} className="w-full">
-            <div className="overflow-x-auto no-scrollbar mb-4">
-              <TabsList className="inline-flex h-auto p-1 bg-white rounded-xl shadow-sm gap-1 flex-wrap">
+            <div className="overflow-x-auto no-scrollbar mb-4 sticky top-[60px] z-10 bg-slate-100 py-2">
+              <TabsList className="inline-flex h-auto p-1.5 bg-white rounded-xl shadow-sm gap-1 flex-nowrap">
                 {TABS.map((t) => {
                   const Icon = t.icon;
                   return (
                     <TabsTrigger
                       key={t.id}
                       value={t.id}
-                      className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium data-[state=active]:bg-teal-600 data-[state=active]:text-white rounded-lg"
+                      className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium data-[state=active]:bg-teal-600 data-[state=active]:text-white rounded-lg whitespace-nowrap shrink-0"
                     >
                       <Icon size={14} /> {t.label}
                     </TabsTrigger>
