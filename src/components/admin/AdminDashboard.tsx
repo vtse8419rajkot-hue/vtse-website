@@ -74,7 +74,7 @@ export default function AdminDashboard() {
   // Full-screen dashboard
   if (adminOpen && authed && fullScreen) {
     return (
-      <div className="fixed inset-0 z-[100] bg-slate-100 overflow-y-auto">
+      <div className="fixed inset-0 z-[100] bg-slate-100 overflow-y-auto admin-dashboard" data-lenis-prevent>
         {/* Top bar */}
         <div className="sticky top-0 z-20 bg-teal-gradient text-white px-4 py-3 flex items-center justify-between shadow-md shrink-0">
           <div className="flex items-center gap-3">
@@ -621,8 +621,10 @@ function CategoriesTab() {
               <label className="block text-xs font-medium text-slate-600 mb-1">Parent Category (leave empty for main)</label>
               <select value={editing.parentCategoryId} onChange={(e) => setEditing({ ...editing, parentCategoryId: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm">
                 <option value="">— Main Category —</option>
-                {mainCats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                {mainCats.map((c) => <option key={c.id} value={c.id}>{c.name} (Main)</option>)}
+                {cats.filter((c) => c.parentCategoryId).map((c) => <option key={c.id} value={c.id}>  ↳ {c.name} (Sub)</option>)}
               </select>
+              <p className="text-[10px] text-slate-400 mt-1">Select a sub-category to create a nested sub-sub-category</p>
             </div>
           </div>
           {/* Category logo upload (optional) */}
@@ -654,15 +656,35 @@ function CategoriesTab() {
             </div>
           </div>
           <div className="mt-2 pl-4 border-l-2 border-teal-100 space-y-1">
-            {cats.filter((c) => c.parentCategoryId === mc.id).map((sc) => (
-              <div key={sc.id} className="flex items-center justify-between py-1.5">
-                <span className="text-sm text-slate-700">↳ {sc.name}</span>
-                <div className="flex gap-1">
-                  <button onClick={() => setEditing(sc)} className="p-1.5 text-slate-400 hover:text-teal-600"><Edit size={13} /></button>
-                  <button onClick={() => del(sc.id)} className="p-1.5 text-slate-400 hover:text-red-500"><Trash2 size={13} /></button>
+            {cats.filter((c) => c.parentCategoryId === mc.id).map((sc) => {
+              const subSubs = cats.filter((c) => c.parentCategoryId === sc.id);
+              return (
+                <div key={sc.id} className="py-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-slate-700">↳ {sc.name}</span>
+                    <div className="flex gap-1">
+                      <button onClick={() => setEditing({ name: "", parentCategoryId: sc.id, icon: "Wrench", color: sc.color || "teal", description: "" })} className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 hover:bg-slate-200 font-medium">+ Sub</button>
+                      <button onClick={() => setEditing(sc)} className="p-1.5 text-slate-400 hover:text-teal-600"><Edit size={13} /></button>
+                      <button onClick={() => del(sc.id)} className="p-1.5 text-slate-400 hover:text-red-500"><Trash2 size={13} /></button>
+                    </div>
+                  </div>
+                  {/* Nested sub-subcategories */}
+                  {subSubs.length > 0 && (
+                    <div className="mt-1 ml-4 pl-3 border-l border-slate-200 space-y-0.5">
+                      {subSubs.map((ssc) => (
+                        <div key={ssc.id} className="flex items-center justify-between py-1">
+                          <span className="text-xs text-slate-500">↳ {ssc.name}</span>
+                          <div className="flex gap-1">
+                            <button onClick={() => setEditing(ssc)} className="p-1 text-slate-400 hover:text-teal-600"><Edit size={11} /></button>
+                            <button onClick={() => del(ssc.id)} className="p-1 text-slate-400 hover:text-red-500"><Trash2 size={11} /></button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </Card>
       ))}

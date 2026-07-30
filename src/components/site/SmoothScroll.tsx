@@ -5,7 +5,8 @@ import Lenis from "lenis";
 
 /**
  * SmoothScroll — wraps the app with Lenis for buttery-smooth scrolling.
- * Uses requestAnimationFrame for 60fps momentum scrolling.
+ * Only applies to the main page scroll, NOT to inner scrollable containers
+ * (chat panels, admin dashboard, modals) which handle their own scroll.
  */
 export default function SmoothScroll({
   children,
@@ -20,6 +21,13 @@ export default function SmoothScroll({
       wheelMultiplier: 1,
       touchMultiplier: 2,
       infinite: false,
+      // Prevent Lenis from hijacking scroll inside these elements
+      prevent: (node: HTMLElement) => {
+        // Don't smooth-scroll inside chat panels, admin dashboard, modals, drawers
+        return node.closest(
+          '[data-lenis-prevent], .chat-panel, .admin-dashboard, [role="dialog"], [data-radix-dialog-content], [data-vaul-drawer]'
+        ) !== null;
+      },
     });
 
     let rafId: number;
