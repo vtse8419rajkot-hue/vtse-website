@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   Dialog, DialogContent,
 } from "@/components/ui/dialog";
@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   LayoutDashboard, Package, FolderTree, FileText, Layers, Share2, Award,
   Newspaper, Users, Cpu, Search, Star, ShoppingCart, Calendar, HelpCircle,
-  Phone, LogOut, RefreshCw, Loader2, Plus, Trash2, Edit, Save, X, Check,
+  Phone, LogOut, RefreshCw, Loader2, Plus, Trash2, Edit, Save, X, Check, Send,
 } from "lucide-react";
 import { useUI } from "@/lib/store";
 import { toast } from "sonner";
@@ -234,7 +234,7 @@ function TabContent({ tab }: { tab: string }) {
   if (tab === "certificates") return <SimpleCrudTab table="certificate" section="certificates" fields={[{ key: "title", label: "Title" }, { key: "description", label: "Description", area: true }, { key: "image", label: "Certificate Image", image: true }, { key: "issuer", label: "Issuer" }, { key: "date", label: "Date" }, { key: "order", label: "Order", type: "number" }]} title="Certificates" />;
   if (tab === "blog") return <BlogTab />;
   if (tab === "clients") return <ClientsTab />;
-  if (tab === "ai") return <SimpleCrudTab table="aiTraining" section="ai-training" fields={[{ key: "question", label: "Question", area: true }, { key: "answer", label: "Answer", area: true }, { key: "keywords", label: "Keywords" }, { key: "language", label: "Language" }]} title="AI Training Data" />;
+  if (tab === "ai") return <AITrainingTab />;
   if (tab === "seo") return <SeoTab />;
   if (tab === "reviews") return <ReviewsTab />;
   if (tab === "cart") return <CartRequestsTab />;
@@ -297,12 +297,22 @@ function ProductsTab() {
 
   const save = async (p: any) => {
     try {
-      await api("/api/admin/products", {
+      // Save related machines separately via relatedProducts API
+      const { relatedIds, ...productData } = p;
+      const saved = await api("/api/admin/products", {
         method: p.id ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(p),
+        body: JSON.stringify(productData),
       });
-      toast.success("Product saved");
+      // Save related machines if any
+      if (relatedIds && relatedIds.length >= 0) {
+        await api("/api/admin/related", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ productId: saved.id || p.id, relatedIds }),
+        }).catch(() => {});
+      }
+      toast.success("Machine saved");
       notifyAdminUpdate("products");
       setEditing(null);
       reload();
@@ -319,8 +329,8 @@ function ProductsTab() {
 
   return (
     <div>
-      <SectionHeader title={`Products (${products.length})`} onAdd={() => setEditing({ name: "", model: "", shortDesc: "", capacity: "", power: "", warranty: "1 Year", stockStatus: "In Stock", featured: false, active: true, rating: 4.5, badge: "", mainCategoryId: "", subcategoryId: "", techSpecs: [], keyFeatures: [], seoHashtags: [], images: [] })} onReset={async () => { if (confirm("Reset products to defaults?")) { await api("/api/admin/reset", { method: "POST", body: JSON.stringify({ section: "products" }) }); reload(); } }} />
-      {editing && <ProductEditor product={editing} categories={categories} onSave={save} onCancel={() => setEditing(null)} />}
+      <SectionHeader title={`Products (${products.length})`} onAdd={() => setEditing({ name: "", model: "", shortDesc: "", fullDesc: "", capacity: "", power: "", weight: "", dimensions: "", warranty: "1 Year", stockStatus: "In Stock", featured: false, active: true, rating: 4.5, badge: "", mainCategoryId: "", subcategoryId: "", techSpecs: [], keyFeatures: [], seoHashtags: [], images: [], youtubeUrl: "", videoUrl: "", relatedIds: [] })} onReset={async () => { if (confirm("Reset products to defaults?")) { await api("/api/admin/reset", { method: "POST", body: JSON.stringify({ section: "products" }) }); reload(); } }} />
+      {editing && <ProductEditor product={editing} categories={categories} allProducts={products} onSave={save} onCancel={() => setEditing(null)} />}
       <div className="grid gap-2">
         {products.slice(0, 60).map((p) => (
           <Card key={p.id} className="flex items-center gap-3 py-3">
@@ -338,56 +348,198 @@ function ProductsTab() {
   );
 }
 
-function ProductEditor({ product, categories, onSave, onCancel }: any) {
+function ProductEditor({ product, categories, allProducts, onSave, onCancel }: any) {
   const [p, setP] = useState<any>(product);
+  const [relatedSearch, setRelatedSearch] = useState("");
   const up = (k: string, v: any) => setP({ ...p, [k]: v });
   const mainCats = categories.filter((c: any) => !c.parentCategoryId);
   const subCats = categories.filter((c: any) => c.parentCategoryId === p.mainCategoryId);
+
+  // Related machines multi-select
+  const relatedIds: string[] = Array.isArray(p.relatedIds) ? p.relatedIds : [];
+  const filteredRelated = (allProducts || [])
+    .filter((prod: any) => prod.id !== p.id)
+    .filter((prod: any) => !relatedIds.includes(prod.id))
+    .filter((prod: any) => !relatedSearch || prod.name.toLowerCase().includes(relatedSearch.toLowerCase()) || prod.model.toLowerCase().includes(relatedSearch.toLowerCase()))
+    .slice(0, 10);
+  const selectedRelated = (allProducts || []).filter((prod: any) => relatedIds.includes(prod.id));
+
+  const toggleRelated = (id: string) => {
+    if (relatedIds.includes(id)) {
+      up("relatedIds", relatedIds.filter((r) => r !== id));
+    } else {
+      up("relatedIds", [...relatedIds, id]);
+    }
+  };
+
   return (
-    <Card className="mb-4 space-y-3 border-teal-200">
+    <Card className="mb-4 space-y-4 border-teal-200">
       <div className="flex items-center justify-between">
-        <h3 className="font-semibold text-slate-800">{p.id ? "Edit Product" : "New Product"}</h3>
+        <h3 className="font-semibold text-slate-800">{p.id ? "Edit Machine" : "Add New Machine"}</h3>
         <button onClick={onCancel} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
       </div>
+
+      {/* Basic Info */}
       <div className="grid sm:grid-cols-2 gap-3">
-        <Input label="Name" value={p.name} onChange={(v) => up("name", v)} />
-        <Input label="Model" value={p.model} onChange={(v) => up("model", v)} />
-        <Input label="Capacity" value={p.capacity} onChange={(v) => up("capacity", v)} />
-        <Input label="Power" value={p.power} onChange={(v) => up("power", v)} />
-        <Input label="Warranty" value={p.warranty} onChange={(v) => up("warranty", v)} />
-        <Input label="Badge" value={p.badge || ""} onChange={(v) => up("badge", v)} />
-        <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">Main Category</label>
-          <select value={p.mainCategoryId} onChange={(e) => up("mainCategoryId", e.target.value)} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm">
-            <option value="">Select...</option>
-            {mainCats.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">Sub Category</label>
-          <select value={p.subcategoryId} onChange={(e) => up("subcategoryId", e.target.value)} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm">
-            <option value="">Select...</option>
-            {subCats.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-        </div>
-        <Input label="Stock Status" value={p.stockStatus} onChange={(v) => up("stockStatus", v)} />
-        <Input label="Rating" type="number" value={p.rating} onChange={(v) => up("rating", Number(v))} />
+        <Input label="Machine Name *" value={p.name} onChange={(v) => up("name", v)} />
+        <Input label="Model Number" value={p.model} onChange={(v) => up("model", v)} />
       </div>
-      <TextArea label="Short Description" value={p.shortDesc} onChange={(v) => up("shortDesc", v)} />
-      <TextArea label="Key Features (one per line)" value={(p.keyFeatures || []).join("\n")} onChange={(v) => up("keyFeatures", v.split("\n").filter(Boolean))} />
-      <TextArea label="SEO Hashtags (comma separated)" value={(p.seoHashtags || []).join(", ")} onChange={(v) => up("seoHashtags", v.split(",").map((s) => s.trim()).filter(Boolean))} />
-      {/* Image uploader — file (base64) + URL paste */}
+
+      {/* Category Assignment */}
+      <div className="p-3 rounded-xl bg-teal-50/50 border border-teal-100">
+        <p className="text-xs text-teal-700 font-medium mb-2">Category Assignment</p>
+        <div className="grid sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">Main Category *</label>
+            <select value={p.mainCategoryId} onChange={(e) => up("mainCategoryId", e.target.value)} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm">
+              <option value="">Select...</option>
+              {mainCats.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">Sub-Category *</label>
+            <select value={p.subcategoryId} onChange={(e) => up("subcategoryId", e.target.value)} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm">
+              <option value="">Select...</option>
+              {subCats.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* Status & Labels */}
+      <div className="grid sm:grid-cols-2 gap-3">
+        <div>
+          <label className="block text-xs font-medium text-slate-600 mb-1">Stock Status</label>
+          <select value={p.stockStatus} onChange={(e) => up("stockStatus", e.target.value)} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm">
+            <option value="In Stock">In Stock</option>
+            <option value="Made to Order">Made to Order</option>
+            <option value="Out of Stock">Out of Stock</option>
+          </select>
+        </div>
+        <div>
+          <label className="block text-xs font-medium text-slate-600 mb-1">Badge</label>
+          <select value={p.badge || ""} onChange={(e) => up("badge", e.target.value)} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm">
+            <option value="">None</option>
+            <option value="Best Seller">Best Seller</option>
+            <option value="Premium">Premium</option>
+            <option value="Popular">Popular</option>
+            <option value="New">New</option>
+            <option value="Authentic">Authentic</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Descriptions */}
+      <Input label="Short Description" value={p.shortDesc} onChange={(v) => up("shortDesc", v)} />
+      <TextArea label="Full Description" value={p.fullDesc || ""} onChange={(v) => up("fullDesc", v)} rows={3} />
+
+      {/* Product Images */}
       <ImageUploader
         images={Array.isArray(p.images) ? p.images : []}
         onChange={(imgs) => up("images", imgs)}
         label="Product Images"
         maxImages={8}
       />
+
+      {/* Technical Specs (dynamic) */}
+      <div>
+        <div className="flex items-center justify-between mb-2">
+          <label className="text-xs font-medium text-slate-600">Technical Specifications</label>
+          <button type="button" onClick={() => up("techSpecs", [...(p.techSpecs || []), ["", ""]])} className="text-xs px-2 py-1 rounded bg-teal-50 text-teal-700 font-medium hover:bg-teal-100"><Plus size={12} className="inline" /> Add Spec</button>
+        </div>
+        {(p.techSpecs || []).map((spec: any, i: number) => (
+          <div key={i} className="flex gap-2 mb-2">
+            <input placeholder="Label (e.g. Material)" value={spec[0] || ""} onChange={(e) => { const s = [...p.techSpecs]; s[i] = [e.target.value, spec[1]]; up("techSpecs", s); }} className="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-sm" />
+            <input placeholder="Value (e.g. SS 304)" value={spec[1] || ""} onChange={(e) => { const s = [...p.techSpecs]; s[i] = [spec[0], e.target.value]; up("techSpecs", s); }} className="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-sm" />
+            <button type="button" onClick={() => up("techSpecs", p.techSpecs.filter((_: any, j: number) => j !== i))} className="px-2 text-red-400 hover:text-red-600"><Trash2 size={14} /></button>
+          </div>
+        ))}
+      </div>
+
+      {/* Key Features (dynamic) */}
+      <div>
+        <div className="flex items-center justify-between mb-2">
+          <label className="text-xs font-medium text-slate-600">Key Features</label>
+          <button type="button" onClick={() => up("keyFeatures", [...(p.keyFeatures || []), ""])} className="text-xs px-2 py-1 rounded bg-teal-50 text-teal-700 font-medium hover:bg-teal-100"><Plus size={12} className="inline" /> Add Feature</button>
+        </div>
+        {(p.keyFeatures || []).map((feat: string, i: number) => (
+          <div key={i} className="flex gap-2 mb-2">
+            <input placeholder="e.g. Energy Saving Design" value={feat} onChange={(e) => { const f = [...p.keyFeatures]; f[i] = e.target.value; up("keyFeatures", f); }} className="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-sm" />
+            <button type="button" onClick={() => up("keyFeatures", p.keyFeatures.filter((_: any, j: number) => j !== i))} className="px-2 text-red-400 hover:text-red-600"><Trash2 size={14} /></button>
+          </div>
+        ))}
+      </div>
+
+      {/* Specifications Grid */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <Input label="Capacity" value={p.capacity || ""} onChange={(v) => up("capacity", v)} />
+        <Input label="Power" value={p.power || ""} onChange={(v) => up("power", v)} />
+        <Input label="Weight" value={p.weight || ""} onChange={(v) => up("weight", v)} />
+        <Input label="Dimensions" value={p.dimensions || ""} onChange={(v) => up("dimensions", v)} />
+        <Input label="Warranty" value={p.warranty || ""} onChange={(v) => up("warranty", v)} />
+        <Input label="Rating" type="number" value={p.rating || 4.5} onChange={(v) => up("rating", Number(v))} />
+      </div>
+
+      {/* Video Section */}
+      <div className="p-3 rounded-xl bg-purple-50/50 border border-purple-100">
+        <p className="text-xs text-purple-700 font-medium mb-2">Machine Demo Video [Direct Play on Website]</p>
+        <p className="text-[11px] text-slate-500 mb-2">Customers can watch the video directly on the product page without leaving.</p>
+        <div className="space-y-2">
+          <Input label="YouTube URL" value={p.youtubeUrl || ""} onChange={(v) => up("youtubeUrl", v)} />
+          <Input label="Or Paste Video URL (MP4/WebM)" value={p.videoUrl || ""} onChange={(v) => up("videoUrl", v)} />
+        </div>
+      </div>
+
+      {/* Status Checkboxes */}
       <div className="flex items-center gap-4">
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!p.featured} onChange={(e) => up("featured", e.target.checked)} /> Featured</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={p.active !== false} onChange={(e) => up("active", e.target.checked)} /> Active</label>
       </div>
-      <button onClick={() => onSave(p)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-600 text-white text-sm font-medium hover:bg-teal-700"><Save size={14} /> Save Product</button>
+
+      {/* Related Machines */}
+      <div className="p-3 rounded-xl bg-amber-50/50 border border-amber-100">
+        <p className="text-xs text-amber-700 font-medium mb-1">Related Machines (Optional)</p>
+        <p className="text-[11px] text-slate-500 mb-2">Selected machines appear as "Related Machines" on the product page and AI recommendations. Bi-directional.</p>
+        {selectedRelated.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 mb-2">
+            {selectedRelated.map((r: any) => (
+              <span key={r.id} className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-amber-100 text-amber-800 text-xs">
+                {r.name} — {r.model}
+                <button type="button" onClick={() => toggleRelated(r.id)} className="hover:text-red-600"><X size={12} /></button>
+              </span>
+            ))}
+          </div>
+        )}
+        <input
+          placeholder="Search machines to add as related..."
+          value={relatedSearch}
+          onChange={(e) => setRelatedSearch(e.target.value)}
+          className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm mb-2"
+        />
+        {relatedSearch && filteredRelated.length > 0 && (
+          <div className="max-h-40 overflow-y-auto space-y-1">
+            {filteredRelated.map((prod: any) => (
+              <button key={prod.id} type="button" onClick={() => { toggleRelated(prod.id); setRelatedSearch(""); }} className="w-full text-left px-3 py-2 rounded-lg border border-slate-200 hover:bg-teal-50 text-sm">
+                <span className="font-medium">{prod.name}</span> — <span className="text-slate-400 font-mono text-xs">{prod.model}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* SEO Hashtags */}
+      <div className="p-3 rounded-xl bg-indigo-50/50 border border-indigo-100">
+        <p className="text-xs text-indigo-700 font-medium mb-1">SEO Hashtags (Hidden from website, for Google ranking)</p>
+        <p className="text-[11px] text-slate-500 mb-2">Add hashtags for Google indexing. Not visible to customers.</p>
+        <input
+          placeholder="#CookingKettle #NamkeenMachine #VTSE"
+          value={(p.seoHashtags || []).join(" ")}
+          onChange={(e) => up("seoHashtags", e.target.value.split(/\s+/).filter(Boolean))}
+          className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
+        />
+      </div>
+
+      <button onClick={() => onSave(p)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-600 text-white text-sm font-medium hover:bg-teal-700"><Save size={14} /> Save Machine</button>
     </Card>
   );
 }
@@ -857,6 +1009,122 @@ function SimpleCrudTab({ table, section, fields, title }: { table: string; secti
           <button onClick={() => del(item.id)} className="p-2 text-slate-400 hover:text-red-500"><Trash2 size={15} /></button>
         </Card>
       ))}
+    </div>
+  );
+}
+
+// ===== AI Training Tab (Live Chat) =====
+function AITrainingTab() {
+  const [messages, setMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([
+    { role: "assistant", content: "Namaste! 🙋 I'm your VTSE AI Assistant. Chat with me to train my responses. Ask me anything a customer would ask, and if you like my answer, click 'Save as Training' to store it. You can also view saved training data below." },
+  ]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [lastReply, setLastReply] = useState("");
+  const { data: training, loading: tLoading, reload } = useFetch<any[]>("/api/admin/generic?table=aiTraining");
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+  }, [messages, loading]);
+
+  const send = async () => {
+    if (!input.trim() || loading) return;
+    const userMsg = { role: "user" as const, content: input };
+    setMessages((m) => [...m, userMsg]);
+    setInput("");
+    setLoading(true);
+    try {
+      const res = await fetch("/api/admin/ai-chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: input, history: messages.slice(-10) }),
+      });
+      const data = await res.json();
+      setMessages((m) => [...m, { role: "assistant", content: data.reply }]);
+      setLastReply(data.reply);
+    } catch {
+      setMessages((m) => [...m, { role: "assistant", content: "Error connecting to AI. Please try again." }]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const saveTraining = async (question: string, answer: string) => {
+    const keywords = prompt("Enter keywords for this Q&A (comma separated):", question.split(" ").slice(0, 3).join(","));
+    if (keywords === null) return;
+    try {
+      await api("/api/admin/ai-chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "save", question, answer, keywords }),
+      });
+      toast.success("Training data saved!");
+      reload();
+    } catch (e) { toast.error((e as Error).message); }
+  };
+
+  const delTraining = async (id: string) => {
+    if (!confirm("Delete this training entry?")) return;
+    await api(`/api/admin/generic?table=aiTraining&id=${id}`, { method: "DELETE" });
+    reload();
+  };
+
+  return (
+    <div>
+      <SectionHeader title="AI Training (Live Chat)" />
+      <div className="grid lg:grid-cols-2 gap-4">
+        {/* Chat panel */}
+        <Card className="flex flex-col h-[500px]">
+          <div className="flex items-center gap-2 pb-3 border-b border-slate-100 mb-3">
+            <div className="w-8 h-8 rounded-full bg-teal-gradient flex items-center justify-center"><Cpu className="w-4 h-4 text-white" /></div>
+            <div>
+              <div className="font-semibold text-sm text-slate-800">Chat with AI Assistant</div>
+              <div className="text-[10px] text-green-600">● Online — GLM-4 powered</div>
+            </div>
+          </div>
+          <div ref={scrollRef} className="flex-1 overflow-y-auto space-y-3 mb-3">
+            {messages.map((m, i) => (
+              <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
+                <div className={`max-w-[85%] px-3 py-2 rounded-xl text-sm ${m.role === "user" ? "bg-teal-600 text-white rounded-tr-sm" : "bg-slate-100 text-slate-700 rounded-tl-sm"}`}>
+                  <p className="whitespace-pre-wrap">{m.content}</p>
+                  {m.role === "assistant" && i === messages.length - 1 && lastReply && !loading && (
+                    <button onClick={() => saveTraining(messages[i - 1]?.content || "", m.content)} className="mt-2 text-[10px] px-2 py-1 rounded bg-amber-100 text-amber-700 hover:bg-amber-200 font-medium">💾 Save as Training</button>
+                  )}
+                </div>
+              </div>
+            ))}
+            {loading && <div className="flex justify-start"><div className="px-4 py-3 rounded-xl bg-slate-100"><Loader2 className="w-4 h-4 animate-spin text-slate-400" /></div></div>}
+          </div>
+          <form onSubmit={(e) => { e.preventDefault(); send(); }} className="flex gap-2">
+            <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Type a message..." className="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-sm" />
+            <button type="submit" disabled={loading} className="px-4 py-2 rounded-lg bg-teal-600 text-white text-sm font-medium hover:bg-teal-700 disabled:opacity-50"><Send size={14} /></button>
+          </form>
+        </Card>
+
+        {/* Saved training data */}
+        <Card className="h-[500px] flex flex-col">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
+            <h3 className="font-semibold text-sm text-slate-800">Saved Training Data ({(training || []).length})</h3>
+          </div>
+          <div className="flex-1 overflow-y-auto space-y-2">
+            {tLoading && <Loading />}
+            {(training || []).map((t) => (
+              <div key={t.id} className="p-3 rounded-lg border border-slate-100 bg-slate-50/50">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-semibold text-slate-700">{t.question}</p>
+                    <p className="text-xs text-slate-500 mt-1 line-clamp-2">{t.answer}</p>
+                    {t.keywords && <p className="text-[10px] text-teal-600 mt-1">🔑 {t.keywords}</p>}
+                  </div>
+                  <button onClick={() => delTraining(t.id)} className="text-slate-300 hover:text-red-500"><Trash2 size={13} /></button>
+                </div>
+              </div>
+            ))}
+            {(training || []).length === 0 && !tLoading && <p className="text-center text-sm text-slate-400 py-8">No training data yet. Chat with AI and save responses!</p>}
+          </div>
+        </Card>
+      </div>
     </div>
   );
 }

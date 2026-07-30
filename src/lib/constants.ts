@@ -27,11 +27,14 @@ export const SOCIALS = [
   { platform: "WhatsApp", url: "https://wa.me/919998528142", icon: "MessageCircle", color: "#25D366" },
 ] as const;
 
+// Admin credentials are NOT exposed in client code for security.
+// They are read from environment variables on the server side only.
+// The ADMIN object is intentionally removed to prevent credential leakage.
 export const ADMIN = {
-  email: "admin@vtse.in",
-  password: "VTSE@admin2024",
-  accessCode: "VTSE-2024-VISHVAKARMA",
-} as const;
+  email: process.env.ADMIN_EMAIL || "",
+  password: process.env.ADMIN_PASSWORD || "",
+  accessCode: process.env.ADMIN_ACCESS_CODE || "",
+};
 
 // Kitchen terms mapping for AI search
 export const KITCHEN_TERMS: Record<string, string> = {

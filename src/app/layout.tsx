@@ -6,6 +6,7 @@ import ErrorBoundary from "@/components/site/ErrorBoundary";
 import SourceProtection from "@/components/site/SourceProtection";
 import Loader from "@/components/site/Loader";
 import ScrollProgress from "@/components/site/ScrollProgress";
+import SmoothScroll from "@/components/site/SmoothScroll";
 import { VTSE } from "@/lib/constants";
 
 const inter = Inter({
@@ -134,10 +135,12 @@ export default function RootLayout({
       >
         <Loader />
         <ScrollProgress />
-        <ErrorBoundary>
-          {children}
-          <SourceProtection />
-        </ErrorBoundary>
+        <SmoothScroll>
+          <ErrorBoundary>
+            {children}
+            <SourceProtection />
+          </ErrorBoundary>
+        </SmoothScroll>
         <Toaster />
       </body>
     </html>

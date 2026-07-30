@@ -117,6 +117,30 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
               </ul>
             </div>
           )}
+
+          {/* YouTube / Video */}
+          {product.youtubeUrl && (
+            <div className="mb-6">
+              <h2 className="font-bold text-slate-900 mb-3">Demo Video</h2>
+              <div className="relative aspect-video rounded-xl overflow-hidden shadow-lg">
+                <iframe
+                  src={getYouTubeEmbed(product.youtubeUrl)}
+                  title={`${product.name} demo`}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  className="w-full h-full"
+                />
+              </div>
+            </div>
+          )}
+          {!product.youtubeUrl && product.videoUrl && (
+            <div className="mb-6">
+              <h2 className="font-bold text-slate-900 mb-3">Demo Video</h2>
+              <div className="aspect-video rounded-xl overflow-hidden shadow-lg">
+                <video src={product.videoUrl} controls className="w-full h-full bg-black" />
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -155,4 +179,18 @@ function SpecCard({ label, value }: { label: string; value: string }) {
       <div className="font-semibold text-sm text-slate-800">{value}</div>
     </div>
   );
+}
+
+function getYouTubeEmbed(url: string): string {
+  // Convert various YouTube URL formats to embed URL
+  const patterns = [
+    /(?:youtube\.com\/watch\?v=)([a-zA-Z0-9_-]{11})/,
+    /(?:youtu\.be\/)([a-zA-Z0-9_-]{11})/,
+    /(?:youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/,
+  ];
+  for (const p of patterns) {
+    const m = url.match(p);
+    if (m) return `https://www.youtube.com/embed/${m[1]}`;
+  }
+  return url;
 }
