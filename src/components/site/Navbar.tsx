@@ -28,19 +28,22 @@ export default function Navbar() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // Ctrl+Shift+A trigger
+  // Admin shortcut: Ctrl + Alt + Shift + A (or with Windows key)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // Shortcut 1: Ctrl + Windows/Super + Alt + Shift + A (primary)
-      // Shortcut 2: Ctrl + Alt + Shift + A (fallback, if Windows key not detected)
-      const key = e.key.toLowerCase();
-      if (key === "a" && e.altKey && e.shiftKey && e.ctrlKey) {
-        e.preventDefault();
-        openAdmin();
+      // Check for 'A' key with Ctrl + Alt + Shift (Windows key optional)
+      if (e.key === "A" || e.key === "a") {
+        if (e.ctrlKey && e.altKey && e.shiftKey) {
+          e.preventDefault();
+          e.stopPropagation();
+          openAdmin();
+          return false;
+        }
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // Use capture phase to catch before browser
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [openAdmin]);
 
   // 5-click logo trigger (handled in click handler via ref to avoid effect setState)

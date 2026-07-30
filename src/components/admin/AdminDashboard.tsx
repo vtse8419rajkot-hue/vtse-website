@@ -377,7 +377,17 @@ function ProductEditor({ product, categories, allProducts, onSave, onCancel }: a
   const [relatedSearch, setRelatedSearch] = useState("");
   const up = (k: string, v: any) => setP({ ...p, [k]: v });
   const mainCats = categories.filter((c: any) => !c.parentCategoryId);
-  const subCats = categories.filter((c: any) => c.parentCategoryId === p.mainCategoryId);
+  // Sub-categories: direct children of main + their nested sub-sub categories (with indent)
+  const directSubCats = categories.filter((c: any) => c.parentCategoryId === p.mainCategoryId);
+  const subCats: { id: string; name: string; indent: boolean }[] = [];
+  directSubCats.forEach((sc: any) => {
+    subCats.push({ id: sc.id, name: sc.name, indent: false });
+    // Add nested sub-sub categories
+    const subSubs = categories.filter((c: any) => c.parentCategoryId === sc.id);
+    subSubs.forEach((ssc: any) => {
+      subCats.push({ id: ssc.id, name: `  ↳ ${ssc.name} (Sub)`, indent: true });
+    });
+  });
 
   // Related machines multi-select
   const relatedIds: string[] = Array.isArray(p.relatedIds) ? p.relatedIds : [];
@@ -424,8 +434,9 @@ function ProductEditor({ product, categories, allProducts, onSave, onCancel }: a
             <label className="block text-xs font-medium text-slate-600 mb-1">Sub-Category *</label>
             <select value={p.subcategoryId} onChange={(e) => up("subcategoryId", e.target.value)} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm">
               <option value="">Select...</option>
-              {subCats.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {subCats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
+            <p className="text-[10px] text-slate-400 mt-1">↳ indicates nested sub-sub category</p>
           </div>
         </div>
       </div>
