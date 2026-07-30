@@ -42,40 +42,30 @@ export async function GET(req: Request) {
     const productCount = await db.product.count();
 
     if (productCount === 0 || force) {
-      // If force, delete all existing data first — ORDER MATTERS (child tables first)
+      // If force, delete all existing data using raw SQL (bypasses FK constraints)
       if (force) {
-        // Disable foreign keys during bulk delete (SQLite/Turso)
-        try { await db.$executeRaw("PRAGMA foreign_keys = OFF"); } catch {}
-
-        // Delete child tables that reference others FIRST
-        try { await db.relatedProduct.deleteMany({}); } catch {} // references Product
-        try { await db.cartRequest.deleteMany({}); } catch {}
-        try { await db.quoteRequest.deleteMany({}); } catch {}
-        try { await db.socialPost.deleteMany({}); } catch {}
-        // Then delete products (references Category)
-        try { await db.product.deleteMany({}); } catch {}
-        // Then delete categories
-        try { await db.category.deleteMany({}); } catch {}
-        // Then delete standalone tables
-        try { await db.faq.deleteMany({}); } catch {}
-        try { await db.certificate.deleteMany({}); } catch {}
-        try { await db.client.deleteMany({}); } catch {}
-        try { await db.review.deleteMany({}); } catch {}
-        try { await db.socialLink.deleteMany({}); } catch {}
-        try { await db.footerContact.deleteMany({}); } catch {}
-        try { await db.aiTraining.deleteMany({}); } catch {}
-        try { await db.seoSetting.deleteMany({}); } catch {}
-        try { await db.customSection.deleteMany({}); } catch {}
-        try { await db.siteContent.deleteMany({}); } catch {}
-        try { await db.redirect.deleteMany({}); } catch {}
-        // Delete admin LAST
-        try { await db.admin.deleteMany({}); } catch {}
+        const tables = [
+          "RelatedProduct", "CartRequest", "QuoteRequest", "SocialPost",
+          "Product", "Category", "Faq", "Certificate", "Client", "Review",
+          "SocialLink", "FooterContact", "AITraining", "SeoSetting",
+          "CustomSection", "SiteContent", "Redirect", "Blog", "Admin"
+        ];
+        for (const table of tables) {
+          try { await db.$executeRaw(`DELETE FROM "${table}"`); } catch (e) {
+            console.error(`Failed to delete from ${table}:`, e);
+          }
+        }
       }
       // Step 3: Run full seed
-      await runFullSeed();
-
-      // Re-enable foreign keys
-      try { await db.$executeRaw("PRAGMA foreign_keys = ON"); } catch {}
+      try {
+        await runFullSeed();
+      } catch (seedErr) {
+        console.error("Seed failed:", seedErr);
+        return NextResponse.json({
+          success: false,
+          error: "Seed failed: " + (seedErr as Error).message,
+        }, { status: 500 });
+      }
 
       // Step 4: Verify
       const newCount = await db.product.count();
