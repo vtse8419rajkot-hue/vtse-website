@@ -39,9 +39,23 @@ export async function POST(req: NextRequest) {
 
   // Ensure database is seeded (admin exists) before checking credentials.
   // This is critical for fresh Turso databases on Vercel.
-  await ensureSeeded();
+  try {
+    await ensureSeeded();
+  } catch (seedErr) {
+    console.error("Seed failed during auth:", seedErr);
+    // Continue anyway — admin might already exist
+  }
 
-  const admin = await db.admin.findFirst({ where: { email: { contains: email.toLowerCase() } } });
+  let admin;
+  try {
+    admin = await db.admin.findFirst({ where: { email: { contains: email.toLowerCase() } } });
+  } catch (dbErr) {
+    console.error("DB query failed during auth:", dbErr);
+    return NextResponse.json(
+      { error: "Database connection error. Please visit /api/setup to initialize the database." },
+      { status: 500 }
+    );
+  }
 
   if (!admin) {
     dummyCompare();
@@ -58,10 +72,14 @@ export async function POST(req: NextRequest) {
   const token = signToken({ id: admin.id, email: admin.email, name: admin.name });
   await setSessionCookie(token);
 
-  await db.admin.update({
-    where: { id: admin.id },
-    data: { last_login_at: Date.now(), last_login_ip: ip },
-  });
+  try {
+    await db.admin.update({
+      where: { id: admin.id },
+      data: { last_login_at: Date.now(), last_login_ip: ip },
+    });
+  } catch {
+    // Non-critical — login still succeeds
+  }
 
   return NextResponse.json({ ok: true, name: admin.name });
 }

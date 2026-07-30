@@ -1,4 +1,4 @@
-import { getProducts, getMainCategories, getAllCategories, getFaqs, getCertificates, getClients, getApprovedReviews, getBlogs, getSocialLinks, getFooterContacts } from "@/lib/data";
+import { getProducts, getMainCategories, getAllCategories, getFaqs, getCertificates, getClients, getApprovedReviews, getBlogs, getSocialLinks, getFooterContacts, ensureSeeded } from "@/lib/data";
 import Navbar from "@/components/site/Navbar";
 import Hero from "@/components/site/Hero";
 import { TrustBadges, WhyVTSE, SpecsShowcase, CertificatesSection, AboutSection, ClientsSection, TestimonialsSection, AICtaSection, BlogPreview } from "@/components/site/ContentSections";
@@ -15,6 +15,9 @@ import AdminDashboard from "@/components/admin/AdminDashboard";
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
+  // Ensure database is seeded BEFORE any parallel queries (prevents race condition)
+  await ensureSeeded();
+
   const [products, mainCats, allCats, faqs, certificates, clients, reviews, blogs, socials, footerContacts] = await Promise.all([
     getProducts(),
     getMainCategories(),

@@ -43,10 +43,12 @@ export async function getSubCategories(mainId: string) {
 }
 
 export async function getAllCategories() {
+  await ensureSeeded();
   return db.category.findMany({ orderBy: { name: "asc" } });
 }
 
 export async function getProducts(opts?: { featured?: boolean; take?: number; subcategoryId?: string; mainCategoryId?: string }) {
+  await ensureSeeded();
   const where: Record<string, unknown> = { active: true };
   if (opts?.featured) where.featured = true;
   if (opts?.subcategoryId) where.subcategoryId = opts.subcategoryId;
@@ -59,6 +61,7 @@ export async function getProducts(opts?: { featured?: boolean; take?: number; su
 }
 
 export async function getProductById(id: string) {
+  await ensureSeeded();
   return db.product.findUnique({ where: { id } });
 }
 
@@ -93,6 +96,7 @@ export async function incrementViewCount(id: string) {
 }
 
 export async function getFaqs() {
+  await ensureSeeded();
   return db.faq.findMany({
     where: { active: true },
     orderBy: { order: "asc" },
@@ -100,6 +104,7 @@ export async function getFaqs() {
 }
 
 export async function getCertificates() {
+  await ensureSeeded();
   return db.certificate.findMany({
     where: { active: true },
     orderBy: { order: "asc" },
@@ -107,6 +112,7 @@ export async function getCertificates() {
 }
 
 export async function getClients() {
+  await ensureSeeded();
   return db.client.findMany({
     where: { active: true },
     orderBy: { order: "asc" },
@@ -114,6 +120,7 @@ export async function getClients() {
 }
 
 export async function getApprovedReviews() {
+  await ensureSeeded();
   return db.review.findMany({
     where: { approved: true },
     orderBy: { rating: "desc" },
@@ -121,6 +128,7 @@ export async function getApprovedReviews() {
 }
 
 export async function getBlogs(opts?: { take?: number }) {
+  await ensureSeeded();
   return db.blog.findMany({
     where: { active: true },
     orderBy: { id: "desc" },
@@ -129,6 +137,7 @@ export async function getBlogs(opts?: { take?: number }) {
 }
 
 export async function getSocialLinks() {
+  await ensureSeeded();
   return db.socialLink.findMany({
     where: { active: true },
     orderBy: { order: "asc" },
@@ -136,6 +145,7 @@ export async function getSocialLinks() {
 }
 
 export async function getFooterContacts() {
+  await ensureSeeded();
   return db.footerContact.findMany({
     where: { active: true },
     orderBy: { order: "asc" },
