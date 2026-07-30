@@ -1,0 +1,114 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { db } from "@/lib/db";
+import { getAllCategories, getProducts, ensureSeeded } from "@/lib/data";
+import { PlaceholderImage } from "@/components/site/helpers";
+import Navbar from "@/components/site/Navbar";
+import Footer from "@/components/site/Footer";
+import { getSocialLinks, getFooterContacts } from "@/lib/data";
+
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ mainId: string; subId: string }> }) {
+  const { mainId, subId } = await params;
+  await ensureSeeded();
+  const sub = await db.category.findUnique({ where: { id: subId } });
+  if (!sub) return { title: "Sub-Category Not Found" };
+  return { title: `${sub.name} | VTSE`, description: sub.description };
+}
+
+export default async function SubCategoryPage({ params }: { params: Promise<{ mainId: string; subId: string }> }) {
+  const { mainId, subId } = await params;
+  await ensureSeeded();
+
+  const mainCat = await db.category.findUnique({ where: { id: mainId } });
+  if (!mainCat) notFound();
+  const subCat = await db.category.findUnique({ where: { id: subId } });
+  if (!subCat) notFound();
+
+  const [products, allCats, socials, footerContacts] = await Promise.all([
+    getProducts({ subcategoryId: subId }),
+    getAllCategories(),
+    getSocialLinks(),
+    getFooterContacts(),
+  ]);
+
+  const catMap = new Map(allCats.map((c) => [c.id, c]));
+  const siblings = allCats.filter((c) => c.parentCategoryId === mainId && c.id !== subId);
+
+  return (
+    <main className="min-h-screen flex flex-col bg-background">
+      <Navbar />
+      {/* Hero header */}
+      <section className="relative pt-24 pb-12 bg-teal-gradient overflow-hidden">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(212,175,55,0.15),transparent_60%)]" />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 relative">
+          <div className="text-white">
+            <div className="text-xs text-teal-100 mb-2">
+              <Link href="/" className="hover:underline">Home</Link>
+              <span className="mx-2">/</span>
+              <Link href={`/category/${mainId}`} className="hover:underline">{mainCat.name}</Link>
+              <span className="mx-2">/</span>
+              <span className="text-white">{subCat.name}</span>
+            </div>
+            <h1 className="text-3xl sm:text-4xl font-bold mb-2">{subCat.name}</h1>
+            <p className="text-teal-100 max-w-2xl">{subCat.description}</p>
+            <p className="text-amber-300 text-sm font-semibold mt-3">{products.length} machines available</p>
+          </div>
+        </div>
+      </section>
+
+      {/* Sibling subcategories */}
+      {siblings.length > 0 && (
+        <section className="py-6 border-b border-slate-100">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6">
+            <p className="text-xs text-slate-400 uppercase tracking-wide mb-3">Other sub-categories in {mainCat.name}</p>
+            <div className="flex flex-wrap gap-2">
+              {siblings.map((s) => (
+                <Link
+                  key={s.id}
+                  href={`/category/${mainId}/${s.id}`}
+                  className="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-sm text-slate-600 hover:bg-teal-50 hover:border-teal-200 hover:text-teal-700 transition-colors"
+                >
+                  {s.name}
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Products grid */}
+      <section className="py-12 flex-1">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          {products.length === 0 ? (
+            <div className="text-center py-16 text-slate-400">
+              <p className="text-lg font-medium mb-2">No machines in this sub-category yet.</p>
+              <p>Check back soon or contact us for custom requirements.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+              {products.map((p) => {
+                const sub = catMap.get(p.subcategoryId);
+                return (
+                  <Link key={p.id} href={`/product/${p.id}`} className="group bg-card rounded-xl overflow-hidden border border-border hover:shadow-lg transition-all">
+                    <div className="aspect-square">
+                      <PlaceholderImage color={sub?.color || "teal"} model={p.model} name={p.name} icon={sub?.icon} />
+                    </div>
+                    <div className="p-3">
+                      <h3 className="font-medium text-sm text-slate-800 line-clamp-2 group-hover:text-teal-700">{p.name}</h3>
+                      <p className="text-[11px] text-slate-400 font-mono mt-0.5">{p.model}</p>
+                      <p className="text-[11px] text-slate-500 mt-1">{p.capacity} • {p.power}</p>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
+      <Footer socials={socials} contacts={footerContacts} />
+    </main>
+  );
+}

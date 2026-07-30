@@ -66,9 +66,10 @@ Instructions:
     let zai;
     try {
       zai = await ZAI.create();
-    } catch {
+    } catch (createErr) {
+      console.error("ZAI.create() failed:", createErr);
       return NextResponse.json({
-        reply: "AI SDK not configured. Please check the z-ai-web-dev-sdk setup.",
+        reply: `AI SDK error: ${(createErr as Error).message}. The z-ai-web-dev-sdk needs a config file. On Vercel, this may not be available. Try the public AI chat instead.`,
       });
     }
 
