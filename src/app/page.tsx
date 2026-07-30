@@ -10,6 +10,7 @@ import ContactSection from "@/components/site/ContactSection";
 import Footer from "@/components/site/Footer";
 import CartSystem from "@/components/site/CartSystem";
 import AIChat from "@/components/site/AIChat";
+import NotificationService from "@/components/site/NotificationService";
 import AdminDashboard from "@/components/admin/AdminDashboard";
 
 export const dynamic = "force-dynamic";
@@ -97,6 +98,7 @@ export default async function Home() {
       {/* Floating systems */}
       <CartSystem />
       <AIChat />
+      <NotificationService />
       <AdminDashboard />
     </main>
   );

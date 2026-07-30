@@ -24,11 +24,12 @@ export default function CartSystem() {
   // Hydration guard — only show cart UI after mount to prevent SSR mismatch
   useEffect(() => setMounted(true), []);
 
-  // 7-day reminder notification
+  // 3-day reminder notification (now handled by NotificationService via browser notifications)
+  // This in-app toast is a fallback for when notifications are not granted
   useEffect(() => {
     const lastNotified = localStorage.getItem("vtse-cart-reminder");
     const now = Date.now();
-    if (items.length > 0 && (!lastNotified || now - Number(lastNotified) > 7 * 24 * 60 * 60 * 1000)) {
+    if (items.length > 0 && (!lastNotified || now - Number(lastNotified) > 3 * 24 * 60 * 60 * 1000)) {
       const t = setTimeout(() => {
         setReminder(true);
         localStorage.setItem("vtse-cart-reminder", String(now));

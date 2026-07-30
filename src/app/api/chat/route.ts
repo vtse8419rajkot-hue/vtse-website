@@ -52,13 +52,13 @@ async function getZai() {
 
 export async function POST(req: NextRequest) {
   try {
-    const { message, history = [] } = await req.json();
+    const { message, history = [], cartItems = [] } = await req.json();
     if (!message || typeof message !== "string") {
       return NextResponse.json({ error: "Message required" }, { status: 400 });
     }
 
     const lower = message.toLowerCase().trim();
-    const result = await processMessage(message, lower, history);
+    const result = await processMessage(message, lower, history, cartItems);
     if (!result || !result.reply) {
       return NextResponse.json({
         reply: "I'm here to help! Could you tell me more about what you're looking for? You can ask about our kitchen equipment, request a quote, or browse our products.",
@@ -75,11 +75,33 @@ export async function POST(req: NextRequest) {
   }
 }
 
-async function processMessage(message: string, lower: string, history: Msg[]) {
+async function processMessage(message: string, lower: string, history: Msg[], cartItems: any[] = []) {
   // Step 1: Greeting detection — friendly human-like response
   const greetings = ["hello", "hi", "hey", "namaste", "namaskar", "kem cho", "kemcho", "good morning", "good evening", "good afternoon", "suprabhat"];
   const isGreeting = greetings.some((g) => lower === g || lower.startsWith(g + " ") || lower.startsWith(g + "!") || lower.startsWith(g + ","));
   if (isGreeting && lower.split(/\s+/).length <= 4) {
+    // Cart follow-up: if user has items in cart, mention them
+    if (cartItems && cartItems.length > 0) {
+      const cartList = cartItems.map((c: any) => `• ${c.name} (${c.model})`).join("\n");
+      return {
+        reply: `Namaste! 🙏 Welcome back to VTSE! 😊
+
+I see you have ${cartItems.length} machine(s) in your cart:
+${cartList}
+
+Would you like to:
+• Get a quote for these machines?
+• Add more machines?
+• Ask me anything about these?
+
+I'm here to help — just ask! 😊`,
+        chips: [
+          { label: "Get quote on WhatsApp" },
+          { label: "Show more machines" },
+          { label: "Browse products" },
+        ],
+      };
+    }
     return {
       reply: `Namaste! 🙏 Welcome to VTSE. I'm here to help you find the perfect commercial kitchen or food processing machine for your business.
 
@@ -96,6 +118,21 @@ Feel free to ask in Gujarati, Hindi, or English! 😊`,
         { label: "Get quote on WhatsApp" },
       ],
     };
+  }
+
+  // Cart-related queries
+  if (cartItems && cartItems.length > 0) {
+    const cartKeywords = ["cart", "my cart", "my items", "my selection", "what did i select", "my machines", "my selection"];
+    if (cartKeywords.some((k) => lower.includes(k))) {
+      const cartList = cartItems.map((c: any) => `• ${c.name} (${c.model}) — Qty: ${c.qty}`).join("\n");
+      return {
+        reply: `You have ${cartItems.length} machine(s) in your cart:\n\n${cartList}\n\nWould you like to get a quote for these? I can connect you with our team on WhatsApp for pricing! 😊`,
+        chips: [
+          { label: "Get quote on WhatsApp" },
+          { label: "Browse more products" },
+        ],
+      };
+    }
   }
 
   // Step 2: Search product catalog

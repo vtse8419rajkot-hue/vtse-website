@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { MessageCircle, X, Send, Bot, User, Loader2, Sparkles } from "lucide-react";
 import { VTSE } from "@/lib/constants";
+import { useCart } from "@/lib/store";
 
 interface Msg {
   role: "user" | "assistant";
@@ -51,7 +52,7 @@ export default function AIChat() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, history: messages.slice(-10) }),
+        body: JSON.stringify({ message: text, history: messages.slice(-10), cartItems: useCart.getState().items }),
         signal: controller.signal,
       });
       clearTimeout(timeout);
