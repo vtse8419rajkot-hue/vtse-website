@@ -29,10 +29,9 @@ export async function ensureSeeded() {
 
 export async function getMainCategories() {
   await ensureSeeded();
-  return db.category.findMany({
-    where: { parentCategoryId: "" },
-    orderBy: { name: "asc" },
-  });
+  // Main categories have parentCategoryId as NULL or empty string
+  const all = await db.category.findMany({ orderBy: { name: "asc" } });
+  return all.filter((c: any) => !c.parentCategoryId || c.parentCategoryId === "" || c.parentCategoryId === null);
 }
 
 export async function getSubCategories(mainId: string) {

@@ -154,17 +154,17 @@ const AI_TRAINING: [string, string, string][] = [
 ];
 
 export async function runFullSeed() {
+  const errors: string[] = [];
+
   // Admin — use try/catch to handle UNIQUE constraint on email
   const passwordHash = bcrypt.hashSync("VTSE@admin2024", 12);
   try {
     await db.admin.upsert({
       where: { id: "admin-1" },
       create: { id: "admin-1", name: "VTSE Admin", email: "admin@vtse.in", passwordHash, accessCode: "VTSE-2024-VISHVAKARMA" },
-      update: { passwordHash, accessCode: "VTSE-2024-VISHVAKARMA" }, // Update password on re-seed
+      update: { passwordHash, accessCode: "VTSE-2024-VISHVAKARMA" },
     });
   } catch (e) {
-    // If upsert fails (e.g. admin exists with different ID but same email),
-    // try to find by email and update, or create with new ID
     try {
       const existing = await db.admin.findFirst({ where: { email: "admin@vtse.in" } });
       if (existing) {
@@ -172,50 +172,39 @@ export async function runFullSeed() {
       } else {
         await db.admin.create({ data: { id: "admin-" + Date.now(), name: "VTSE Admin", email: "admin@vtse.in", passwordHash, accessCode: "VTSE-2024-VISHVAKARMA" } });
       }
-    } catch (e2) {
-      console.error("Admin seed failed:", e2);
-    }
+    } catch (e2) { errors.push(`Admin: ${(e2 as Error).message}`); }
   }
 
-  // Main categories
-  await db.category.upsert({
-    where: { id: MAIN_CK },
-    create: { id: MAIN_CK, name: "Commercial Kitchen Equipments", description: "Complete range of commercial kitchen equipments manufactured in SS 304 for hotels, restaurants, canteens and catering businesses.", icon: "CookingPot", color: "teal", parentCategoryId: "" },
-    update: {},
-  });
-  await db.category.upsert({
-    where: { id: MAIN_FP },
-    create: { id: MAIN_FP, name: "Food Processing Machinery", description: "Industrial food processing machines for namkeen, snacks, dough, vegetables and more — built for high-volume production.", icon: "Factory", color: "emerald", parentCategoryId: "" },
-    update: {},
-  });
+  // Main categories — use raw SQL INSERT OR REPLACE to bypass FK issues
+  try {
+    await db.$executeRaw(`INSERT OR REPLACE INTO "Category" (id, name, description, icon, color, logoUrl, parentCategoryId) VALUES (?, ?, ?, ?, ?, ?, NULL)`, MAIN_CK, "Commercial Kitchen Equipments", "Complete range of commercial kitchen equipments manufactured in SS 304 for hotels, restaurants, canteens and catering businesses.", "CookingPot", "teal", "");
+    await db.$executeRaw(`INSERT OR REPLACE INTO "Category" (id, name, description, icon, color, logoUrl, parentCategoryId) VALUES (?, ?, ?, ?, ?, ?, NULL)`, MAIN_FP, "Food Processing Machinery", "Industrial food processing machines for namkeen, snacks, dough, vegetables and more — built for high-volume production.", "Factory", "emerald", "");
+  } catch (e) { errors.push(`Main categories: ${(e as Error).message}`); }
 
   // Subcategories
   for (const [id, name, desc, icon, color] of SUBCATS) {
-    await db.category.upsert({
-      where: { id },
-      create: { id, name, description: desc, icon, color, parentCategoryId: SUB_TO_MAIN[id] },
-      update: {},
-    });
+    try {
+      await db.$executeRaw(`INSERT OR REPLACE INTO "Category" (id, name, description, icon, color, logoUrl, parentCategoryId) VALUES (?, ?, ?, ?, ?, ?, ?)`, id, name, desc, icon, color, "", SUB_TO_MAIN[id]);
+    } catch (e) { errors.push(`Subcat ${name}: ${(e as Error).message}`); }
   }
 
-  // Products (55)
+  // Products (55) — use raw SQL INSERT OR REPLACE to bypass FK issues
   for (const p of PRODUCTS) {
-    await db.product.upsert({
-      where: { id: p.id },
-      create: {
-        id: p.id, name: p.name, model: p.model, shortDesc: p.shortDesc,
-        fullDesc: `${p.name} by Vishvakarma Techno Steel Equipments (VTSE), Rajkot. ${p.shortDesc}. Built with SS 304 food-grade stainless steel. Backed by ${p.warranty} warranty.`,
-        mainCategoryId: SUB_TO_MAIN[p.sub], subcategoryId: p.sub,
-        images: JSON.stringify([]), arImages: JSON.stringify([]),
-        techSpecs: JSON.stringify(p.specs), keyFeatures: JSON.stringify(p.features),
-        capacity: p.capacity, power: p.power, warranty: p.warranty,
-        stockStatus: p.stock || "In Stock", badge: p.badge || "",
-        featured: p.featured ? 1 : 0, active: 1,
-        viewCount: Math.floor(Math.random() * 500) + 50,
-        rating: p.rating || 4.5, seoHashtags: JSON.stringify(p.hashtags),
-      },
-      update: {},
-    });
+    try {
+      await db.$executeRaw(
+        `INSERT OR REPLACE INTO "Product" (id, name, model, shortDesc, fullDesc, mainCategoryId, subcategoryId, images, arImages, techSpecs, keyFeatures, capacity, power, warranty, stockStatus, badge, featured, active, viewCount, rating, seoHashtags, weight, dimensions, youtubeUrl, videoUrl) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL)`,
+        p.id, p.name, p.model, p.shortDesc,
+        `${p.name} by Vishvakarma Techno Steel Equipments (VTSE), Rajkot. ${p.shortDesc}. Built with SS 304 food-grade stainless steel. Backed by ${p.warranty} warranty.`,
+        SUB_TO_MAIN[p.sub], p.sub,
+        JSON.stringify([]), JSON.stringify([]),
+        JSON.stringify(p.specs), JSON.stringify(p.features),
+        p.capacity, p.power, p.warranty,
+        p.stock || "In Stock", p.badge || "",
+        p.featured ? 1 : 0, 1,
+        Math.floor(Math.random() * 500) + 50,
+        p.rating || 4.5, JSON.stringify(p.hashtags)
+      );
+    } catch (e) { errors.push(`Product ${p.model}: ${(e as Error).message}`); }
   }
 
   // FAQs (use for...of to await each upsert properly)
@@ -334,4 +323,10 @@ export async function runFullSeed() {
     },
     update: {}, // Don't overwrite existing content
   });
+
+  // Return any errors that occurred during seeding
+  if (errors.length > 0) {
+    console.error("Seed errors:", errors);
+  }
+  return errors;
 }

@@ -57,8 +57,9 @@ export async function GET(req: Request) {
         }
       }
       // Step 3: Run full seed
+      let seedErrors: string[] = [];
       try {
-        await runFullSeed();
+        seedErrors = await runFullSeed();
       } catch (seedErr) {
         console.error("Seed failed:", seedErr);
         return NextResponse.json({
@@ -80,6 +81,7 @@ export async function GET(req: Request) {
           categories: catCount,
           admins: adminCount,
         },
+        errors: seedErrors.length > 0 ? seedErrors : undefined,
       });
     } else {
       const catCount = await db.category.count();
