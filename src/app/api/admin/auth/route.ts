@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+
 import { db } from "@/lib/db";
 import { verifyPassword, constantTimeEqual, signToken, setSessionCookie, clearSessionCookie, dummyCompare } from "@/lib/auth";
 import { ensureSeeded } from "@/lib/data";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
 // Simple in-memory rate limiter: 5 attempts per 15 min per IP
 const attempts = new Map<string, { count: number; firstAt: number }>();

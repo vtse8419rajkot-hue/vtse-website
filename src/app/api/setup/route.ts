@@ -2,9 +2,10 @@ import { NextResponse } from "next/server";
 import { db, ensureSchema } from "@/lib/db";
 import { runFullSeed } from "@/lib/seed-data";
 
-export const runtime = "nodejs";
-export const maxDuration = 60;
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+export const maxDuration = 60;
 
 /**
  * Setup endpoint — creates schema + seeds all data.

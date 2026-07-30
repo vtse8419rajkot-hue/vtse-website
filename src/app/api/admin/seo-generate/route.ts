@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
+
 import ZAI from "z-ai-web-dev-sdk";
 import { db } from "@/lib/db";
 import { notifyAdminUpdate } from "@/lib/cross-tab-sync";
 
+export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
 export const maxDuration = 60;
 
 const PAGES = [

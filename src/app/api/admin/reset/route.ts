@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+
 import { db } from "@/lib/db";
 import { notifyAdminUpdate } from "@/lib/cross-tab-sync";
 import { exec } from "child_process";
 import { promisify } from "util";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
 const execAsync = promisify(exec);
 

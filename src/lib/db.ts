@@ -15,13 +15,14 @@ const LOCAL_DB_PATH = "file:/home/z/my-project/db/vtse.db";
 function getClient(): Client {
   const tursoUrl = process.env.TURSO_DATABASE_URL;
   const tursoToken = process.env.TURSO_AUTH_TOKEN;
-  // Only use Turso when explicitly configured AND DATABASE_URL is not a local file
-  const envDbUrl = process.env.DATABASE_URL || "";
-  const useTurso = tursoUrl && tursoToken && !envDbUrl.startsWith("file:") && tursoUrl.startsWith("libsql:");
 
-  if (useTurso) {
-    return createClient({ url: tursoUrl!, authToken: tursoToken });
+  // PRODUCTION (Vercel): Always prefer Turso when configured.
+  // This is critical because Vercel's build server has no local file system.
+  if (tursoUrl && tursoToken && tursoUrl.startsWith("libsql:")) {
+    return createClient({ url: tursoUrl, authToken: tursoToken });
   }
+
+  // DEVELOPMENT (local sandbox): use local SQLite file
   return createClient({ url: LOCAL_DB_PATH });
 }
 

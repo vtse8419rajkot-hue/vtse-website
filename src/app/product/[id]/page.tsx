@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+
+export const dynamic = "force-dynamic";
 import Link from "next/link";
 import { getProductById, getRelatedProducts, getAllCategories, incrementViewCount } from "@/lib/data";
 import { db } from "@/lib/db";

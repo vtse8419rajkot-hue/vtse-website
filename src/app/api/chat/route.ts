@@ -3,9 +3,10 @@ import ZAI from "z-ai-web-dev-sdk";
 import { db } from "@/lib/db";
 import { KITCHEN_TERMS, VTSE } from "@/lib/constants";
 
-export const runtime = "nodejs";
-export const maxDuration = 60;
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+export const maxDuration = 60;
 
 interface Msg {
   role: "user" | "assistant";

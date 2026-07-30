@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+
 import { db } from "@/lib/db";
 import { notifyAdminUpdate, type SyncSection } from "@/lib/cross-tab-sync";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
 const ALLOWED = [
   "socialLink", "certificate", "aiTraining", "faq", "footerContact", "Category", "Product",

@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+
 import { db } from "@/lib/db";
 import { notifyAdminUpdate } from "@/lib/cross-tab-sync";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
 export async function GET() {
   const items = await db.client.findMany({ orderBy: { order: "asc" } });
