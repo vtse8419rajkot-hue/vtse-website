@@ -35,7 +35,13 @@ export default function CategoriesSection({ categories }: { categories: MainCate
         </div>
 
         <div className="grid md:grid-cols-2 gap-6 lg:gap-8">
-          {categories.map((cat, i) => {
+          {categories.length === 0 ? (
+            <div className="md:col-span-2 text-center py-12">
+              <p className="text-slate-400">Categories are loading. If they don't appear, the database may need initialization.</p>
+              <a href="/api/setup" target="_blank" className="inline-block mt-3 px-4 py-2 rounded-lg bg-teal-600 text-white text-sm font-medium hover:bg-teal-700">Initialize Database</a>
+            </div>
+          ) : (
+            categories.map((cat, i) => {
             return (
               <motion.div
                 key={cat.id}
@@ -110,7 +116,8 @@ export default function CategoriesSection({ categories }: { categories: MainCate
                 </Link>
               </motion.div>
             );
-          })}
+          })
+          )}
         </div>
       </div>
     </section>

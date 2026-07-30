@@ -2,13 +2,24 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { db } from "@/lib/db";
 import { notifyAdminUpdate } from "@/lib/cross-tab-sync";
+import { ensureSeeded } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function GET() {
-  const cats = await db.category.findMany({ orderBy: { name: "asc" } });
-  return NextResponse.json(cats);
+  try {
+    // Auto-seed if database is empty (fixes categories not showing on Vercel)
+    await ensureSeeded();
+    const cats = await db.category.findMany({ orderBy: { name: "asc" } });
+    return NextResponse.json(cats);
+  } catch (e) {
+    console.error("Categories fetch error:", e);
+    return NextResponse.json(
+      { error: "Database error: " + (e as Error).message + ". Visit /api/setup to initialize." },
+      { status: 500 }
+    );
+  }
 }
 
 export async function POST(req: NextRequest) {

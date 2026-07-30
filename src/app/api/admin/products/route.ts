@@ -2,13 +2,19 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { db } from "@/lib/db";
 import { notifyAdminUpdate } from "@/lib/cross-tab-sync";
+import { ensureSeeded } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function GET() {
-  const products = await db.product.findMany({ orderBy: { name: "asc" } });
-  return NextResponse.json(products);
+  try {
+    await ensureSeeded();
+    const products = await db.product.findMany({ orderBy: { name: "asc" } });
+    return NextResponse.json(products);
+  } catch (e) {
+    return NextResponse.json({ error: "Database error. Visit /api/setup to initialize." }, { status: 500 });
+  }
 }
 
 export async function POST(req: NextRequest) {

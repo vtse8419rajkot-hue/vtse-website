@@ -86,6 +86,25 @@ export default function AdminDashboard() {
           </div>
           <div className="flex items-center gap-2">
             <button
+              onClick={async () => {
+                toast.info("Running setup — seeding database...");
+                try {
+                  const res = await fetch("/api/setup");
+                  const data = await res.json();
+                  if (data.success) {
+                    toast.success(`Setup complete: ${data.stats?.products || 0} products, ${data.stats?.categories || 0} categories`);
+                    setTimeout(() => window.location.reload(), 1500);
+                  } else {
+                    toast.error(data.error || "Setup failed");
+                  }
+                } catch (e) { toast.error("Setup failed: " + (e as Error).message); }
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/80 hover:bg-amber-500 text-sm font-medium transition-colors"
+              title="Force seed database"
+            >
+              <RefreshCw size={14} /> Setup DB
+            </button>
+            <button
               onClick={() => { setFullScreen(false); closeAdmin(); }}
               className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-sm font-medium transition-colors"
             >
