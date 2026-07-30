@@ -42,6 +42,19 @@ export async function GET(req: Request) {
     const productCount = await db.product.count();
 
     if (productCount === 0 || force) {
+      // If force, delete all existing data first to avoid duplicates
+      if (force) {
+        await db.product.deleteMany({});
+        await db.category.deleteMany({});
+        await db.faq.deleteMany({});
+        await db.certificate.deleteMany({});
+        await db.client.deleteMany({});
+        await db.review.deleteMany({});
+        await db.socialLink.deleteMany({});
+        await db.footerContact.deleteMany({});
+        await db.aiTraining.deleteMany({});
+        await db.siteContent.deleteMany({});
+      }
       // Step 3: Run full seed
       await runFullSeed();
 
