@@ -146,27 +146,37 @@ async function processMessage(message: string, lower: string, history: Msg[], ca
     }
   }
 
-  // Step 2: Search product catalog — language-aware, human-like
+  // Step 2: Search product catalog — language-aware, requirement-based (human-like)
   const productMatches = await searchProducts(lower);
   if (productMatches.length > 0) {
     const top = productMatches[0];
     const others = productMatches.slice(1, 4);
     let reply = "";
+    // Human-like: FIRST ask about requirements, THEN suggest machine
     if (lang === "gujarati") {
-      reply = `સરસ! 👍 મને તમારા માટે યોગ્ય મશીન મળ્યું! 😊\n\n**${top.name}** (${top.model})\n${top.shortDesc}\n\n`;
-      reply += `વિગતો:\n• ક્ષમતા: ${top.capacity}\n• પાવર: ${top.power}\n• વોરંટી: ${top.warranty}\n• રેટિંગ: ⭐ ${top.rating}/5\n\n`;
-      reply += `આ મશીન તમારા કામ માટે કેવું છે? 🤔 શું તમે રેસ્ટોરન્ટ માટે છો કે ફેક્ટરી માટે? ભાવ જાણવા WhatsApp પર વાત કરો!`;
-      if (others.length > 0) reply += `\n\n**બીજા મશીન:**\n${others.map((p) => `• ${p.name} (${p.model})`).join("\n")}`;
+      reply = `ચોક્કસ! 👍 હું તમને મદદ કરીશ. પહેલા થોડી વિગતો જાણી લઈએ: 🤔\n\n`;
+      reply += `1️⃣ આ મશીન શું બનાવવા માટે છે? (દા.ત. નમકીન, સમોસા, જ્યુસ)\n`;
+      reply += `2️⃣ દરરોજ કેટલું ઉત્પાદન જોઈએ? (કિલો/લિટર માં)\n`;
+      reply += `3️⃣ રેસ્ટોરન્ટ છે કે ફેક્ટરી?\n\n`;
+      reply += `આ જણાવો અને હું તમને સાચું મશીન સૂચવીશ! 😊\n\n`;
+      reply += `ત્યાર સુધી, આ મશીન જુઓ:\n**${top.name}** (${top.model})\n${top.shortDesc}\n• ક્ષમતા: ${top.capacity} • પાવર: ${top.power}`;
+      if (others.length > 0) reply += `\n\n**બીજા વિકલ્પ:**\n${others.map((p) => `• ${p.name} (${p.model})`).join("\n")}`;
     } else if (lang === "hindi") {
-      reply = `बढ़िया! 👍 आपके लिए सही मशीन मिल गया! 😊\n\n**${top.name}** (${top.model})\n${top.shortDesc}\n\n`;
-      reply += `विवरण:\n• क्षमता: ${top.capacity}\n• पावर: ${top.power}\n• वारंटी: ${top.warranty}\n• रेटिंग: ⭐ ${top.rating}/5\n\n`;
-      reply += `यह मशीन आपके काम के लिए कैसा है? 🤔 रेस्टोरेंट के लिए है या फैक्टरी के लिए? कीमत जानने WhatsApp पर बात करें!`;
-      if (others.length > 0) reply += `\n\n**अन्य मशीन:**\n${others.map((p) => `• ${p.name} (${p.model})`).join("\n")}`;
+      reply = `बिल्कुल! 👍 मैं आपकी मदद करूंगा। पहले कुछ जानकारी ले लेते हैं: 🤔\n\n`;
+      reply += `1️⃣ यह मशीन क्या बनाने के लिए है? (जैसे नमकीन, समोसा, जूस)\n`;
+      reply += `2️⃣ रोज़ कितना उत्पादन चाहिए? (किलो/लीटर में)\n`;
+      reply += `3️⃣ रेस्टोरेंट है या फैक्टरी?\n\n`;
+      reply += `यह बताएं और मैं सही मशीन सुझाऊंगा! 😊\n\n`;
+      reply += `तब तक, यह मशीन देखें:\n**${top.name}** (${top.model})\n${top.shortDesc}\n• क्षमता: ${top.capacity} • पावर: ${top.power}`;
+      if (others.length > 0) reply += `\n\n**अन्य विकल्प:**\n${others.map((p) => `• ${p.name} (${p.model})`).join("\n")}`;
     } else {
-      reply = `Great! 👍 I found the perfect machine for you! 😊\n\n**${top.name}** (${top.model})\n${top.shortDesc}\n\n`;
-      reply += `Details:\n• Capacity: ${top.capacity}\n• Power: ${top.power}\n• Warranty: ${top.warranty}\n• Rating: ⭐ ${top.rating}/5\n\n`;
-      reply += `Is this for a restaurant or a factory? 🤔 How much capacity do you need? Let me know and I can help you decide! For pricing, message us on WhatsApp.`;
-      if (others.length > 0) reply += `\n\n**Other machines you might like:**\n${others.map((p) => `• ${p.name} (${p.model})`).join("\n")}`;
+      reply = `Sure! 👍 I'd love to help. Let me ask a few questions first to find the perfect machine: 🤔\n\n`;
+      reply += `1️⃣ What will you be making? (e.g. namkeen, samosa, juice)\n`;
+      reply += `2️⃣ How much production per day? (in kg/litres)\n`;
+      reply += `3️⃣ Is this for a restaurant or factory?\n\n`;
+      reply += `Tell me these details and I'll suggest the right machine! 😊\n\n`;
+      reply += `Meanwhile, check this out:\n**${top.name}** (${top.model})\n${top.shortDesc}\n• Capacity: ${top.capacity} • Power: ${top.power}`;
+      if (others.length > 0) reply += `\n\n**Other options:**\n${others.map((p) => `• ${p.name} (${p.model})`).join("\n")}`;
     }
     return {
       reply,
@@ -200,10 +210,32 @@ async function searchProducts(lower: string) {
     }
   }
 
+  // Extract words — handle typos by also adding partial matches
   const userWords = lower
-    .split(/[^a-z0-9]+/)
+    .split(/[^a-z0-9\u0A80-\u0AFF\u0900-\u097F]+/) // include Gujarati + Hindi chars
     .filter((w) => w.length > 2 && !STOPWORDS.has(w));
   userWords.forEach((w) => searchTerms.add(w));
+
+  // Fuzzy matching: if user typed "namkimachine" (typo), try "namkeen" partial
+  const typoFixes: Record<string, string> = {
+    "namkimachine": "namkeen",
+    "namkinmachine": "namkeen",
+    "namkin": "namkeen",
+    "namki": "namkeen",
+    "fryer": "fryer",
+    "kettel": "kettle",
+    "katel": "kettle",
+    "mixer": "mixer",
+    "grinder": "grinder",
+    "oven": "oven",
+    "juicer": "juicer",
+    "freezer": "freezer",
+    "fridge": "refrigerator",
+    "tandoor": "tandoor",
+  };
+  for (const [typo, correct] of Object.entries(typoFixes)) {
+    if (lower.includes(typo)) searchTerms.add(correct);
+  }
 
   if (searchTerms.size === 0) return [];
 
@@ -216,6 +248,8 @@ async function searchProducts(lower: string) {
       const words = term.split(/\s+/).filter((w) => w.length > 2);
       for (const w of words) {
         if (haystack.includes(w)) score += 2;
+        // Partial match (first 4 chars) for fuzzy
+        if (w.length >= 4 && haystack.includes(w.slice(0, 4))) score += 1;
       }
     }
     if (p.featured) score += 1;
@@ -223,7 +257,7 @@ async function searchProducts(lower: string) {
   });
 
   return scored
-    .filter((x) => x.score >= 4)
+    .filter((x) => x.score >= 3) // lowered threshold from 4 to 3
     .sort((a, b) => b.score - a.score)
     .slice(0, 5)
     .map((x) => x.p);
