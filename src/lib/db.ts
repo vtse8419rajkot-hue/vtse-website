@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS "Admin" ("id" TEXT PRIMARY KEY, "name" TEXT, "email" 
 CREATE TABLE IF NOT EXISTS "Category" ("id" TEXT PRIMARY KEY, "name" TEXT, "description" TEXT, "icon" TEXT, "color" TEXT, "logoUrl" TEXT, "parentCategoryId" TEXT);
 CREATE TABLE IF NOT EXISTS "Product" ("id" TEXT PRIMARY KEY, "name" TEXT, "model" TEXT, "shortDesc" TEXT, "fullDesc" TEXT, "mainCategoryId" TEXT, "subcategoryId" TEXT, "images" TEXT, "arImages" TEXT, "youtubeUrl" TEXT, "videoUrl" TEXT, "techSpecs" TEXT, "keyFeatures" TEXT, "capacity" TEXT, "weight" TEXT, "dimensions" TEXT, "power" TEXT, "warranty" TEXT, "brochureUrl" TEXT, "stockStatus" TEXT, "badge" TEXT, "featured" INTEGER DEFAULT 0, "active" INTEGER DEFAULT 1, "viewCount" INTEGER DEFAULT 0, "rating" REAL DEFAULT 4.5, "seoHashtags" TEXT, "relatedFrom" TEXT, "relatedTo" TEXT);
 CREATE TABLE IF NOT EXISTS "RelatedProduct" ("id" TEXT PRIMARY KEY, "productId" TEXT, "relatedId" TEXT);
-CREATE TABLE IF NOT EXISTS "SiteContent" ("id" TEXT PRIMARY KEY, "sectionAlignments" TEXT);
+CREATE TABLE IF NOT EXISTS "SiteContent" ("id" TEXT PRIMARY KEY, "sectionAlignments" TEXT, "heroTagline" TEXT, "heroHeading" TEXT, "heroDescription" TEXT, "heroCta1" TEXT, "heroCta2" TEXT, "stat1Value" TEXT, "stat1Label" TEXT, "stat2Value" TEXT, "stat2Label" TEXT, "stat3Value" TEXT, "stat3Label" TEXT, "trustBadge1Value" TEXT, "trustBadge1Label" TEXT, "trustBadge2Value" TEXT, "trustBadge2Label" TEXT, "trustBadge3Value" TEXT, "trustBadge3Label" TEXT, "trustBadge4Value" TEXT, "trustBadge4Label" TEXT, "categoriesTitle" TEXT, "categoriesSubtitle" TEXT, "productsTitle" TEXT, "productsSubtitle" TEXT, "whyTitle" TEXT, "whySubtitle" TEXT, "specsTitle" TEXT, "specsSubtitle" TEXT, "certificatesTitle" TEXT, "certificatesSubtitle" TEXT, "aboutTitle" TEXT, "aboutDescription" TEXT, "aboutStat1Value" TEXT, "aboutStat1Label" TEXT, "aboutStat2Value" TEXT, "aboutStat2Label" TEXT, "aboutStat3Value" TEXT, "aboutStat3Label" TEXT, "aboutStat4Value" TEXT, "aboutStat4Label" TEXT, "clientsTitle" TEXT, "clientsSubtitle" TEXT, "testimonialsTitle" TEXT, "testimonialsSubtitle" TEXT, "aiCtaTitle" TEXT, "aiCtaDescription" TEXT, "contactTitle" TEXT, "contactSubtitle" TEXT, "blogTitle" TEXT, "blogSubtitle" TEXT, "faqTitle" TEXT, "faqSubtitle" TEXT, "footerTagline" TEXT, "footerDescription" TEXT, "whyCard1Title" TEXT, "whyCard1Desc" TEXT, "whyCard2Title" TEXT, "whyCard2Desc" TEXT, "whyCard3Title" TEXT, "whyCard3Desc" TEXT, "whyCard4Title" TEXT, "whyCard4Desc" TEXT, "whyCard5Title" TEXT, "whyCard5Desc" TEXT, "whyCard6Title" TEXT, "whyCard6Desc" TEXT, "specCard1Value" TEXT, "specCard1Label" TEXT, "specCard1Desc" TEXT, "specCard2Value" TEXT, "specCard2Label" TEXT, "specCard2Desc" TEXT, "specCard3Value" TEXT, "specCard3Label" TEXT, "specCard3Desc" TEXT, "specCard4Value" TEXT, "specCard4Label" TEXT, "specCard4Desc" TEXT);
 CREATE TABLE IF NOT EXISTS "CustomSection" ("id" TEXT PRIMARY KEY, "title" TEXT, "subtitle" TEXT, "content" TEXT, "image" TEXT, "imagePosition" TEXT, "bgStyle" TEXT, "layout" TEXT, "insertAfter" TEXT, "position" INTEGER DEFAULT 0, "active" INTEGER DEFAULT 1);
 CREATE TABLE IF NOT EXISTS "Faq" ("id" TEXT PRIMARY KEY, "question" TEXT, "answer" TEXT, "category" TEXT, "order" INTEGER DEFAULT 0, "active" INTEGER DEFAULT 1);
 CREATE TABLE IF NOT EXISTS "Review" ("id" TEXT PRIMARY KEY, "customerName" TEXT, "companyName" TEXT, "rating" INTEGER, "displayRating" INTEGER, "reviewText" TEXT, "email" TEXT, "mobile" TEXT, "city" TEXT, "approved" INTEGER DEFAULT 0, "source" TEXT);
@@ -52,6 +52,15 @@ CREATE TABLE IF NOT EXISTS "FooterContact" ("id" TEXT PRIMARY KEY, "name" TEXT, 
 CREATE TABLE IF NOT EXISTS "QuoteRequest" ("id" TEXT PRIMARY KEY, "name" TEXT, "company" TEXT, "email" TEXT, "mobile" TEXT, "gst" TEXT, "city" TEXT, "message" TEXT, "productId" TEXT, "status" TEXT DEFAULT 'pending');
 `;
 
+// ALTER TABLE statements to add new columns to existing tables (silently fail if column exists)
+const ALTER_STATEMENTS = [
+  // SiteContent — add all editable content fields
+  ...["heroTagline","heroHeading","heroDescription","heroCta1","heroCta2","stat1Value","stat1Label","stat2Value","stat2Label","stat3Value","stat3Label","trustBadge1Value","trustBadge1Label","trustBadge2Value","trustBadge2Label","trustBadge3Value","trustBadge3Label","trustBadge4Value","trustBadge4Label","categoriesTitle","categoriesSubtitle","productsTitle","productsSubtitle","whyTitle","whySubtitle","specsTitle","specsSubtitle","certificatesTitle","certificatesSubtitle","aboutTitle","aboutDescription","aboutStat1Value","aboutStat1Label","aboutStat2Value","aboutStat2Label","aboutStat3Value","aboutStat3Label","aboutStat4Value","aboutStat4Label","clientsTitle","clientsSubtitle","testimonialsTitle","testimonialsSubtitle","aiCtaTitle","aiCtaDescription","contactTitle","contactSubtitle","blogTitle","blogSubtitle","faqTitle","faqSubtitle","footerTagline","footerDescription","whyCard1Title","whyCard1Desc","whyCard2Title","whyCard2Desc","whyCard3Title","whyCard3Desc","whyCard4Title","whyCard4Desc","whyCard5Title","whyCard5Desc","whyCard6Title","whyCard6Desc","specCard1Value","specCard1Label","specCard1Desc","specCard2Value","specCard2Label","specCard2Desc","specCard3Value","specCard3Label","specCard3Desc","specCard4Value","specCard4Label","specCard4Desc"].map(c => `ALTER TABLE "SiteContent" ADD COLUMN "${c}" TEXT;`),
+  // Product — add weight, dimensions if missing
+  `ALTER TABLE "Product" ADD COLUMN "weight" TEXT;`,
+  `ALTER TABLE "Product" ADD COLUMN "dimensions" TEXT;`,
+];
+
 // Auto-ensure schema exists on first use (defensive against DB resets)
 let schemaEnsured = false;
 let schemaEnsuring: Promise<void> | null = null;
@@ -61,15 +70,18 @@ export async function ensureSchema() {
   if (schemaEnsuring) return schemaEnsuring;
   schemaEnsuring = (async () => {
     try {
+      // Create tables
       const statements = SCHEMA_SQL.split(/;\s*\n/).map((s) => s.trim()).filter(Boolean);
       for (const stmt of statements) {
         await client.execute(stmt + ";");
       }
+      // Add missing columns (ALTER TABLE silently fails if column exists)
+      for (const stmt of ALTER_STATEMENTS) {
+        try { await client.execute(stmt); } catch { /* column already exists */ }
+      }
       schemaEnsured = true;
     } catch (e) {
-      // Reset so next request can retry
       schemaEnsuring = null;
-      // Log but don't throw — queries will surface the real error
       console.error("Schema creation failed:", e);
     }
   })();

@@ -10,37 +10,13 @@ import {
 import { VTSE } from "@/lib/constants";
 import { Stars } from "./helpers";
 
-const TRUST_BADGES = [
-  { icon: Award, value: "25+", label: "Years Experience", color: "text-teal-600" },
-  { icon: Truck, value: "500+", label: "Machines Installed", color: "text-amber-600" },
-  { icon: ShieldCheck, value: "1-Year", label: "Warranty", color: "text-teal-600" },
-  { icon: Wrench, value: "Free", label: "Installation & Demo", color: "text-amber-600" },
-];
-
-const WHY_VTSE = [
-  { icon: ShieldCheck, title: "1-Year Warranty", desc: "Comprehensive warranty on all machines with 2-year motor warranty on select models." },
-  { icon: Zap, title: "40% Energy Saving", desc: "Engineered for maximum efficiency, reducing your operating costs significantly." },
-  { icon: Heart, title: "Lifetime Service", desc: "We don't just sell machines — we support them for life with genuine spare parts." },
-  { icon: Leaf, title: "SS 304 Grade", desc: "Food-grade stainless steel construction for hygiene, durability, and corrosion resistance." },
-  { icon: Factory, title: "Made in India", desc: "Proudly manufactured in Rajkot, supporting Make in India with world-class quality." },
-  { icon: Award, title: "ISO 9001:2015", desc: "Certified quality management system ensuring consistent excellence in every machine." },
-];
-
-const SPECS = [
-  { icon: Zap, value: "40%", label: "Energy Savings", desc: "Optimized designs reduce power consumption by up to 40%." },
-  { icon: ShieldCheck, value: "SS 304", label: "Food Grade Steel", desc: "Premium stainless steel for maximum hygiene and longevity." },
-  { icon: Wrench, value: "2-Year", label: "Motor Warranty", desc: "Extended motor warranty on select high-performance machines." },
-  { icon: Heart, value: "Lifetime", label: "Service Support", desc: "Lifetime service and genuine spare parts availability." },
-];
-
-const ABOUT_STATS = [
-  { value: "25+", label: "Years of Excellence" },
-  { value: "500+", label: "Machines Installed" },
-  { value: "70+", label: "Machine Models" },
-  { value: "100%", label: "SS 304 Construction" },
-];
-
-export function TrustBadges() {
+export function TrustBadges({ content = {} as any }) {
+  const TRUST_BADGES = [
+    { icon: Award, value: content.trustBadge1Value || "25+", label: content.trustBadge1Label || "Years Experience", color: "text-teal-600" },
+    { icon: Truck, value: content.trustBadge2Value || "500+", label: content.trustBadge2Label || "Machines Installed", color: "text-amber-600" },
+    { icon: ShieldCheck, value: content.trustBadge3Value || "1-Year", label: content.trustBadge3Label || "Warranty", color: "text-teal-600" },
+    { icon: Wrench, value: content.trustBadge4Value || "Free", label: content.trustBadge4Label || "Installation & Demo", color: "text-amber-600" },
+  ];
   return (
     <section className="py-10 bg-white border-y border-teal-100">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
@@ -72,7 +48,15 @@ export function TrustBadges() {
   );
 }
 
-export function WhyVTSE() {
+export function WhyVTSE({ content = {} as any }) {
+  const WHY_VTSE = [
+    { icon: ShieldCheck, title: content.whyCard1Title || "1-Year Warranty", desc: content.whyCard1Desc || "Comprehensive warranty on all machines with 2-year motor warranty on select models." },
+    { icon: Zap, title: content.whyCard2Title || "40% Energy Saving", desc: content.whyCard2Desc || "Engineered for maximum efficiency, reducing your operating costs significantly." },
+    { icon: Heart, title: content.whyCard3Title || "Lifetime Service", desc: content.whyCard3Desc || "We don't just sell machines — we support them for life with genuine spare parts." },
+    { icon: Leaf, title: content.whyCard4Title || "SS 304 Grade", desc: content.whyCard4Desc || "Food-grade stainless steel construction for hygiene, durability, and corrosion resistance." },
+    { icon: Factory, title: content.whyCard5Title || "Made in India", desc: content.whyCard5Desc || "Proudly manufactured in Rajkot, supporting Make in India with world-class quality." },
+    { icon: Award, title: content.whyCard6Title || "ISO 9001:2015", desc: content.whyCard6Desc || "Certified quality management system ensuring consistent excellence in every machine." },
+  ];
   return (
     <section id="why-vtse" className="py-16 sm:py-24 bg-background scroll-mt-20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
@@ -81,11 +65,10 @@ export function WhyVTSE() {
             Why Choose VTSE
           </span>
           <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 mb-3">
-            Built Different. Built to Last.
+            {content.whyTitle || "Built Different. Built to Last."}
           </h2>
           <p className="text-slate-500 max-w-2xl mx-auto">
-            Six reasons why 500+ businesses trust VTSE for their commercial
-            kitchen and food processing needs.
+            {content.whySubtitle || "Six reasons why 500+ businesses trust VTSE for their commercial kitchen and food processing needs."}
           </p>
         </div>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -114,17 +97,23 @@ export function WhyVTSE() {
   );
 }
 
-export function SpecsShowcase() {
+export function SpecsShowcase({ content = {} as any }) {
+  const SPECS = [
+    { icon: Zap, value: content.specCard1Value || "40%", label: content.specCard1Label || "Energy Savings", desc: content.specCard1Desc || "Optimized designs reduce power consumption by up to 40%." },
+    { icon: ShieldCheck, value: content.specCard2Value || "SS 304", label: content.specCard2Label || "Food Grade Steel", desc: content.specCard2Desc || "Premium stainless steel for maximum hygiene and longevity." },
+    { icon: Wrench, value: content.specCard3Value || "2-Year", label: content.specCard3Label || "Motor Warranty", desc: content.specCard3Desc || "Extended motor warranty on select high-performance machines." },
+    { icon: Heart, value: content.specCard4Value || "Lifetime", label: content.specCard4Label || "Service Support", desc: content.specCard4Desc || "Lifetime service and genuine spare parts availability." },
+  ];
   return (
     <section className="py-16 sm:py-24 bg-teal-gradient relative overflow-hidden">
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(212,175,55,0.1),transparent_60%)]" />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 relative">
         <div className="text-center mb-12">
           <span className="inline-block px-3 py-1 rounded-full bg-white/10 text-amber-300 text-xs font-semibold uppercase tracking-wide mb-3">
-            Specifications That Matter
+            {content.specsSubtitle || "Specifications That Matter"}
           </span>
           <h2 className="text-3xl sm:text-4xl font-bold text-white mb-3">
-            Engineering Excellence in Every Detail
+            {content.specsTitle || "Engineering Excellence in Every Detail"}
           </h2>
         </div>
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -152,16 +141,16 @@ export function SpecsShowcase() {
   );
 }
 
-export function CertificatesSection({ certificates }: { certificates: any[] }) {
+export function CertificatesSection({ certificates, content = {} as any }: { certificates: any[]; content?: any }) {
   return (
     <section className="py-16 sm:py-24 bg-background">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <div className="text-center mb-12">
           <span className="inline-block px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-xs font-semibold uppercase tracking-wide mb-3">
-            Certifications
+            {content.certificatesSubtitle || "Certifications"}
           </span>
           <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 mb-3">
-            Certified Quality You Can Trust
+            {content.certificatesTitle || "Certified Quality You Can Trust"}
           </h2>
         </div>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
@@ -197,7 +186,13 @@ export function CertificatesSection({ certificates }: { certificates: any[] }) {
   );
 }
 
-export function AboutSection() {
+export function AboutSection({ content = {} as any }) {
+  const ABOUT_STATS = [
+    { value: content.aboutStat1Value || "25+", label: content.aboutStat1Label || "Years of Excellence" },
+    { value: content.aboutStat2Value || "500+", label: content.aboutStat2Label || "Machines Installed" },
+    { value: content.aboutStat3Value || "70+", label: content.aboutStat3Label || "Machine Models" },
+    { value: content.aboutStat4Value || "100%", label: content.aboutStat4Label || "SS 304 Construction" },
+  ];
   return (
     <section id="about" className="py-16 sm:py-24 bg-gradient-to-b from-background to-teal-50/30 scroll-mt-20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
@@ -234,14 +229,10 @@ export function AboutSection() {
               About VTSE
             </span>
             <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 mb-4">
-              Vishvakarma Techno Steel Equipments
+              {content.aboutTitle || "Vishvakarma Techno Steel Equipments"}
             </h2>
             <p className="text-slate-600 leading-relaxed mb-4">
-              Based in Rajkot, Gujarat — India's engineering hub — VTSE has been
-              manufacturing premium commercial kitchen equipments and food
-              processing machinery for over 25 years. We are an ISO 9001:2015
-              certified company committed to quality, durability, and customer
-              satisfaction.
+              {content.aboutDescription || "Based in Rajkot, Gujarat — India's engineering hub — VTSE has been manufacturing premium commercial kitchen equipments and food processing machinery for over 25 years. We are an ISO 9001:2015 certified company committed to quality, durability, and customer satisfaction."}
             </p>
             <p className="text-slate-600 leading-relaxed mb-6">
               With 500+ machines installed across India and abroad, we combine
@@ -270,16 +261,16 @@ export function AboutSection() {
   );
 }
 
-export function ClientsSection({ clients }: { clients: any[] }) {
+export function ClientsSection({ clients, content = {} as any }: { clients: any[]; content?: any }) {
   return (
     <section className="py-16 sm:py-20 bg-white border-y border-teal-100">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <div className="text-center mb-10">
           <span className="inline-block px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-xs font-semibold uppercase tracking-wide mb-3">
-            Valuable Clients
+            {content.clientsSubtitle || "Valuable Clients"}
           </span>
           <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 mb-3">
-            Trusted by 500+ Businesses
+            {content.clientsTitle || "Trusted by 500+ Businesses"}
           </h2>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
@@ -317,16 +308,16 @@ export function ClientsSection({ clients }: { clients: any[] }) {
   );
 }
 
-export function TestimonialsSection({ reviews }: { reviews: any[] }) {
+export function TestimonialsSection({ reviews, content = {} as any }: { reviews: any[]; content?: any }) {
   return (
     <section className="py-16 sm:py-24 bg-gradient-to-b from-teal-50/30 to-background">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <div className="text-center mb-12">
           <span className="inline-block px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-xs font-semibold uppercase tracking-wide mb-3">
-            Testimonials
+            {content.testimonialsSubtitle || "Testimonials"}
           </span>
           <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 mb-3">
-            What Our Customers Say
+            {content.testimonialsTitle || "What Our Customers Say"}
           </h2>
           <p className="text-slate-500 max-w-2xl mx-auto">
             Real reviews from businesses that trust VTSE equipment.
@@ -369,7 +360,7 @@ export function TestimonialsSection({ reviews }: { reviews: any[] }) {
   );
 }
 
-export function AICtaSection() {
+export function AICtaSection({ content = {} as any }) {
   return (
     <section className="py-16 sm:py-20 bg-slate-900 relative overflow-hidden">
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(13,107,107,0.3),transparent_70%)]" />
@@ -384,12 +375,10 @@ export function AICtaSection() {
           <Cpu className="w-10 h-10 text-white" />
         </motion.div>
         <h2 className="text-3xl sm:text-4xl font-bold text-white mb-4">
-          Have Questions? Ask Our AI Assistant
+          {content.aiCtaTitle || "Have Questions? Ask Our AI Assistant"}
         </h2>
         <p className="text-slate-300 max-w-2xl mx-auto mb-8">
-          Our AI assistant knows everything about VTSE machines — specs, prices,
-          recommendations, and more. Available 24/7 in multiple languages. Click
-          the chat button at the bottom right to start.
+          {content.aiCtaDescription || "Our AI assistant knows everything about VTSE machines — specs, prices, recommendations, and more. Available 24/7 in multiple languages. Click the chat button at the bottom right to start."}
         </p>
         <div className="flex flex-wrap items-center justify-center gap-4 text-slate-400 text-sm">
           <span className="flex items-center gap-1.5"><MessageCircle size={15} /> Instant Responses</span>
@@ -401,17 +390,17 @@ export function AICtaSection() {
   );
 }
 
-export function BlogPreview({ blogs }: { blogs: any[] }) {
+export function BlogPreview({ blogs, content = {} as any }: { blogs: any[]; content?: any }) {
   if (!blogs || blogs.length === 0) return null;
   return (
     <section className="py-16 sm:py-24 bg-background">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <div className="text-center mb-12">
           <span className="inline-block px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-xs font-semibold uppercase tracking-wide mb-3">
-            Latest from Blog
+            {content.blogSubtitle || "Latest from Blog"}
           </span>
           <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 mb-3">
-            Insights & Buying Guides
+            {content.blogTitle || "Insights & Buying Guides"}
           </h2>
         </div>
         <div className="grid md:grid-cols-2 gap-6 max-w-4xl mx-auto">

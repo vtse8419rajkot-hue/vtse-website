@@ -94,3 +94,52 @@ Stage Summary:
 - Verified: updated product "Tilting Jacketed Cooking Kettle 200L" with unsplash URL → homepage card shows real image (alt="Tilting Jacketed Cooking Kettle 200L"), product detail page shows "REAL IMAGE DISPLAYED"
 - Category logos, certificate images, client logos, blog images all uploadable via admin ImageUploader
 - 5-click logo admin trigger still works (verified "Admin Access" modal appears)
+
+---
+Task ID: content-fix
+Agent: general-purpose sub-agent
+Task: Update ContentSections.tsx to consume DB content via `content` prop with hardcoded fallbacks
+
+Work Log:
+- Read /home/z/my-project/src/components/site/ContentSections.tsx (461 lines) and cross-referenced DB field names against src/lib/seed-data.ts (lines 260-310) to verify exact prop names (trustBadge1-4Value/Label, whyTitle/Subtitle/Card1-6Title/Desc, specsTitle/Subtitle/specCard1-4Value/Label/Desc, certificatesTitle/Subtitle, aboutTitle/Description/aboutStat1-4Value/Label, clientsTitle/Subtitle, testimonialsTitle/Subtitle, aiCtaTitle/Description, blogTitle/Subtitle)
+- Confirmed caller src/app/page.tsx (line 35: `const c = content || ({} as any);`) already passes `content={c}` to all 9 components on lines 82, 85-91, 93 — so wiring was in place but previously ignored by the components
+- Removed 4 module-level consts (TRUST_BADGES, WHY_VTSE, SPECS, ABOUT_STATS) and moved them INSIDE their respective components so they can reference `content`
+- Updated all 9 component signatures to accept `content = {} as any` (default-empty-object cast to any, optional):
+  - TrustBadges({ content = {} as any })
+  - WhyVTSE({ content = {} as any })
+  - SpecsShowcase({ content = {} as any })
+  - CertificatesSection({ certificates, content = {} as any }: { certificates: any[]; content?: any })
+  - AboutSection({ content = {} as any })
+  - ClientsSection({ clients, content = {} as any }: { clients: any[]; content?: any })
+  - TestimonialsSection({ reviews, content = {} as any }: { reviews: any[]; content?: any })
+  - AICtaSection({ content = {} as any })
+  - BlogPreview({ blogs, content = {} as any }: { blogs: any[]; content?: any })
+- For each section, replaced hardcoded text with `content.fieldName || "original hardcoded value"` patterns. Preserved EVERY className, motion.div, icon import/usage, layout structure, prop, JSX artifact (e.g. `{ }` empty expression block on CertificatesSection line 168, leading-whitespace line on ClientsSection line 288) — only TEXT VALUES were swapped to read from `content` with fallbacks
+- Field mapping (verified against seed-data.ts):
+  - TrustBadges: trustBadge1-4Value/Label → 4 badge cards
+  - WhyVTSE: whyTitle (h2) + whySubtitle (p) + whyCard1-6Title/Desc → 6 cards
+  - SpecsShowcase: specsTitle (h2) + specsSubtitle (small badge span) + specCard1-4Value/Label/Desc → 4 spec cards
+  - CertificatesSection: certificatesTitle (h2) + certificatesSubtitle (small badge)
+  - AboutSection: aboutTitle (h2) + aboutDescription (first p) + aboutStat1-4Value/Label → 4 stats. NOTE: the secondary `<p>` paragraph ("With 500+ machines installed across India..."), the floating "25+ Years of Manufacturing Excellence" card, and the "About VTSE" badge were left hardcoded (not in task spec — only aboutTitle/Description/aboutStat1-4 were specified)
+  - ClientsSection: clientsTitle (h2) + clientsSubtitle (small badge)
+  - TestimonialsSection: testimonialsTitle (h2) + testimonialsSubtitle (small badge). NOTE: the secondary `<p>` subtitle "Real reviews from businesses that trust VTSE equipment." was left hardcoded because seed-data.ts maps testimonialsSubtitle to the badge text "Testimonials", not the p text
+  - AICtaSection: aiCtaTitle (h2) + aiCtaDescription (p)
+  - BlogPreview: blogTitle (h2) + blogSubtitle (small badge)
+- Other UI text (Why Choose VTSE badge, About VTSE badge, View all clients →, Read more →, Get in Touch, View all articles →, Instant Responses, Product Recommendations, Multi-Language Support, certificate client/review record text from DB rows, blog card text from DB rows) was intentionally left untouched — outside task scope
+
+Verification:
+- ESLint on src/components/site/ContentSections.tsx → 0 errors, 0 warnings
+- ESLint on src/app/page.tsx (caller) → 0 errors, 0 warnings
+- TypeScript project-wide check: ZERO errors on the 9 lines of page.tsx that render my components (lines 82, 85, 86, 87, 88, 89, 90, 91, 93) and ZERO errors in ContentSections.tsx itself
+- Pre-existing TS errors in OTHER files (Hero, CategoriesSection, ProductsSection, ContactSection, FaqSection, Footer not yet accepting `content` prop; product/category page type narrowing issues) are OUT OF SCOPE for this task and not caused by my changes
+
+Stage Summary:
+- All 9 section components now read their display text from the DB-driven `content` prop (passed by page.tsx from getSiteContent()) with safe `|| "fallback"` defaults
+- Admin can now edit any of these text values via the Admin Dashboard Content tab and see changes reflected on the homepage without code changes
+- When a content field is empty/null/undefined in DB, original hardcoded text is shown — graceful degradation guaranteed
+- File structure, styling, animations, icons, accessibility, and existing DB-row-rendering logic (certificates, clients, reviews, blogs) preserved exactly as before
+
+Next Actions for Other Agents:
+- Update remaining section components that page.tsx already passes `content={c}` to but don't yet accept it: Hero (line 81), CategoriesSection (line 83), ProductsSection (line 84), ContactSection (line 92), FaqSection (line 94), Footer (line 95) — these are the source of the 6 remaining pre-existing TS errors in page.tsx
+- Optionally extend the DB schema / seed to add fields for the secondary About paragraph and the TestimonialsSection secondary `<p>` subtitle if those should also become admin-editable
+- Run end-to-end visual verification via Agent Browser to confirm the homepage still renders identically (since all fallbacks match the prior hardcoded values, the UI should look unchanged when DB contains the seeded defaults)

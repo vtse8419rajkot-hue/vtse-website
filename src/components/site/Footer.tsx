@@ -8,9 +8,11 @@ import { DynamicIcon } from "./helpers";
 export default function Footer({
   socials = [],
   contacts = [],
+  content = {} as any,
 }: {
   socials: any[];
   contacts: any[];
+  content?: any;
 }) {
   return (
     <footer className="bg-slate-900 text-slate-300 mt-auto">
@@ -46,9 +48,7 @@ export default function Footer({
               </div>
             </div>
             <p className="text-sm text-slate-400 leading-relaxed mb-4">
-              ISO 9001:2015 certified manufacturer of commercial kitchen
-              equipments and food processing machinery in Rajkot, India. 25+
-              years of engineering excellence.
+              {content.footerDescription || "ISO 9001:2015 certified manufacturer of commercial kitchen equipments and food processing machinery in Rajkot, India. 25+ years of engineering excellence."}
             </p>
             {/* Social links */}
             <div className="flex flex-wrap gap-2">

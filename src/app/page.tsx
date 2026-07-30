@@ -1,4 +1,4 @@
-import { getProducts, getMainCategories, getAllCategories, getFaqs, getCertificates, getClients, getApprovedReviews, getBlogs, getSocialLinks, getFooterContacts, ensureSeeded } from "@/lib/data";
+import { getProducts, getMainCategories, getAllCategories, getFaqs, getCertificates, getClients, getApprovedReviews, getBlogs, getSocialLinks, getFooterContacts, getSiteContent, ensureSeeded } from "@/lib/data";
 import Navbar from "@/components/site/Navbar";
 import Hero from "@/components/site/Hero";
 import { TrustBadges, WhyVTSE, SpecsShowcase, CertificatesSection, AboutSection, ClientsSection, TestimonialsSection, AICtaSection, BlogPreview } from "@/components/site/ContentSections";
@@ -18,7 +18,7 @@ export default async function Home() {
   // Ensure database is seeded BEFORE any parallel queries (prevents race condition)
   await ensureSeeded();
 
-  const [products, mainCats, allCats, faqs, certificates, clients, reviews, blogs, socials, footerContacts] = await Promise.all([
+  const [products, mainCats, allCats, faqs, certificates, clients, reviews, blogs, socials, footerContacts, content] = await Promise.all([
     getProducts(),
     getMainCategories(),
     getAllCategories(),
@@ -29,7 +29,10 @@ export default async function Home() {
     getBlogs({ take: 2 }),
     getSocialLinks(),
     getFooterContacts(),
+    getSiteContent(),
   ]);
+
+  const c = content || ({} as any); // DB content — used by all sections
 
   // Map category color + icon to products
   const catMap = new Map(allCats.map((c) => [c.id, c]));
@@ -75,21 +78,21 @@ export default async function Home() {
   return (
     <main className="min-h-screen flex flex-col bg-background">
       <Navbar />
-      <Hero />
-      <TrustBadges />
-      <CategoriesSection categories={mainCategoryData} />
-      <ProductsSection products={productCards} />
-      <WhyVTSE />
-      <SpecsShowcase />
-      <CertificatesSection certificates={certificates} />
-      <AboutSection />
-      <ClientsSection clients={clients} />
-      <TestimonialsSection reviews={reviews} />
-      <AICtaSection />
-      <ContactSection />
-      <BlogPreview blogs={blogs} />
-      <FaqSection faqs={faqs} />
-      <Footer socials={socials} contacts={footerContacts} />
+      <Hero content={c} />
+      <TrustBadges content={c} />
+      <CategoriesSection categories={mainCategoryData} content={c} />
+      <ProductsSection products={productCards} content={c} />
+      <WhyVTSE content={c} />
+      <SpecsShowcase content={c} />
+      <CertificatesSection certificates={certificates} content={c} />
+      <AboutSection content={c} />
+      <ClientsSection clients={clients} content={c} />
+      <TestimonialsSection reviews={reviews} content={c} />
+      <AICtaSection content={c} />
+      <ContactSection content={c} />
+      <BlogPreview blogs={blogs} content={c} />
+      <FaqSection faqs={faqs} content={c} />
+      <Footer socials={socials} contacts={footerContacts} content={c} />
 
       {/* Floating systems */}
       <CartSystem />

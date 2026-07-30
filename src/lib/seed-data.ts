@@ -254,10 +254,69 @@ export async function runFullSeed() {
     await db.aiTraining.upsert({ where: { id: `ai-${i}` }, create: { id: `ai-${i}`, question: q, answer: a, language: "en", keywords, active: 1 }, update: {} });
   }
 
-  // SiteContent
+  // SiteContent — all editable website text
+  const contentDefaults: Record<string, string> = {
+    heroTagline: "Crafting Steel, Building Trust",
+    heroHeading: "Commercial Kitchen Equipment Manufacturer in Rajkot, India",
+    heroDescription: "Vishvakarma Techno Steel Equipments manufactures premium SS 304 commercial kitchen equipments and food processing machinery with 25+ years of engineering excellence. Built to last, serviced for life.",
+    heroCta1: "Explore Products",
+    heroCta2: "Get Quote on WhatsApp",
+    stat1Value: "25+", stat1Label: "Years Experience",
+    stat2Value: "500+", stat2Label: "Machines Installed",
+    stat3Value: "70+", stat3Label: "Machine Models",
+    trustBadge1Value: "25+", trustBadge1Label: "Years Experience",
+    trustBadge2Value: "500+", trustBadge2Label: "Machines Installed",
+    trustBadge3Value: "1-Year", trustBadge3Label: "Warranty",
+    trustBadge4Value: "Free", trustBadge4Label: "Installation & Demo",
+    categoriesTitle: "Explore Our Equipment Range",
+    categoriesSubtitle: "Two main categories covering everything from commercial cooking equipment to industrial food processing machinery. Click to view sub-categories.",
+    productsTitle: "55+ Commercial Kitchen & Food Processing Machines",
+    productsSubtitle: "Browse our complete range of SS 304 equipment. All machines come with warranty, free installation, and lifetime service support.",
+    whyTitle: "Built Different. Built to Last.",
+    whySubtitle: "Six reasons why 500+ businesses trust VTSE for their commercial kitchen and food processing needs.",
+    specsTitle: "Engineering Excellence in Every Detail",
+    specsSubtitle: "Specifications that matter",
+    certificatesTitle: "Certified Quality You Can Trust",
+    certificatesSubtitle: "Certifications",
+    aboutTitle: "Vishvakarma Techno Steel Equipments",
+    aboutDescription: "Based in Rajkot, Gujarat — India's engineering hub — VTSE has been manufacturing premium commercial kitchen equipments and food processing machinery for over 25 years. We are an ISO 9001:2015 certified company committed to quality, durability, and customer satisfaction.",
+    aboutStat1Value: "25+", aboutStat1Label: "Years of Excellence",
+    aboutStat2Value: "500+", aboutStat2Label: "Machines Installed",
+    aboutStat3Value: "70+", aboutStat3Label: "Machine Models",
+    aboutStat4Value: "100%", aboutStat4Label: "SS 304 Construction",
+    clientsTitle: "Trusted by 500+ Businesses",
+    clientsSubtitle: "Valuable Clients",
+    testimonialsTitle: "What Our Customers Say",
+    testimonialsSubtitle: "Testimonials",
+    aiCtaTitle: "Have Questions? Ask Our AI Assistant",
+    aiCtaDescription: "Our AI assistant knows everything about VTSE machines — specs, prices, recommendations, and more. Available 24/7 in multiple languages. Click the chat button at the bottom right to start.",
+    contactTitle: "Request a Quote",
+    contactSubtitle: "Get in Touch",
+    blogTitle: "Insights & Buying Guides",
+    blogSubtitle: "Latest from Blog",
+    faqTitle: "Frequently Asked Questions",
+    faqSubtitle: "FAQ",
+    footerTagline: "Vishvakarma Techno Steel Equipments",
+    footerDescription: "ISO 9001:2015 certified manufacturer of commercial kitchen equipments and food processing machinery in Rajkot, India. 25+ years of engineering excellence.",
+    whyCard1Title: "1-Year Warranty", whyCard1Desc: "Comprehensive warranty on all machines with 2-year motor warranty on select models.",
+    whyCard2Title: "40% Energy Saving", whyCard2Desc: "Engineered for maximum efficiency, reducing your operating costs significantly.",
+    whyCard3Title: "Lifetime Service", whyCard3Desc: "We don't just sell machines — we support them for life with genuine spare parts.",
+    whyCard4Title: "SS 304 Grade", whyCard4Desc: "Food-grade stainless steel construction for hygiene, durability, and corrosion resistance.",
+    whyCard5Title: "Made in India", whyCard5Desc: "Proudly manufactured in Rajkot, supporting Make in India with world-class quality.",
+    whyCard6Title: "ISO 9001:2015", whyCard6Desc: "Certified quality management system ensuring consistent excellence in every machine.",
+    specCard1Value: "40%", specCard1Label: "Energy Savings", specCard1Desc: "Optimized designs reduce power consumption by up to 40%.",
+    specCard2Value: "SS 304", specCard2Label: "Food Grade Steel", specCard2Desc: "Premium stainless steel for maximum hygiene and longevity.",
+    specCard3Value: "2-Year", specCard3Label: "Motor Warranty", specCard3Desc: "Extended motor warranty on select high-performance machines.",
+    specCard4Value: "Lifetime", specCard4Label: "Service Support", specCard4Desc: "Lifetime service and genuine spare parts availability.",
+  };
+
   await db.siteContent.upsert({
     where: { id: "content-1" },
-    create: { id: "content-1", sectionAlignments: JSON.stringify({ hero: "center", trustBadges: "center", categories: "center", products: "left", whyVtse: "center", specs: "center", certificates: "center", about: "left", clients: "center", testimonials: "center", contact: "left" }) },
-    update: {},
+    create: {
+      id: "content-1",
+      sectionAlignments: JSON.stringify({ hero: "center", trustBadges: "center", categories: "center", products: "left", whyVtse: "center", specs: "center", certificates: "center", about: "left", clients: "center", testimonials: "center", contact: "left" }),
+      ...contentDefaults,
+    },
+    update: {}, // Don't overwrite existing content
   });
 }

@@ -11,7 +11,12 @@ const STATS = [
   { value: "70+", label: "Machine Models" },
 ];
 
-export default function Hero() {
+export default function Hero({ content = {} as any }: { content?: any }) {
+  const STATS = [
+    { value: content.stat1Value || "25+", label: content.stat1Label || "Years Experience" },
+    { value: content.stat2Value || "500+", label: content.stat2Label || "Machines Installed" },
+    { value: content.stat3Value || "70+", label: content.stat3Label || "Machine Models" },
+  ];
   return (
     <section id="home" className="relative min-h-screen flex items-center overflow-hidden">
       {/* Background image + teal gradient overlay */}
@@ -61,7 +66,7 @@ export default function Hero() {
             transition={{ duration: 0.6, delay: 0.1 }}
             className="text-teal-200 text-sm sm:text-base font-medium tracking-wide uppercase mb-3"
           >
-            {VTSE.tagline}
+            {content.heroTagline || VTSE.tagline}
           </motion.p>
 
           {/* Main heading with gold gradient */}
@@ -71,9 +76,7 @@ export default function Hero() {
             transition={{ duration: 0.6, delay: 0.2 }}
             className="text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.1] text-white mb-5"
           >
-            Commercial Kitchen <br className="hidden sm:block" />
-            <span className="text-gold-gradient">Equipment Manufacturer</span>
-            <br /> in Rajkot, India
+            {content.heroHeading || "Commercial Kitchen Equipment Manufacturer in Rajkot, India"}
           </motion.h1>
 
           {/* Description */}
@@ -83,9 +86,7 @@ export default function Hero() {
             transition={{ duration: 0.6, delay: 0.3 }}
             className="text-teal-100/90 text-base sm:text-lg max-w-2xl mb-8 leading-relaxed"
           >
-            Vishvakarma Techno Steel Equipments manufactures premium SS 304
-            commercial kitchen equipments and food processing machinery with
-            25+ years of engineering excellence. Built to last, serviced for life.
+            {content.heroDescription || "Vishvakarma Techno Steel Equipments manufactures premium SS 304 commercial kitchen equipments and food processing machinery with 25+ years of engineering excellence. Built to last, serviced for life."}
           </motion.p>
 
           {/* CTAs */}
@@ -99,7 +100,7 @@ export default function Hero() {
               href="#products"
               className="inline-flex items-center justify-center gap-2 bg-gradient-to-r from-amber-500 to-amber-600 text-white font-semibold px-6 py-3.5 rounded-xl shadow-lg hover:shadow-amber-500/30 hover:scale-[1.02] transition-all"
             >
-              Explore Products <ArrowRight size={18} />
+              {content.heroCta1 || "Explore Products"} <ArrowRight size={18} />
             </a>
             <a
               href={VTSE.whatsapp}
@@ -107,7 +108,7 @@ export default function Hero() {
               rel="noopener noreferrer"
               className="inline-flex items-center justify-center gap-2 bg-white/10 backdrop-blur border border-white/30 text-white font-semibold px-6 py-3.5 rounded-xl hover:bg-white/20 transition-all"
             >
-              <MessageCircle size={18} /> Get Quote on WhatsApp
+              <MessageCircle size={18} /> {content.heroCta2 || "Get Quote on WhatsApp"}
             </a>
           </motion.div>
 
@@ -118,7 +119,7 @@ export default function Hero() {
             transition={{ duration: 0.6, delay: 0.5 }}
             className="grid grid-cols-3 gap-4 sm:gap-8 max-w-xl"
           >
-            {STATS.map((s) => (
+            {STATS.map((s: any) => (
               <div key={s.label} className="text-center sm:text-left">
                 <div className="text-3xl sm:text-4xl font-bold text-gold-gradient">
                   {s.value}

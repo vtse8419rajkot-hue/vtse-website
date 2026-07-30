@@ -652,6 +652,7 @@ function CategoriesTab() {
 function ContentTab() {
   const [saving, setSaving] = useState(false);
   const [content, setContent] = useState<any>({});
+  const [section, setSection] = useState("hero");
   useEffect(() => {
     api("/api/admin/content").then(setContent).catch(() => {});
   }, []);
@@ -659,24 +660,103 @@ function ContentTab() {
     setSaving(true);
     try {
       await api("/api/admin/content", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(content) });
-      toast.success("Content saved"); notifyAdminUpdate("content");
+      toast.success("Content saved! Changes will appear on website."); notifyAdminUpdate("content");
     } catch (e) { toast.error((e as Error).message); } finally { setSaving(false); }
   };
+  const up = (k: string, v: string) => setContent({ ...content, [k]: v });
+
+  const sections = [
+    { id: "hero", label: "Hero Section" },
+    { id: "stats", label: "Hero Stats" },
+    { id: "trust", label: "Trust Badges" },
+    { id: "categories", label: "Categories" },
+    { id: "products", label: "Products" },
+    { id: "why", label: "Why VTSE" },
+    { id: "specs", label: "Specs Showcase" },
+    { id: "certificates", label: "Certificates" },
+    { id: "about", label: "About" },
+    { id: "clients", label: "Clients" },
+    { id: "testimonials", label: "Testimonials" },
+    { id: "ai", label: "AI CTA" },
+    { id: "contact", label: "Contact" },
+    { id: "blog", label: "Blog" },
+    { id: "faq", label: "FAQ" },
+    { id: "footer", label: "Footer" },
+  ];
+
+  const fields: Record<string, { key: string; label: string; area?: boolean }[]> = {
+    hero: [
+      { key: "heroTagline", label: "Tagline (small text above heading)" },
+      { key: "heroHeading", label: "Main Heading" },
+      { key: "heroDescription", label: "Description", area: true },
+      { key: "heroCta1", label: "Button 1 Text" },
+      { key: "heroCta2", label: "Button 2 Text" },
+    ],
+    stats: [
+      { key: "stat1Value", label: "Stat 1 Value" }, { key: "stat1Label", label: "Stat 1 Label" },
+      { key: "stat2Value", label: "Stat 2 Value" }, { key: "stat2Label", label: "Stat 2 Label" },
+      { key: "stat3Value", label: "Stat 3 Value" }, { key: "stat3Label", label: "Stat 3 Label" },
+    ],
+    trust: [
+      { key: "trustBadge1Value", label: "Badge 1 Value" }, { key: "trustBadge1Label", label: "Badge 1 Label" },
+      { key: "trustBadge2Value", label: "Badge 2 Value" }, { key: "trustBadge2Label", label: "Badge 2 Label" },
+      { key: "trustBadge3Value", label: "Badge 3 Value" }, { key: "trustBadge3Label", label: "Badge 3 Label" },
+      { key: "trustBadge4Value", label: "Badge 4 Value" }, { key: "trustBadge4Label", label: "Badge 4 Label" },
+    ],
+    categories: [{ key: "categoriesTitle", label: "Title" }, { key: "categoriesSubtitle", label: "Subtitle", area: true }],
+    products: [{ key: "productsTitle", label: "Title" }, { key: "productsSubtitle", label: "Subtitle", area: true }],
+    why: [
+      { key: "whyTitle", label: "Title" }, { key: "whySubtitle", label: "Subtitle", area: true },
+      { key: "whyCard1Title", label: "Card 1 Title" }, { key: "whyCard1Desc", label: "Card 1 Description", area: true },
+      { key: "whyCard2Title", label: "Card 2 Title" }, { key: "whyCard2Desc", label: "Card 2 Description", area: true },
+      { key: "whyCard3Title", label: "Card 3 Title" }, { key: "whyCard3Desc", label: "Card 3 Description", area: true },
+      { key: "whyCard4Title", label: "Card 4 Title" }, { key: "whyCard4Desc", label: "Card 4 Description", area: true },
+      { key: "whyCard5Title", label: "Card 5 Title" }, { key: "whyCard5Desc", label: "Card 5 Description", area: true },
+      { key: "whyCard6Title", label: "Card 6 Title" }, { key: "whyCard6Desc", label: "Card 6 Description", area: true },
+    ],
+    specs: [
+      { key: "specsTitle", label: "Title" }, { key: "specsSubtitle", label: "Subtitle" },
+      { key: "specCard1Value", label: "Card 1 Value" }, { key: "specCard1Label", label: "Card 1 Label" }, { key: "specCard1Desc", label: "Card 1 Desc", area: true },
+      { key: "specCard2Value", label: "Card 2 Value" }, { key: "specCard2Label", label: "Card 2 Label" }, { key: "specCard2Desc", label: "Card 2 Desc", area: true },
+      { key: "specCard3Value", label: "Card 3 Value" }, { key: "specCard3Label", label: "Card 3 Label" }, { key: "specCard3Desc", label: "Card 3 Desc", area: true },
+      { key: "specCard4Value", label: "Card 4 Value" }, { key: "specCard4Label", label: "Card 4 Label" }, { key: "specCard4Desc", label: "Card 4 Desc", area: true },
+    ],
+    certificates: [{ key: "certificatesTitle", label: "Title" }, { key: "certificatesSubtitle", label: "Subtitle" }],
+    about: [
+      { key: "aboutTitle", label: "Title" }, { key: "aboutDescription", label: "Description", area: true },
+      { key: "aboutStat1Value", label: "Stat 1 Value" }, { key: "aboutStat1Label", label: "Stat 1 Label" },
+      { key: "aboutStat2Value", label: "Stat 2 Value" }, { key: "aboutStat2Label", label: "Stat 2 Label" },
+      { key: "aboutStat3Value", label: "Stat 3 Value" }, { key: "aboutStat3Label", label: "Stat 3 Label" },
+      { key: "aboutStat4Value", label: "Stat 4 Value" }, { key: "aboutStat4Label", label: "Stat 4 Label" },
+    ],
+    clients: [{ key: "clientsTitle", label: "Title" }, { key: "clientsSubtitle", label: "Subtitle" }],
+    testimonials: [{ key: "testimonialsTitle", label: "Title" }, { key: "testimonialsSubtitle", label: "Subtitle" }],
+    ai: [{ key: "aiCtaTitle", label: "Title" }, { key: "aiCtaDescription", label: "Description", area: true }],
+    contact: [{ key: "contactTitle", label: "Title" }, { key: "contactSubtitle", label: "Subtitle" }],
+    blog: [{ key: "blogTitle", label: "Title" }, { key: "blogSubtitle", label: "Subtitle" }],
+    faq: [{ key: "faqTitle", label: "Title" }, { key: "faqSubtitle", label: "Subtitle" }],
+    footer: [{ key: "footerTagline", label: "Tagline" }, { key: "footerDescription", label: "Description", area: true }],
+  };
+
   return (
     <div>
-      <SectionHeader title="Website Content" onReset={async () => { if (confirm("Reset content to defaults?")) { await api("/api/admin/reset", { method: "POST", body: JSON.stringify({ section: "content" }) }); api("/api/admin/content").then(setContent); } }} />
+      <SectionHeader title="Website Content" onReset={async () => { if (confirm("Reset content to defaults? This will re-seed the database.")) { await fetch("/api/setup?force=true"); window.location.reload(); } }} />
+      <div className="flex gap-2 mb-4 overflow-x-auto no-scrollbar">
+        {sections.map((s) => (
+          <button key={s.id} onClick={() => setSection(s.id)} className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 ${section === s.id ? "bg-teal-600 text-white" : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
+            {s.label}
+          </button>
+        ))}
+      </div>
       <Card className="space-y-3">
-        <p className="text-sm text-slate-500">Edit key website text. Changes appear instantly on the live site via cross-tab sync.</p>
-        <Input label="Hero Heading" value={content.heroHeading || ""} onChange={(v) => setContent({ ...content, heroHeading: v })} />
-        <TextArea label="Hero Description" value={content.heroDescription || ""} onChange={(v) => setContent({ ...content, heroDescription: v })} />
-        <Input label="Hero Tagline" value={content.heroTagline || ""} onChange={(v) => setContent({ ...content, heroTagline: v })} />
-        <Input label="Products Section Title" value={content.productsTitle || ""} onChange={(v) => setContent({ ...content, productsTitle: v })} />
-        <TextArea label="Products Section Subtitle" value={content.productsSubtitle || ""} onChange={(v) => setContent({ ...content, productsSubtitle: v })} />
-        <Input label="Why VTSE Title" value={content.whyTitle || ""} onChange={(v) => setContent({ ...content, whyTitle: v })} />
-        <Input label="About Title" value={content.aboutTitle || ""} onChange={(v) => setContent({ ...content, aboutTitle: v })} />
-        <TextArea label="About Description" value={content.aboutDesc || ""} onChange={(v) => setContent({ ...content, aboutDesc: v })} />
-        <Input label="Contact Title" value={content.contactTitle || ""} onChange={(v) => setContent({ ...content, contactTitle: v })} />
-        <Input label="Footer Tagline" value={content.footerTagline || ""} onChange={(v) => setContent({ ...content, footerTagline: v })} />
+        <p className="text-sm text-slate-500">Edit {sections.find(s => s.id === section)?.label}. Changes appear on website after save.</p>
+        {(fields[section] || []).map((f) => (
+          f.area ? (
+            <TextArea key={f.key} label={f.label} value={content[f.key] || ""} onChange={(v) => up(f.key, v)} />
+          ) : (
+            <Input key={f.key} label={f.label} value={content[f.key] || ""} onChange={(v) => up(f.key, v)} />
+          )
+        ))}
         <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-600 text-white text-sm font-medium hover:bg-teal-700 disabled:opacity-60">
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save size={14} />} Save Content
         </button>

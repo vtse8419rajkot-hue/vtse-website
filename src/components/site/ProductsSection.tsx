@@ -4,7 +4,7 @@ import { useState, useMemo } from "react";
 import { Search, SlidersHorizontal } from "lucide-react";
 import ProductCard, { type ProductCardData } from "./ProductCard";
 
-export default function ProductsSection({ products }: { products: ProductCardData[] }) {
+export default function ProductsSection({ products, content = {} as any }: { products: ProductCardData[]; content?: any }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<string>("all");
 
@@ -37,11 +37,10 @@ export default function ProductsSection({ products }: { products: ProductCardDat
             Our Products
           </span>
           <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 mb-3">
-            55+ Commercial Kitchen & Food Processing Machines
+            {content.productsTitle || "55+ Commercial Kitchen & Food Processing Machines"}
           </h2>
           <p className="text-slate-500 max-w-2xl mx-auto">
-            Browse our complete range of SS 304 equipment. All machines come with
-            warranty, free installation, and lifetime service support.
+            {content.productsSubtitle || "Browse our complete range of SS 304 equipment. All machines come with warranty, free installation, and lifetime service support."}
           </p>
         </div>
 

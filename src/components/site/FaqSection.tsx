@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/accordion";
 import { HelpCircle } from "lucide-react";
 
-export default function FaqSection({ faqs }: { faqs: any[] }) {
+export default function FaqSection({ faqs, content = {} as any }: { faqs: any[]; content?: any }) {
   return (
     <section className="py-16 sm:py-24 bg-gradient-to-b from-background to-teal-50/30">
       <div className="max-w-3xl mx-auto px-4 sm:px-6">
@@ -17,10 +17,10 @@ export default function FaqSection({ faqs }: { faqs: any[] }) {
             FAQ
           </span>
           <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 mb-3">
-            Frequently Asked Questions
+            {content.faqTitle || "Frequently Asked Questions"}
           </h2>
           <p className="text-slate-500">
-            Everything you need to know about VTSE machines and services.
+            {content.faqSubtitle || "Everything you need to know about VTSE machines and services."}
           </p>
         </div>
         <Accordion type="single" collapsible className="space-y-3">

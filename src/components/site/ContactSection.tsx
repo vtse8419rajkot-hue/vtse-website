@@ -6,7 +6,7 @@ import { Phone, Mail, MapPin, Clock, Send, MessageCircle, Loader2 } from "lucide
 import { VTSE } from "@/lib/constants";
 import { toast } from "sonner";
 
-export default function ContactSection() {
+export default function ContactSection({ content = {} as any }: { content?: any }) {
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({
     name: "",
@@ -62,10 +62,10 @@ export default function ContactSection() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <div className="text-center mb-12">
           <span className="inline-block px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-xs font-semibold uppercase tracking-wide mb-3">
-            Get in Touch
+            {content.contactSubtitle || "Get in Touch"}
           </span>
           <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 mb-3">
-            Request a Quote
+            {content.contactTitle || "Request a Quote"}
           </h2>
           <p className="text-slate-500 max-w-2xl mx-auto">
             Fill out the form and we'll respond on WhatsApp with a detailed

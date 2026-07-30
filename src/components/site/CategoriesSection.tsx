@@ -17,7 +17,7 @@ export interface MainCategoryData {
   productCount: number;
 }
 
-export default function CategoriesSection({ categories }: { categories: MainCategoryData[] }) {
+export default function CategoriesSection({ categories, content = {} as any }: { categories: MainCategoryData[]; content?: any }) {
   return (
     <section id="categories" className="py-16 sm:py-24 bg-gradient-to-b from-teal-50/30 to-background scroll-mt-20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
@@ -27,11 +27,16 @@ export default function CategoriesSection({ categories }: { categories: MainCate
             Product Categories
           </span>
           <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 mb-3">
-            Explore Our <span className="text-teal-600">Equipment</span> Range
+            {content.categoriesTitle ? (
+              <>
+                {content.categoriesTitle.split(" ").slice(0, -2).join(" ")} <span className="text-teal-600">{content.categoriesTitle.split(" ").slice(-2).join(" ")}</span>
+              </>
+            ) : (
+              <>Explore Our <span className="text-teal-600">Equipment</span> Range</>
+            )}
           </h2>
           <p className="text-slate-500 max-w-2xl mx-auto">
-            Two main categories covering everything from commercial cooking
-            equipment to industrial food processing machinery. Click to view sub-categories.
+            {content.categoriesSubtitle || "Two main categories covering everything from commercial cooking equipment to industrial food processing machinery. Click to view sub-categories."}
           </p>
         </div>
 
