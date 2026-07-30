@@ -24,7 +24,19 @@ export async function POST() {
   try {
     zai = await ZAI.create();
   } catch {
-    return NextResponse.json({ error: "AI not configured" }, { status: 500 });
+    try {
+      const { readFileSync } = await import("fs");
+      const { join } = await import("path");
+      const configPaths = [join(process.cwd(), ".z-ai-config"), "/etc/.z-ai-config"];
+      let config = null;
+      for (const p of configPaths) {
+        try { const str = readFileSync(p, "utf-8"); config = JSON.parse(str); if (config.baseUrl && config.apiKey) break; } catch {}
+      }
+      if (!config) throw new Error("no config");
+      zai = new (ZAI as any)(config);
+    } catch {
+      return NextResponse.json({ error: "AI not configured" }, { status: 500 });
+    }
   }
 
   const results = [];

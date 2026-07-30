@@ -194,11 +194,24 @@ async function aiFallback(message: string, history: Msg[]) {
   let zai;
   try {
     zai = await ZAI.create();
-  } catch (e) {
-    return {
-      reply: `I'd be happy to help with that! For detailed information, please contact our team directly:\n\n📞 Call: ${VTSE.phone}\n💬 WhatsApp: ${VTSE.whatsapp}\n📧 Email: ${VTSE.email}\n\nWe're available ${VTSE.hours}.`,
-      chips: [{ label: "Open WhatsApp" }, { label: "Browse products" }],
-    };
+  } catch {
+    // Try manual config loading
+    try {
+      const { readFileSync } = await import("fs");
+      const { join } = await import("path");
+      const configPaths = [join(process.cwd(), ".z-ai-config"), "/etc/.z-ai-config"];
+      let config = null;
+      for (const p of configPaths) {
+        try { const str = readFileSync(p, "utf-8"); config = JSON.parse(str); if (config.baseUrl && config.apiKey) break; } catch {}
+      }
+      if (!config) throw new Error("no config");
+      zai = new (ZAI as any)(config);
+    } catch {
+      return {
+        reply: `I'd be happy to help with that! For detailed information, please contact our team directly:\n\n📞 Call: ${VTSE.phone}\n💬 WhatsApp: ${VTSE.whatsapp}\n📧 Email: ${VTSE.email}\n\nWe're available ${VTSE.hours}.`,
+        chips: [{ label: "Open WhatsApp" }, { label: "Browse products" }],
+      };
+    }
   }
 
   // Build product catalog context (compact)
@@ -224,7 +237,7 @@ Guidelines:
 - Recommend specific products from the catalog when relevant.
 - For pricing, ask customers to contact via WhatsApp ${VTSE.phone}.
 - If asked about something unrelated to kitchen/food equipment, politely redirect.
-- Respond in the same language the user uses (Hindi, Gujarati, English, etc.).
+- MULTI-LANGUAGE: Respond in the SAME language the user uses. Support ALL Indian languages: Hindi, Gujarati, English, Marathi, Punjabi, Tamil, Telugu, Kannada, Malayalam, Bengali, Urdu, Odia, Assamese, Rajasthani. If user types in Gujarati → respond in Gujarati. If Hindi → Hindi. If English → English. Mix languages if user does (Hinglish).
 - Keep responses under 150 words.`;
 
   const messages = [

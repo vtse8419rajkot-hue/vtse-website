@@ -55,22 +55,56 @@ ${catalog}
 Existing Training Data (Q&A pairs already saved):
 ${trainingContext || "None yet"}
 
+MULTI-LANGUAGE SUPPORT:
+- You MUST respond in the SAME language the user uses
+- Supported languages: Hindi, Gujarati, English, Marathi, Punjabi, Tamil, Telugu, Kannada, Malayalam, Bengali, Urdu, Odia, Assamese, Rajasthani
+- If user types in Gujarati, respond in Gujarati
+- If user types in Hindi, respond in Hindi
+- If user types in English, respond in English
+- You can mix languages if the user does (Hinglish, etc.)
+- Always be respectful and use appropriate greetings (Namaste, Namaskar, Kem Cho, etc.)
+
 Instructions:
 - Respond as the VTSE AI assistant would to a customer
 - Be helpful, concise, and friendly
 - The admin is testing/training you — respond naturally
 - If the admin says "save this" or "train", acknowledge and they will save the Q&A pair
-- Respond in the same language the admin uses
 - Keep responses under 150 words`;
 
     let zai;
     try {
+      // Try ZAI.create() first (reads .z-ai-config file)
       zai = await ZAI.create();
     } catch (createErr) {
-      console.error("ZAI.create() failed:", createErr);
-      return NextResponse.json({
-        reply: `AI SDK error: ${(createErr as Error).message}. The z-ai-web-dev-sdk needs a config file. On Vercel, this may not be available. Try the public AI chat instead.`,
-      });
+      // If file-based config fails, try manual config from env or hardcoded
+      try {
+        const { readFileSync } = await import("fs");
+        const { join } = await import("path");
+        // Try reading from multiple possible locations
+        const configPaths = [
+          join(process.cwd(), ".z-ai-config"),
+          "/etc/.z-ai-config",
+        ];
+        let config = null;
+        for (const p of configPaths) {
+          try {
+            const str = readFileSync(p, "utf-8");
+            config = JSON.parse(str);
+            if (config.baseUrl && config.apiKey) break;
+          } catch {}
+        }
+        if (!config) {
+          throw new Error("No z-ai config found in any location");
+        }
+        // Use constructor directly with config object
+        zai = new (ZAI as any)(config);
+      } catch (manualErr) {
+        console.error("ZAI.create() failed:", createErr);
+        console.error("Manual config failed:", manualErr);
+        return NextResponse.json({
+          reply: `AI SDK error: Could not load z-ai-web-dev-sdk config. The public AI chat (/api/chat) may still work. Error: ${(createErr as Error).message}`,
+        });
+      }
     }
 
     const completion = await zai.chat.completions.create({
