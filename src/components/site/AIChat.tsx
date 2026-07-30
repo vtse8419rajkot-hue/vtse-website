@@ -46,7 +46,7 @@ export default function AIChat() {
     setLoading(true);
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 12000);
+    const timeout = setTimeout(() => controller.abort(), 8000);
 
     try {
       const res = await fetch("/api/chat", {

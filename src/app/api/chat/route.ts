@@ -75,80 +75,98 @@ export async function POST(req: NextRequest) {
   }
 }
 
+// Detect language from message
+function detectLanguage(message: string): "gujarati" | "hindi" | "english" {
+  // Gujarati Unicode range: U+0A80–U+0AFF
+  if (/[\u0A80-\u0AFF]/.test(message)) return "gujarati";
+  // Hindi (Devanagari) Unicode range: U+0900–U+097F
+  if (/[\u0900-\u097F]/.test(message)) return "hindi";
+  return "english";
+}
+
 async function processMessage(message: string, lower: string, history: Msg[], cartItems: any[] = []) {
-  // Step 1: Greeting detection — friendly human-like response
+  const lang = detectLanguage(message);
+
+  // Step 1: Greeting detection — language-aware
   const greetings = ["hello", "hi", "hey", "namaste", "namaskar", "kem cho", "kemcho", "good morning", "good evening", "good afternoon", "suprabhat"];
   const isGreeting = greetings.some((g) => lower === g || lower.startsWith(g + " ") || lower.startsWith(g + "!") || lower.startsWith(g + ","));
-  if (isGreeting && lower.split(/\s+/).length <= 4) {
+  // Also check Gujarati/Hindi greetings
+  const isGujGreeting = /નમસ્તે|કેમ છો|કેમચો|જય શ્રી કૃષ્ણ/.test(message);
+  const isHinGreeting = /नमस्ते|नमस्कार|कैसे हो|क्या हाल/.test(message);
+
+  if ((isGreeting || isGujGreeting || isHinGreeting) && message.split(/\s+/).length <= 5) {
     // Cart follow-up: if user has items in cart, mention them
     if (cartItems && cartItems.length > 0) {
       const cartList = cartItems.map((c: any) => `• ${c.name} (${c.model})`).join("\n");
+      if (lang === "gujarati") {
+        return {
+          reply: `નમસ્તે! 🙏 VTSE માં પાછા સ્વાગત છે! 😊\n\nતમારા કાર્ટમાં ${cartItems.length} મશીન છે:\n${cartList}\n\nશું તમે આ મશીન માટે ભાવ જાણવા માંગો છો? 🤔`,
+          chips: [{ label: "WhatsApp પર ભાવ મેળવો" }, { label: "વધુ મશીન જુઓ" }],
+        };
+      }
+      if (lang === "hindi") {
+        return {
+          reply: `नमस्ते! 🙏 VTSE में वापस स्वागत है! 😊\n\nआपके कार्ट में ${cartItems.length} मशीन हैं:\n${cartList}\n\nक्या आप इनके लिए कीमत जानना चाहते हैं? 🤔`,
+          chips: [{ label: "WhatsApp पर कीमत पाएं" }, { label: "और मशीन देखें" }],
+        };
+      }
       return {
-        reply: `Namaste! 🙏 Welcome back to VTSE! 😊
-
-I see you have ${cartItems.length} machine(s) in your cart:
-${cartList}
-
-Would you like to:
-• Get a quote for these machines?
-• Add more machines?
-• Ask me anything about these?
-
-I'm here to help — just ask! 😊`,
-        chips: [
-          { label: "Get quote on WhatsApp" },
-          { label: "Show more machines" },
-          { label: "Browse products" },
-        ],
+        reply: `Namaste! 🙏 Welcome back to VTSE! 😊\n\nYou have ${cartItems.length} machine(s) in your cart:\n${cartList}\n\nWould you like a quote for these? 🤔`,
+        chips: [{ label: "Get quote on WhatsApp" }, { label: "Show more machines" }],
+      };
+    }
+    // No cart items — greeting based on language
+    if (lang === "gujarati") {
+      return {
+        reply: `નમસ્તે! 🙏 VTSE માં આપનું સ્વાગત છે! 😊\n\nહું તમને યોગ્ય મશીન શોધવામાં મદદ કરીશ. તમને શું જોઈએ છે?\n\nદાખલા તરીકે:\n• "મને નમકીન મશીન જોઈએ"\n• "કૂકિંગ કેટલ બતાવો"\n• "ફ્રાયર જોઈએ"`,
+        chips: [{ label: "નમકીન મશીન બતાવો" }, { label: "કૂકિંગ કેટલ" }, { label: "ફ્રાયર" }, { label: "WhatsApp પર વાત કરો" }],
+      };
+    }
+    if (lang === "hindi") {
+      return {
+        reply: `नमस्ते! 🙏 VTSE में आपका स्वागत है! 😊\n\nमैं आपको सही मशीन खोजने में मदद करूंगा। आपको क्या चाहिए?\n\nउदाहरण:\n• "मुझे नमकीन मशीन चाहिए"\n• "कुकिंग केटल दिखाओ"\n• "फ्रायर चाहिए"`,
+        chips: [{ label: "नमकीन मशीन दिखाओ" }, { label: "कुकिंग केटल" }, { label: "फ्रायर" }, { label: "WhatsApp पर बात करें" }],
       };
     }
     return {
-      reply: `Namaste! 🙏 Welcome to VTSE. I'm here to help you find the perfect commercial kitchen or food processing machine for your business.
-
-What are you looking for today? For example:
-• "I need a namkeen making machine"
-• "Show me cooking kettles for bulk cooking"  
-• "I want to start a snack business"
-
-Feel free to ask in Gujarati, Hindi, or English! 😊`,
-      chips: [
-        { label: "Show namkeen machines" },
-        { label: "Show cooking kettles" },
-        { label: "Show fryers" },
-        { label: "Get quote on WhatsApp" },
-      ],
+      reply: `Namaste! 🙏 Welcome to VTSE! 😊\n\nI'm here to help you find the perfect machine. What are you looking for?\n\nExamples:\n• "I need a namkeen making machine"\n• "Show me cooking kettles"\n• "I want a fryer"`,
+      chips: [{ label: "Show namkeen machines" }, { label: "Show cooking kettles" }, { label: "Show fryers" }, { label: "Get quote on WhatsApp" }],
     };
   }
 
-  // Cart-related queries
+  // Cart-related queries (language-aware)
   if (cartItems && cartItems.length > 0) {
-    const cartKeywords = ["cart", "my cart", "my items", "my selection", "what did i select", "my machines", "my selection"];
+    const cartKeywords = ["cart", "my cart", "my items", "my selection", "what did i select", "my machines"];
     if (cartKeywords.some((k) => lower.includes(k))) {
       const cartList = cartItems.map((c: any) => `• ${c.name} (${c.model}) — Qty: ${c.qty}`).join("\n");
       return {
-        reply: `You have ${cartItems.length} machine(s) in your cart:\n\n${cartList}\n\nWould you like to get a quote for these? I can connect you with our team on WhatsApp for pricing! 😊`,
-        chips: [
-          { label: "Get quote on WhatsApp" },
-          { label: "Browse more products" },
-        ],
+        reply: lang === "gujarati" ? `તમારા કાર્ટમાં ${cartItems.length} મશીન છે:\n\n${cartList}\n\nભાવ માટે WhatsApp પર સંપર્ક કરો! 😊` : lang === "hindi" ? `आपके कार्ट में ${cartItems.length} मशीन हैं:\n\n${cartList}\n\nकीमत के लिए WhatsApp पर संपर्क करें! 😊` : `You have ${cartItems.length} machine(s) in your cart:\n\n${cartList}\n\nGet a quote on WhatsApp! 😊`,
+        chips: [{ label: "Get quote on WhatsApp" }, { label: "Browse more products" }],
       };
     }
   }
 
-  // Step 2: Search product catalog
+  // Step 2: Search product catalog — language-aware, human-like
   const productMatches = await searchProducts(lower);
   if (productMatches.length > 0) {
     const top = productMatches[0];
     const others = productMatches.slice(1, 4);
-    let reply = `Great! I found something perfect for you! 😊\n\n**${top.name}** (${top.model})\n${top.shortDesc}\n\n`;
-    reply += `Here are the details:\n`;
-    reply += `• Capacity: ${top.capacity}\n`;
-    reply += `• Power: ${top.power}\n`;
-    reply += `• Warranty: ${top.warranty}\n`;
-    reply += `• Rating: ⭐ ${top.rating}/5\n\n`;
-    reply += `You can view full details and specifications by clicking below. Would you like a quote for this machine? I can also show you similar machines if you'd like to compare.`;
-    if (others.length > 0) {
-      reply += `\n\n**Other machines you might like:**\n${others.map((p) => `• ${p.name} (${p.model})`).join("\n")}`;
+    let reply = "";
+    if (lang === "gujarati") {
+      reply = `સરસ! 👍 મને તમારા માટે યોગ્ય મશીન મળ્યું! 😊\n\n**${top.name}** (${top.model})\n${top.shortDesc}\n\n`;
+      reply += `વિગતો:\n• ક્ષમતા: ${top.capacity}\n• પાવર: ${top.power}\n• વોરંટી: ${top.warranty}\n• રેટિંગ: ⭐ ${top.rating}/5\n\n`;
+      reply += `આ મશીન તમારા કામ માટે કેવું છે? 🤔 શું તમે રેસ્ટોરન્ટ માટે છો કે ફેક્ટરી માટે? ભાવ જાણવા WhatsApp પર વાત કરો!`;
+      if (others.length > 0) reply += `\n\n**બીજા મશીન:**\n${others.map((p) => `• ${p.name} (${p.model})`).join("\n")}`;
+    } else if (lang === "hindi") {
+      reply = `बढ़िया! 👍 आपके लिए सही मशीन मिल गया! 😊\n\n**${top.name}** (${top.model})\n${top.shortDesc}\n\n`;
+      reply += `विवरण:\n• क्षमता: ${top.capacity}\n• पावर: ${top.power}\n• वारंटी: ${top.warranty}\n• रेटिंग: ⭐ ${top.rating}/5\n\n`;
+      reply += `यह मशीन आपके काम के लिए कैसा है? 🤔 रेस्टोरेंट के लिए है या फैक्टरी के लिए? कीमत जानने WhatsApp पर बात करें!`;
+      if (others.length > 0) reply += `\n\n**अन्य मशीन:**\n${others.map((p) => `• ${p.name} (${p.model})`).join("\n")}`;
+    } else {
+      reply = `Great! 👍 I found the perfect machine for you! 😊\n\n**${top.name}** (${top.model})\n${top.shortDesc}\n\n`;
+      reply += `Details:\n• Capacity: ${top.capacity}\n• Power: ${top.power}\n• Warranty: ${top.warranty}\n• Rating: ⭐ ${top.rating}/5\n\n`;
+      reply += `Is this for a restaurant or a factory? 🤔 How much capacity do you need? Let me know and I can help you decide! For pricing, message us on WhatsApp.`;
+      if (others.length > 0) reply += `\n\n**Other machines you might like:**\n${others.map((p) => `• ${p.name} (${p.model})`).join("\n")}`;
     }
     return {
       reply,
@@ -170,7 +188,7 @@ Feel free to ask in Gujarati, Hindi, or English! 😊`,
   }
 
   // Step 4: AI general fallback — real human-like conversation
-  return await aiFallback(message, history);
+  return await aiFallback(message, history, lang);
 }
 
 async function searchProducts(lower: string) {
@@ -211,11 +229,12 @@ async function searchProducts(lower: string) {
     .map((x) => x.p);
 }
 
-async function aiFallback(message: string, history: Msg[]) {
+async function aiFallback(message: string, history: Msg[], lang: "gujarati" | "hindi" | "english" = "english") {
   const zai = await getZai();
   if (!zai) {
+    const langNote = lang === "gujarati" ? "અમારી ટીમ ગુજરાતી, હિન્દી અને અંગ્રેજી બોલે છે!" : lang === "hindi" ? "हमारी टीम गुजराती, हिंदी और अंग्रेजी बोलती है!" : "Our team speaks Gujarati, Hindi, and English!";
     return {
-      reply: `I'd be happy to help with that! 😊 For the best assistance, please contact our team directly:\n\n📞 Call: ${VTSE.phone}\n💬 WhatsApp: ${VTSE.whatsapp}\n📧 Email: ${VTSE.email}\n\nWe're available ${VTSE.hours}. Our team speaks Gujarati, Hindi, and English!`,
+      reply: `I'd be happy to help! 😊 Please contact our team:\n\n📞 ${VTSE.phone}\n💬 WhatsApp: ${VTSE.whatsapp}\n\n${langNote}`,
       chips: [{ label: "Open WhatsApp" }, { label: "Browse products" }],
     };
   }
@@ -278,7 +297,7 @@ REMEMBER: You are a helpful human sales executive, NOT an AI bot. Be natural, fr
       model: "glm-4-flash",
       messages: messages as any,
       temperature: 0.8,
-      max_tokens: 300,
+      max_tokens: 200,
       thinking: { type: "disabled" },
     } as any);
 
