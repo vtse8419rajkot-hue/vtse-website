@@ -168,7 +168,7 @@ function ShieldIcon() {
 
 // ===== Generic helpers =====
 async function api(path: string, opts?: RequestInit) {
-  const res = await fetch(path, opts);
+  const res = await fetch(path, { ...opts, credentials: "same-origin" });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw new Error(data.error || "Request failed");
@@ -572,14 +572,34 @@ function ProductEditor({ product, categories, allProducts, onSave, onCancel }: a
 function CategoriesTab() {
   const { data, loading, reload } = useFetch<any[]>("/api/admin/categories");
   const [editing, setEditing] = useState<any | null>(null);
+  const [saving, setSaving] = useState(false);
   if (loading) return <Loading />;
   const cats = data || [];
   const mainCats = cats.filter((c) => !c.parentCategoryId);
   const save = async (c: any) => {
+    if (saving) return;
+    setSaving(true);
     try {
-      await api("/api/admin/categories", { method: c.id ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(c) });
-      toast.success("Category saved"); notifyAdminUpdate("categories"); setEditing(null); reload();
-    } catch (e) { toast.error((e as Error).message); }
+      const method = c.id ? "PUT" : "POST";
+      const res = await fetch("/api/admin/categories", {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(c),
+        credentials: "same-origin",
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || `Save failed (${res.status})`);
+      }
+      toast.success(c.id ? "Category updated!" : "Category created!");
+      notifyAdminUpdate("categories");
+      setEditing(null);
+      reload();
+    } catch (e) {
+      toast.error("Save failed: " + (e as Error).message);
+    } finally {
+      setSaving(false);
+    }
   };
   const del = async (id: string) => {
     if (!confirm("Delete this category?")) return;
@@ -613,7 +633,9 @@ function CategoriesTab() {
             maxImages={1}
           />
           <div className="flex gap-2">
-            <button onClick={() => save(editing)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-600 text-white text-sm font-medium"><Save size={14} /> Save</button>
+            <button onClick={() => save(editing)} disabled={saving} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-600 text-white text-sm font-medium hover:bg-teal-700 disabled:opacity-60">
+              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save size={14} />} {saving ? "Saving..." : "Save"}
+            </button>
             <button onClick={() => setEditing(null)} className="px-4 py-2 rounded-lg border border-slate-200 text-sm">Cancel</button>
           </div>
         </Card>
