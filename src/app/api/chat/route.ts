@@ -71,14 +71,19 @@ async function processMessage(message: string, lower: string, history: Msg[], ca
       return { reply: cartReplies[lang] || cartReplies.english, chips: [{ label: "Get quote on WhatsApp" }, { label: "Show more machines" }] };
     }
     const greetReplies: Record<string, string> = {
-      gujarati: `${greeting}! 🙏 VTSE માં આપનું સ્વાગત છે! 😊\n\nહું તમને યોગ્ય મશીન શોધવામાં મદદ કરીશ. તમને શું જોઈએ છે?\n\nદાખલા:\n• "મને નમકીન મશીન જોઈએ"\n• "કૂકિંગ કેટલ બતાવો"\n• "ફ્રાયર જોઈએ"`,
-      hindi: `${greeting}! 🙏 VTSE में आपका स्वागत है! 😊\n\nमैं आपको सही मशीन खोजने में मदद करूंगा। आपको क्या चाहिए?\n\nउदाहरण:\n• "मुझे नमकीन मशीन चाहिए"\n• "कुकिंग केटल दिखाओ"\n• "फ्रायर चाहिए"`,
-      english: `${greeting}! 🙏 Welcome to VTSE! 😊\n\nI'm here to help you find the perfect machine. What are you looking for?\n\nExamples:\n• "I need a namkeen making machine"\n• "Show me cooking kettles"\n• "I want a fryer"`,
+      gujarati: `${greeting}! 🙏 VTSE માં આપનું સ્વાગત છે! 😊\n\nહું તમને યોગ્ય મશીન શોધવામાં મદદ કરીશ. તમને શું જોઈએ છે?`,
+      hindi: `${greeting}! 🙏 VTSE में आपका स्वागत है! 😊\n\nमैं आपको सही मशीन खोजने में मदद करूंगा। आपको क्या चाहिए?`,
+      bengali: `${greeting}! 🙏 VTSE-তে আপনাকে স্বাগত! 😊\n\nআমি আপনাকে সঠিক মেশিন খুঁজতে সাহায্য করব। আপনার কী প্রয়োজন?`,
+      punjabi: `${greeting}! 🙏 VTSE ਵਿੱਚ ਜੀ ਆਇਆ ਨੂੰ! 😊\n\nਮੈਂ ਤੁਹਾਨੂੰ ਸਹੀ ਮਸ਼ੀਨ ਲੱਭਣ ਵਿੱਚ ਮਦਦ ਕਰਾਂਗਾ। ਤੁਹਾਨੂੰ ਕੀ ਚਾਹੀਦਾ ਹੈ?`,
+      tamil: `${greeting}! 🙏 VTSE-க்கு வரவேற்கிறோம்! 😊\n\nசரியான இயந்திரத்தைக் கண்டுபிடிக்க நான் உதவுகிறேன். உங்களுக்கு என்ன தேவை?`,
+      telugu: `${greeting}! 🙏 VTSEకి స్వాగతం! 😊\n\nసరైన మెషీన్ కనుగొనడంలో నేను మీకు సహాయం చేస్తాను. మీకు ఏమి కావాలి?`,
+      kannada: `${greeting}! 🙏 VTSEಗೆ ಸ್ವಾಗತ! 😊\n\nಸರಿಯಾದ ಯಂತ್ರವನ್ನು ಹುಡುಕಲು ನಾನು ಸಹಾಯ ಮಾಡುತ್ತೇನೆ. ನಿಮಗೆ ಏನು ಬೇಕು?`,
+      malayalam: `${greeting}! 🙏 VTSE-ലേക്ക് സ്വാഗതം! 😊\n\nശരിയായ മെഷീൻ കണ്ടെത്താൻ ഞാൻ സഹായിക്കും. നിങ്ങൾക്ക് എന്ത് വേണം?`,
+      odia: `${greeting}! 🙏 VTSEକୁ ସ୍ୱାଗତ! 😊\n\nସଠିକ୍ ମେସିନ୍ ଖୋଜିବାରେ ମୁଁ ସାହାଯ୍ୟ କରିବି। ଆପଣଙ୍କୁ କଣ ଦରକାର?`,
+      urdu: `${greeting}! 🙏 VTSE میں خوش آمدید! 😊\n\nمیں آپ کو صحیح مشین تلاش کرنے میں مدد کروں گا۔ آپ کو کیا چاہیے؟`,
+      english: `${greeting}! 🙏 Welcome to VTSE! 😊\n\nI'm here to help you find the perfect machine. What are you looking for?`,
     };
-    const chips = lang === "gujarati" ? [{ label: "નમકીન મશીન" }, { label: "કેટલ" }, { label: "ફ્રાયર" }, { label: "WhatsApp" }] :
-                  lang === "hindi" ? [{ label: "नमकीन मशीन" }, { label: "केटल" }, { label: "फ्रायर" }, { label: "WhatsApp" }] :
-                  [{ label: "Show namkeen machines" }, { label: "Show cooking kettles" }, { label: "Show fryers" }, { label: "Get quote on WhatsApp" }];
-    return { reply: greetReplies[lang] || greetReplies.english, chips };
+    return { reply: greetReplies[lang] || greetReplies.english, chips: [{ label: "Show namkeen machines" }, { label: "Show cooking kettles" }, { label: "Show fryers" }, { label: "Get quote on WhatsApp" }] };
   }
 
   // STEP 1: Search product catalog
