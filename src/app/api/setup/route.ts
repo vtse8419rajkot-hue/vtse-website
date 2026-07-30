@@ -42,10 +42,21 @@ export async function GET(req: Request) {
     const productCount = await db.product.count();
 
     if (productCount === 0 || force) {
-      // If force, delete all existing data first to avoid duplicates
+      // If force, delete all existing data first — ORDER MATTERS (child tables first)
       if (force) {
+        // Disable foreign keys during bulk delete (SQLite/Turso)
+        try { await db.$executeRaw("PRAGMA foreign_keys = OFF"); } catch {}
+
+        // Delete child tables that reference others FIRST
+        try { await db.relatedProduct.deleteMany({}); } catch {} // references Product
+        try { await db.cartRequest.deleteMany({}); } catch {}
+        try { await db.quoteRequest.deleteMany({}); } catch {}
+        try { await db.socialPost.deleteMany({}); } catch {}
+        // Then delete products (references Category)
         try { await db.product.deleteMany({}); } catch {}
+        // Then delete categories
         try { await db.category.deleteMany({}); } catch {}
+        // Then delete standalone tables
         try { await db.faq.deleteMany({}); } catch {}
         try { await db.certificate.deleteMany({}); } catch {}
         try { await db.client.deleteMany({}); } catch {}
@@ -53,12 +64,18 @@ export async function GET(req: Request) {
         try { await db.socialLink.deleteMany({}); } catch {}
         try { await db.footerContact.deleteMany({}); } catch {}
         try { await db.aiTraining.deleteMany({}); } catch {}
+        try { await db.seoSetting.deleteMany({}); } catch {}
+        try { await db.customSection.deleteMany({}); } catch {}
         try { await db.siteContent.deleteMany({}); } catch {}
-        try { await db.relatedProduct.deleteMany({}); } catch {}
-        try { await db.admin.deleteMany({}); } catch {} // Delete admin too to avoid UNIQUE constraint
+        try { await db.redirect.deleteMany({}); } catch {}
+        // Delete admin LAST
+        try { await db.admin.deleteMany({}); } catch {}
       }
       // Step 3: Run full seed
       await runFullSeed();
+
+      // Re-enable foreign keys
+      try { await db.$executeRaw("PRAGMA foreign_keys = ON"); } catch {}
 
       // Step 4: Verify
       const newCount = await db.product.count();
