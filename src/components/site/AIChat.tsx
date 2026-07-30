@@ -64,12 +64,16 @@ export default function AIChat() {
       ]);
     } catch (e) {
       clearTimeout(timeout);
+      // Check if it was a timeout (AbortError)
+      const isTimeout = (e as Error).name === "AbortError";
       setMessages((m) => [
         ...m,
         {
           role: "assistant",
-          content: `I'm having trouble connecting right now. Please reach us directly at ${VTSE.phone} or WhatsApp ${VTSE.whatsapp}. Our team will be happy to help!`,
-          chips: [{ label: "Open WhatsApp" }],
+          content: isTimeout
+            ? `માફ કરશો, જવાબમાં થોડો સમય લાગી રહ્યો છે. 😅 કૃપા કરીને ફરી પ્રયત્ન કરો અથવા સીધો સંપર્ક કરો: 📞 ${VTSE.phone}`
+            : `I'm here to help! 😊 Could you rephrase your question? Or contact us directly at 📞 ${VTSE.phone} / WhatsApp ${VTSE.whatsapp}`,
+          chips: [{ label: "Open WhatsApp" }, { label: "Browse products" }],
         },
       ]);
     } finally {

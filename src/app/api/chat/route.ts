@@ -361,8 +361,21 @@ REMEMBER: You are a helpful human sales executive, NOT an AI bot. Be natural, fr
     };
   } catch (e) {
     console.error("GLM-4 fallback error:", e);
+    // Language-aware error fallback
+    if (lang === "gujarati") {
+      return {
+        reply: `માફ કરશો, હું હમણાં જવાબ આપી શકતો નથી. 😅 કૃપા કરીને થોડી વિગતો આપો:\n\n• તમને શું બનાવવું છે?\n• કેટલું ઉત્પાદન જોઈએ?\n• રેસ્ટોરન્ટ કે ફેક્ટરી?\n\nઅથવા સીધો સંપર્ક કરો: 📞 ${VTSE.phone}`,
+        chips: [{ label: "WhatsApp પર વાત કરો" }, { label: "પ્રોડક્ટ્સ જુઓ" }],
+      };
+    }
+    if (lang === "hindi") {
+      return {
+        reply: `माफ कीजिए, मैं अभी जवाब नहीं दे पा रहा। 😅 कृपया कुछ जानकारी दें:\n\n• आप क्या बनाना चाहते हैं?\n• कितना उत्पादन चाहिए?\n• रेस्टोरेंट या फैक्टरी?\n\nया सीधे संपर्क करें: 📞 ${VTSE.phone}`,
+        chips: [{ label: "WhatsApp पर बात करें" }, { label: "प्रोडक्ट्स देखें" }],
+      };
+    }
     return {
-      reply: `I understand you're asking about "${message}". 😊 I'd love to help you with that! Could you tell me a bit more about what you need? For example, what will you be using the machine for, and how much capacity do you need? Or feel free to contact our team directly at ${VTSE.phone}.`,
+      reply: `I'd love to help! 😊 Could you tell me more:\n\n• What will you be making?\n• How much production do you need?\n• Restaurant or factory?\n\nOr contact us: 📞 ${VTSE.phone}`,
       chips: [{ label: "Open WhatsApp" }, { label: "Browse products" }],
     };
   }

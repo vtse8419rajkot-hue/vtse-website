@@ -26,8 +26,13 @@ export default async function SubCategoryPage({ params }: { params: Promise<{ ma
   const subCat = await db.category.findUnique({ where: { id: subId } });
   if (!subCat) notFound();
 
+  // Get all category IDs that belong to this subcategory (including nested sub-sub categories)
+  const allCats1 = await getAllCategories();
+  const childIds = allCats1.filter((c) => c.parentCategoryId === subId).map((c) => c.id);
+  const allSubIds = [subId, ...childIds]; // current sub + its children
+
   const [products, allCats, socials, footerContacts] = await Promise.all([
-    getProducts({ subcategoryId: subId }),
+    getProducts({ subcategoryIds: allSubIds }),
     getAllCategories(),
     getSocialLinks(),
     getFooterContacts(),
@@ -35,6 +40,8 @@ export default async function SubCategoryPage({ params }: { params: Promise<{ ma
 
   const catMap = new Map(allCats.map((c) => [c.id, c]));
   const siblings = allCats.filter((c) => c.parentCategoryId === mainId && c.id !== subId);
+  // Sub-sub categories of current subcategory
+  const subSubs = allCats.filter((c) => c.parentCategoryId === subId);
 
   return (
     <main className="min-h-screen flex flex-col bg-background">
@@ -73,6 +80,30 @@ export default async function SubCategoryPage({ params }: { params: Promise<{ ma
                   {s.name}
                 </Link>
               ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Sub-sub categories (nested) */}
+      {subSubs.length > 0 && (
+        <section className="py-6 border-b border-slate-100 bg-teal-50/30">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6">
+            <p className="text-xs text-teal-600 uppercase tracking-wide mb-3 font-semibold">Sub-categories in {subCat.name}</p>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {subSubs.map((ssc) => {
+                const count = products.filter((p) => p.subcategoryId === ssc.id).length;
+                return (
+                  <Link
+                    key={ssc.id}
+                    href={`/category/${mainId}/${ssc.id}`}
+                    className="p-4 rounded-xl bg-white border border-slate-200 hover:border-teal-300 hover:shadow-md transition-all"
+                  >
+                    <h3 className="font-semibold text-sm text-slate-800">{ssc.name}</h3>
+                    <p className="text-xs text-slate-400 mt-1">{count} machines</p>
+                  </Link>
+                );
+              })}
             </div>
           </div>
         </section>

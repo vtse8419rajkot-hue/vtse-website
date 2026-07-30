@@ -31,8 +31,10 @@ export default function Navbar() {
   // Ctrl+Shift+A trigger
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // Shortcut: Ctrl + Windows/Super + Alt + Shift + A
-      if (e.ctrlKey && e.metaKey && e.altKey && e.shiftKey && e.key.toLowerCase() === "a") {
+      // Shortcut 1: Ctrl + Windows/Super + Alt + Shift + A (primary)
+      // Shortcut 2: Ctrl + Alt + Shift + A (fallback, if Windows key not detected)
+      const key = e.key.toLowerCase();
+      if (key === "a" && e.altKey && e.shiftKey && e.ctrlKey) {
         e.preventDefault();
         openAdmin();
       }

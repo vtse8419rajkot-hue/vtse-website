@@ -46,11 +46,12 @@ export async function getAllCategories() {
   return db.category.findMany({ orderBy: { name: "asc" } });
 }
 
-export async function getProducts(opts?: { featured?: boolean; take?: number; subcategoryId?: string; mainCategoryId?: string }) {
+export async function getProducts(opts?: { featured?: boolean; take?: number; subcategoryId?: string; subcategoryIds?: string[]; mainCategoryId?: string }) {
   await ensureSeeded();
   const where: Record<string, unknown> = { active: true };
   if (opts?.featured) where.featured = true;
   if (opts?.subcategoryId) where.subcategoryId = opts.subcategoryId;
+  if (opts?.subcategoryIds && opts.subcategoryIds.length > 0) where.subcategoryId = { in: opts.subcategoryIds };
   if (opts?.mainCategoryId) where.mainCategoryId = opts.mainCategoryId;
   return db.product.findMany({
     where,
