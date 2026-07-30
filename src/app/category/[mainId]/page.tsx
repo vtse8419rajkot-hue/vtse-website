@@ -96,10 +96,16 @@ export default async function CategoryPage({ params }: { params: Promise<{ mainI
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {products.map((p) => {
               const sub = catMap.get(p.subcategoryId);
+              const imgs = Array.isArray(p.images) ? p.images : [];
               return (
                 <Link key={p.id} href={`/product/${p.id}`} className="group bg-card rounded-xl overflow-hidden border border-border hover:shadow-lg transition-all">
-                  <div className="aspect-square">
-                    <PlaceholderImage color={sub?.color || mainCat.color} model={p.model} name={p.name} icon={sub?.icon} />
+                  <div className="aspect-square bg-slate-100">
+                    {imgs.length > 0 && imgs[0] ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={imgs[0]} alt={p.name} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                    ) : (
+                      <PlaceholderImage color={sub?.color || mainCat.color} model={p.model} name={p.name} icon={sub?.icon} />
+                    )}
                   </div>
                   <div className="p-3">
                     <h3 className="font-medium text-sm text-slate-800 line-clamp-2 group-hover:text-teal-700">{p.name}</h3>

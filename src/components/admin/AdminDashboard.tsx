@@ -356,17 +356,27 @@ function ProductsTab() {
       <SectionHeader title={`Products (${products.length})`} onAdd={() => setEditing({ name: "", model: "", shortDesc: "", fullDesc: "", capacity: "", power: "", weight: "", dimensions: "", warranty: "1 Year", stockStatus: "In Stock", featured: false, active: true, rating: 4.5, badge: "", mainCategoryId: "", subcategoryId: "", techSpecs: [], keyFeatures: [], seoHashtags: [], images: [], youtubeUrl: "", videoUrl: "", relatedIds: [] })} onReset={async () => { if (confirm("Reset products to defaults?")) { await api("/api/admin/reset", { method: "POST", body: JSON.stringify({ section: "products" }) }); reload(); } }} />
       {editing && <ProductEditor product={editing} categories={categories} allProducts={products} onSave={save} onCancel={() => setEditing(null)} />}
       <div className="grid gap-2">
-        {products.slice(0, 60).map((p) => (
+        {products.slice(0, 60).map((p) => {
+          const imgs = Array.isArray(p.images) ? p.images : [];
+          return (
           <Card key={p.id} className="flex items-center gap-3 py-3">
-            <div className="w-10 h-10 rounded-lg bg-teal-gradient flex items-center justify-center text-white text-[10px] font-bold shrink-0">{p.model?.slice(-3) || "P"}</div>
+            <div className="w-12 h-12 rounded-lg overflow-hidden shrink-0 bg-slate-100">
+              {imgs.length > 0 && imgs[0] ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={imgs[0]} alt={p.name} className="w-full h-full object-cover" />
+              ) : (
+                <div className="w-full h-full bg-teal-gradient flex items-center justify-center text-white text-[10px] font-bold">{p.model?.slice(-3) || "P"}</div>
+              )}
+            </div>
             <div className="flex-1 min-w-0">
               <div className="font-medium text-sm text-slate-800 truncate">{p.name}</div>
-              <div className="text-xs text-slate-400">{p.model} • {p.capacity} • {p.featured ? "⭐ Featured" : "Standard"}</div>
+              <div className="text-xs text-slate-400">{p.model} • {p.capacity} • {p.featured ? "⭐ Featured" : "Standard"} • {imgs.length} img(s)</div>
             </div>
             <button onClick={() => setEditing(p)} className="p-2 text-slate-400 hover:text-teal-600"><Edit size={15} /></button>
             <button onClick={() => del(p.id)} className="p-2 text-slate-400 hover:text-red-500"><Trash2 size={15} /></button>
           </Card>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
