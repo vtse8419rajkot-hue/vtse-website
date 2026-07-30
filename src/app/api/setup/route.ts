@@ -44,16 +44,18 @@ export async function GET(req: Request) {
     if (productCount === 0 || force) {
       // If force, delete all existing data first to avoid duplicates
       if (force) {
-        await db.product.deleteMany({});
-        await db.category.deleteMany({});
-        await db.faq.deleteMany({});
-        await db.certificate.deleteMany({});
-        await db.client.deleteMany({});
-        await db.review.deleteMany({});
-        await db.socialLink.deleteMany({});
-        await db.footerContact.deleteMany({});
-        await db.aiTraining.deleteMany({});
-        await db.siteContent.deleteMany({});
+        try { await db.product.deleteMany({}); } catch {}
+        try { await db.category.deleteMany({}); } catch {}
+        try { await db.faq.deleteMany({}); } catch {}
+        try { await db.certificate.deleteMany({}); } catch {}
+        try { await db.client.deleteMany({}); } catch {}
+        try { await db.review.deleteMany({}); } catch {}
+        try { await db.socialLink.deleteMany({}); } catch {}
+        try { await db.footerContact.deleteMany({}); } catch {}
+        try { await db.aiTraining.deleteMany({}); } catch {}
+        try { await db.siteContent.deleteMany({}); } catch {}
+        try { await db.relatedProduct.deleteMany({}); } catch {}
+        try { await db.admin.deleteMany({}); } catch {} // Delete admin too to avoid UNIQUE constraint
       }
       // Step 3: Run full seed
       await runFullSeed();

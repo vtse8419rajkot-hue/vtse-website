@@ -154,13 +154,28 @@ const AI_TRAINING: [string, string, string][] = [
 ];
 
 export async function runFullSeed() {
-  // Admin
+  // Admin — use try/catch to handle UNIQUE constraint on email
   const passwordHash = bcrypt.hashSync("VTSE@admin2024", 12);
-  await db.admin.upsert({
-    where: { id: "admin-1" },
-    create: { id: "admin-1", name: "VTSE Admin", email: "admin@vtse.in", passwordHash, accessCode: "VTSE-2024-VISHVAKARMA" },
-    update: {},
-  });
+  try {
+    await db.admin.upsert({
+      where: { id: "admin-1" },
+      create: { id: "admin-1", name: "VTSE Admin", email: "admin@vtse.in", passwordHash, accessCode: "VTSE-2024-VISHVAKARMA" },
+      update: { passwordHash, accessCode: "VTSE-2024-VISHVAKARMA" }, // Update password on re-seed
+    });
+  } catch (e) {
+    // If upsert fails (e.g. admin exists with different ID but same email),
+    // try to find by email and update, or create with new ID
+    try {
+      const existing = await db.admin.findFirst({ where: { email: "admin@vtse.in" } });
+      if (existing) {
+        await db.admin.update({ where: { id: existing.id }, data: { passwordHash, accessCode: "VTSE-2024-VISHVAKARMA", name: "VTSE Admin" } });
+      } else {
+        await db.admin.create({ data: { id: "admin-" + Date.now(), name: "VTSE Admin", email: "admin@vtse.in", passwordHash, accessCode: "VTSE-2024-VISHVAKARMA" } });
+      }
+    } catch (e2) {
+      console.error("Admin seed failed:", e2);
+    }
+  }
 
   // Main categories
   await db.category.upsert({
