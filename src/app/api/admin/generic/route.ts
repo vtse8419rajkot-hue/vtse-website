@@ -25,8 +25,18 @@ export async function GET(req: NextRequest) {
   // Use the model based on table name
   const model = (db as any)[camelCase(table)];
   if (!model) return NextResponse.json({ error: "Invalid table" }, { status: 400 });
-  const items = await model.findMany({ orderBy: { order: "asc" } });
-  return NextResponse.json(items);
+  try {
+    // Try with order column first; if it fails, fetch without orderBy
+    let items;
+    try {
+      items = await model.findMany({ orderBy: { order: "asc" } });
+    } catch {
+      items = await model.findMany({});
+    }
+    return NextResponse.json(items);
+  } catch (e) {
+    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+  }
 }
 
 export async function POST(req: NextRequest) {
