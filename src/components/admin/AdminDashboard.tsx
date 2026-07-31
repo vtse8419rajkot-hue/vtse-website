@@ -199,19 +199,19 @@ function Card({ children, className = "" }: { children: React.ReactNode; classNa
   return <div className={`bg-white rounded-xl border border-slate-200 p-4 shadow-sm ${className}`}>{children}</div>;
 }
 
-function SectionHeader({ title, onAdd, onReset, addLabel = "Add New" }: { title: string; onAdd?: () => void; onReset?: () => void; addLabel?: string }) {
+function SectionHeader({ title, onAdd, onReset, addLabel = "+ Add New" }: { title: string; onAdd?: () => void; onReset?: () => void; addLabel?: string }) {
   return (
-    <div className="flex items-center justify-between mb-4">
+    <div className="flex items-center justify-between mb-4 sticky top-0 z-10 bg-slate-100 py-2">
       <h2 className="text-xl font-bold text-slate-800">{title}</h2>
       <div className="flex gap-2">
         {onReset && (
-          <button onClick={onReset} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50">
-            <RefreshCw size={13} /> Reset
+          <button onClick={onReset} className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50">
+            <RefreshCw size={14} /> Reset
           </button>
         )}
         {onAdd && (
-          <button onClick={onAdd} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-teal-600 text-white text-xs font-medium hover:bg-teal-700">
-            <Plus size={13} /> {addLabel}
+          <button onClick={onAdd} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-teal-600 text-white text-sm font-bold hover:bg-teal-700 shadow-sm">
+            <Plus size={16} /> {addLabel}
           </button>
         )}
       </div>
