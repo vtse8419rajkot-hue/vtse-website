@@ -127,7 +127,7 @@ export default function AdminDashboard() {
         {/* Tabs */}
         <div className="max-w-7xl mx-auto p-4 h-[calc(100vh-60px)] overflow-y-auto">
           <Tabs value={adminTab} onValueChange={setAdminTab} className="w-full">
-            <div className="overflow-x-auto no-scrollbar mb-4 sticky top-[60px] z-10 bg-slate-100 py-2">
+            <div className="overflow-x-auto no-scrollbar mb-4 sticky top-0 z-20 bg-slate-100 py-2">
               <TabsList className="inline-flex h-auto p-1.5 bg-white rounded-xl shadow-sm gap-1 flex-nowrap">
                 {TABS.map((t) => {
                   const Icon = t.icon;
@@ -135,7 +135,7 @@ export default function AdminDashboard() {
                     <TabsTrigger
                       key={t.id}
                       value={t.id}
-                      className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium data-[state=active]:bg-teal-600 data-[state=active]:text-white rounded-lg whitespace-nowrap shrink-0"
+                      className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium data-[state=active]:bg-teal-600 data-[state=active]:text-white rounded-lg whitespace-nowrap shrink-0 text-slate-600"
                     >
                       <Icon size={14} /> {t.label}
                     </TabsTrigger>
@@ -144,11 +144,13 @@ export default function AdminDashboard() {
               </TabsList>
             </div>
 
-            {TABS.map((t) => (
-              <TabsContent key={t.id} value={t.id} className="mt-0">
-                <TabContent tab={t.id} />
-              </TabsContent>
-            ))}
+            <div className="pt-2">
+              {TABS.map((t) => (
+                <TabsContent key={t.id} value={t.id} className="mt-0">
+                  <TabContent tab={t.id} />
+                </TabsContent>
+              ))}
+            </div>
           </Tabs>
         </div>
       </div>
@@ -201,7 +203,7 @@ function Card({ children, className = "" }: { children: React.ReactNode; classNa
 
 function SectionHeader({ title, onAdd, onReset, addLabel = "+ Add New" }: { title: string; onAdd?: () => void; onReset?: () => void; addLabel?: string }) {
   return (
-    <div className="flex items-center justify-between mb-4 sticky top-0 z-10 bg-slate-100 py-2">
+    <div className="flex items-center justify-between mb-4 py-1">
       <h2 className="text-xl font-bold text-slate-800">{title}</h2>
       <div className="flex gap-2">
         {onReset && (
