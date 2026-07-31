@@ -64,34 +64,45 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           badge={product.badge}
         />
 
-        {/* Info */}
-        <div>
-          <div className="flex items-center gap-2 mb-2">
-            <Stars rating={product.rating} size={16} />
-            <span className="text-sm font-medium text-teal-700">{product.rating.toFixed(1)}</span>
-            <span className="text-xs text-slate-400">• {product.viewCount} views</span>
+        {/* Info — separate sections like reference screenshots */}
+        <div className="space-y-5">
+          {/* Header section */}
+          <div>
+            <div className="flex items-center gap-2 mb-2">
+              <Stars rating={product.rating} size={16} />
+              <span className="text-sm font-medium text-teal-700">{product.rating.toFixed(1)}</span>
+              <span className="text-xs text-slate-400">• {product.viewCount} views</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 mb-1">{product.name}</h1>
+            <p className="text-sm font-mono text-slate-500">Model: {product.model}</p>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 mb-2">{product.name}</h1>
-          <p className="text-sm font-mono text-slate-500 mb-4">Model: {product.model}</p>
-          <p className="text-slate-600 leading-relaxed mb-6">{product.fullDesc}</p>
 
-          {/* Quick specs */}
-          <div className="grid grid-cols-2 gap-3 mb-6">
-            <SpecCard label="Capacity" value={product.capacity} />
-            <SpecCard label="Power" value={product.power} />
-            <SpecCard label="Warranty" value={product.warranty} />
-            <SpecCard label="Stock" value={product.stockStatus} />
+          {/* Description card */}
+          <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-sm">
+            <h2 className="font-bold text-slate-900 mb-2 text-sm uppercase tracking-wide text-teal-600">Product Description</h2>
+            <p className="text-slate-600 leading-relaxed text-sm">{product.fullDesc}</p>
+          </div>
+
+          {/* Quick specs card */}
+          <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-sm">
+            <h2 className="font-bold text-slate-900 mb-3 text-sm uppercase tracking-wide text-teal-600">Key Specifications</h2>
+            <div className="grid grid-cols-2 gap-3">
+              <SpecCard label="Capacity" value={product.capacity} />
+              <SpecCard label="Power" value={product.power} />
+              <SpecCard label="Warranty" value={product.warranty} />
+              <SpecCard label="Stock" value={product.stockStatus} />
+            </div>
           </div>
 
           {/* CTAs */}
-          <div className="flex flex-col sm:flex-row gap-3 mb-6">
+          <div className="flex flex-col sm:flex-row gap-3">
             <ProductDetailClient product={product} whatsappMsg={whatsappMsg} />
           </div>
 
-          {/* Tech specs table */}
+          {/* Technical specs card */}
           {product.techSpecs && product.techSpecs.length > 0 && (
-            <div className="mb-6">
-              <h2 className="font-bold text-slate-900 mb-3">Technical Specifications</h2>
+            <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-sm">
+              <h2 className="font-bold text-slate-900 mb-3 text-sm uppercase tracking-wide text-teal-600">Technical Specifications</h2>
               <div className="rounded-xl border border-border overflow-hidden">
                 {product.techSpecs.map((s: any, i: number) => (
                   <div key={i} className={`flex ${i % 2 === 0 ? "bg-slate-50" : "bg-card"}`}>
@@ -103,10 +114,10 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
             </div>
           )}
 
-          {/* Key features */}
+          {/* Key features card */}
           {product.keyFeatures && product.keyFeatures.length > 0 && (
-            <div className="mb-6">
-              <h2 className="font-bold text-slate-900 mb-3">Key Features</h2>
+            <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-sm">
+              <h2 className="font-bold text-slate-900 mb-3 text-sm uppercase tracking-wide text-teal-600">Key Features</h2>
               <ul className="space-y-2">
                 {product.keyFeatures.map((f: string, i: number) => (
                   <li key={i} className="flex items-start gap-2 text-sm text-slate-600">
@@ -118,37 +129,35 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
             </div>
           )}
 
-          {/* YouTube / Video */}
-          {product.youtubeUrl && (
-            <div className="mb-6">
-              <h2 className="font-bold text-slate-900 mb-3">Demo Video</h2>
-              <div className="relative aspect-video rounded-xl overflow-hidden shadow-lg">
-                <iframe
-                  src={getYouTubeEmbed(product.youtubeUrl)}
-                  title={`${product.name} demo`}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                  className="w-full h-full"
-                />
-              </div>
-            </div>
-          )}
-          {!product.youtubeUrl && product.videoUrl && (
-            <div className="mb-6">
-              <h2 className="font-bold text-slate-900 mb-3">Demo Video</h2>
-              <div className="aspect-video rounded-xl overflow-hidden shadow-lg">
-                <video src={product.videoUrl} controls className="w-full h-full bg-black" />
-              </div>
+          {/* Demo video card */}
+          {(product.youtubeUrl || product.videoUrl) && (
+            <div className="p-5 rounded-xl bg-purple-50/50 border border-purple-100">
+              <h2 className="font-bold text-slate-900 mb-3 text-sm uppercase tracking-wide text-purple-600">Demo Video</h2>
+              {product.youtubeUrl ? (
+                <div className="relative aspect-video rounded-xl overflow-hidden shadow-lg">
+                  <iframe
+                    src={getYouTubeEmbed(product.youtubeUrl)}
+                    title={`${product.name} demo`}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                    className="w-full h-full"
+                  />
+                </div>
+              ) : (
+                <div className="aspect-video rounded-xl overflow-hidden shadow-lg">
+                  <video src={product.videoUrl} controls className="w-full h-full bg-black" />
+                </div>
+              )}
             </div>
           )}
 
-          {/* Per-Product FAQ */}
+          {/* Per-Product FAQ card */}
           {Array.isArray(product.faqs) && product.faqs.length > 0 && (
-            <div className="mb-6">
-              <h2 className="font-bold text-slate-900 mb-3">Frequently Asked Questions</h2>
+            <div className="p-5 rounded-xl bg-blue-50/50 border border-blue-100">
+              <h2 className="font-bold text-slate-900 mb-3 text-sm uppercase tracking-wide text-blue-600">Frequently Asked Questions</h2>
               <div className="space-y-3">
                 {product.faqs.map((faq: any, i: number) => (
-                  <div key={i} className="p-4 rounded-xl bg-slate-50 border border-slate-100">
+                  <div key={i} className="p-3 rounded-lg bg-white border border-blue-100">
                     <h3 className="font-semibold text-sm text-slate-800 mb-1">Q: {faq.q}</h3>
                     <p className="text-sm text-slate-600">{faq.a}</p>
                   </div>

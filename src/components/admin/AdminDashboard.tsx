@@ -560,7 +560,26 @@ function ProductEditor({ product, categories, allProducts, onSave, onCancel }: a
       <div className="p-3 rounded-xl bg-blue-50/50 border border-blue-100">
         <div className="flex items-center justify-between mb-2">
           <p className="text-xs text-blue-700 font-medium">Product-Specific FAQ (shown on product page)</p>
-          <button type="button" onClick={() => up("faqs", [...(p.faqs || []), { q: "", a: "" }])} className="text-xs px-2 py-1 rounded bg-blue-50 text-blue-700 font-medium hover:bg-blue-100"><Plus size={12} className="inline" /> Add FAQ</button>
+          <div className="flex gap-1">
+            <button type="button" onClick={async () => {
+              toast.info("🤖 Generating FAQs with AI...", { duration: 5000 });
+              try {
+                const res = await fetch("/api/admin/generate-faq", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ name: p.name, model: p.model, shortDesc: p.shortDesc, fullDesc: p.fullDesc, capacity: p.capacity, power: p.power, warranty: p.warranty, specs: p.techSpecs, features: p.keyFeatures }),
+                });
+                const data = await res.json();
+                if (data.faqs && data.faqs.length > 0) {
+                  up("faqs", [...(p.faqs || []), ...data.faqs]);
+                  toast.success(`✅ ${data.faqs.length} FAQs generated!`);
+                } else {
+                  toast.error("No FAQs generated. Try adding manually.");
+                }
+              } catch (e) { toast.error("AI error: " + (e as Error).message); }
+            }} className="text-xs px-2 py-1 rounded bg-purple-500 text-white font-medium hover:bg-purple-600 inline-flex items-center gap-1"><Cpu size={12} /> AI Generate</button>
+            <button type="button" onClick={() => up("faqs", [...(p.faqs || []), { q: "", a: "" }])} className="text-xs px-2 py-1 rounded bg-blue-50 text-blue-700 font-medium hover:bg-blue-100"><Plus size={12} className="inline" /> Add</button>
+          </div>
         </div>
         {(p.faqs || []).map((faq: any, i: number) => (
           <div key={i} className="space-y-2 mb-2 p-2 rounded-lg bg-white border border-blue-100">
@@ -569,7 +588,7 @@ function ProductEditor({ product, categories, allProducts, onSave, onCancel }: a
             <button type="button" onClick={() => up("faqs", p.faqs.filter((_: any, j: number) => j !== i))} className="text-xs text-red-400 hover:text-red-600"><Trash2 size={12} className="inline" /> Remove</button>
           </div>
         ))}
-        {(!p.faqs || p.faqs.length === 0) && <p className="text-[11px] text-slate-400">No FAQs added. Click "Add FAQ" to create product-specific questions.</p>}
+        {(!p.faqs || p.faqs.length === 0) && <p className="text-[11px] text-slate-400">No FAQs yet. Click "AI Generate" to auto-create FAQs from product details, or "Add" for manual.</p>}
       </div>
 
       {/* Related Machines */}

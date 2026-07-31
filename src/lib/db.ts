@@ -95,7 +95,7 @@ const MODEL_META: Record<string, { jsonFields: string[]; boolFields: string[] }>
   Admin: { jsonFields: [], boolFields: [] },
   Category: { jsonFields: [], boolFields: [] },
   Product: {
-    jsonFields: ["images", "arImages", "techSpecs", "keyFeatures", "seoHashtags"],
+    jsonFields: ["images", "arImages", "techSpecs", "keyFeatures", "seoHashtags", "faqs"],
     boolFields: ["featured", "active"],
   },
   RelatedProduct: { jsonFields: [], boolFields: [] },

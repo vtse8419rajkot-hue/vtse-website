@@ -20,9 +20,10 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const body = await req.json();
   const { id, ...data } = body;
-  // Ensure JSON fields are arrays
-  ["techSpecs", "keyFeatures", "seoHashtags", "images", "arImages"].forEach((k) => {
-    if (data[k] && !Array.isArray(data[k])) data[k] = [];
+  // Ensure JSON fields are arrays — preserve existing arrays, default to empty
+  ["techSpecs", "keyFeatures", "seoHashtags", "images", "arImages", "faqs"].forEach((k) => {
+    if (!data[k]) data[k] = [];
+    if (!Array.isArray(data[k])) data[k] = [];
   });
   const created = await db.product.create({ data: { ...data, featured: data.featured ? 1 : 0, active: data.active !== false ? 1 : 0 } });
   notifyAdminUpdate("products");
@@ -33,8 +34,10 @@ export async function PUT(req: NextRequest) {
   const body = await req.json();
   const { id, ...data } = body;
   if (!id) return NextResponse.json({ error: "ID required" }, { status: 400 });
-  ["techSpecs", "keyFeatures", "seoHashtags", "images", "arImages"].forEach((k) => {
-    if (data[k] && !Array.isArray(data[k])) data[k] = [];
+  // Ensure JSON fields are arrays — preserve existing arrays on edit
+  ["techSpecs", "keyFeatures", "seoHashtags", "images", "arImages", "faqs"].forEach((k) => {
+    if (!data[k]) data[k] = [];
+    if (!Array.isArray(data[k])) data[k] = [];
   });
   if (typeof data.featured === "boolean") data.featured = data.featured ? 1 : 0;
   if (typeof data.active === "boolean") data.active = data.active ? 1 : 0;
