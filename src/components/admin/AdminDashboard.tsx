@@ -314,21 +314,24 @@ function ProductsTab() {
   const { data, loading, reload } = useFetch<any[]>("/api/admin/products");
   const { data: cats } = useFetch<any[]>("/api/admin/categories");
   const [editing, setEditing] = useState<any | null>(null);
+  const [search, setSearch] = useState("");
+  const [saving, setSaving] = useState(false);
 
   if (loading) return <Loading />;
   const products = data || [];
   const categories = cats || [];
+  const filtered = products.filter((p) => !search || p.name.toLowerCase().includes(search.toLowerCase()) || p.model.toLowerCase().includes(search.toLowerCase()));
 
   const save = async (p: any) => {
+    if (saving) return;
+    setSaving(true);
     try {
-      // Save related machines separately via relatedProducts API
       const { relatedIds, ...productData } = p;
       const saved = await api("/api/admin/products", {
         method: p.id ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(productData),
       });
-      // Save related machines if any
       if (relatedIds && relatedIds.length >= 0) {
         await api("/api/admin/related", {
           method: "POST",
@@ -336,7 +339,7 @@ function ProductsTab() {
           body: JSON.stringify({ productId: saved.id || p.id, relatedIds }),
         }).catch(() => {});
       }
-      toast.success("Machine saved");
+      toast.success(p.id ? "✅ Machine edited successfully!" : "✅ Product added successfully!");
       notifyAdminUpdate("products");
       setEditing(null);
       reload();
@@ -353,10 +356,21 @@ function ProductsTab() {
 
   return (
     <div>
-      <SectionHeader title={`Products (${products.length})`} onAdd={() => setEditing({ name: "", model: "", shortDesc: "", fullDesc: "", capacity: "", power: "", weight: "", dimensions: "", warranty: "1 Year", stockStatus: "In Stock", featured: false, active: true, rating: 4.5, badge: "", mainCategoryId: "", subcategoryId: "", techSpecs: [], keyFeatures: [], seoHashtags: [], images: [], youtubeUrl: "", videoUrl: "", relatedIds: [] })} onReset={async () => { if (confirm("Reset products to defaults?")) { await api("/api/admin/reset", { method: "POST", body: JSON.stringify({ section: "products" }) }); reload(); } }} />
+      <SectionHeader title={`Products (${products.length})`} onAdd={() => setEditing({ name: "", model: "", shortDesc: "", fullDesc: "", capacity: "", power: "", weight: "", dimensions: "", warranty: "1 Year", stockStatus: "In Stock", featured: false, active: true, rating: 4.5, badge: "", mainCategoryId: "", subcategoryId: "", techSpecs: [], keyFeatures: [], seoHashtags: [], images: [], youtubeUrl: "", videoUrl: "", relatedIds: [], faqs: [] })} onReset={async () => { if (confirm("Reset products to defaults?")) { await api("/api/admin/reset", { method: "POST", body: JSON.stringify({ section: "products" }) }); reload(); } }} />
+      {/* Search bar */}
+      <div className="mb-3 relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search machines by name or model..."
+          className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500"
+        />
+      </div>
       {editing && <ProductEditor product={editing} categories={categories} allProducts={products} onSave={save} onCancel={() => setEditing(null)} />}
       <div className="grid gap-2">
-        {products.slice(0, 60).map((p) => {
+        {filtered.slice(0, 60).map((p) => {
           const imgs = Array.isArray(p.images) ? p.images : [];
           return (
           <Card key={p.id} className="flex items-center gap-3 py-3">
@@ -377,6 +391,7 @@ function ProductsTab() {
           </Card>
           );
         })}
+        {filtered.length === 0 && <p className="text-center text-slate-400 py-8 text-sm">No machines found. Try a different search.</p>}
       </div>
     </div>
   );
@@ -539,6 +554,22 @@ function ProductEditor({ product, categories, allProducts, onSave, onCancel }: a
       <div className="flex items-center gap-4">
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!p.featured} onChange={(e) => up("featured", e.target.checked)} /> Featured</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={p.active !== false} onChange={(e) => up("active", e.target.checked)} /> Active</label>
+      </div>
+
+      {/* Per-Product FAQ */}
+      <div className="p-3 rounded-xl bg-blue-50/50 border border-blue-100">
+        <div className="flex items-center justify-between mb-2">
+          <p className="text-xs text-blue-700 font-medium">Product-Specific FAQ (shown on product page)</p>
+          <button type="button" onClick={() => up("faqs", [...(p.faqs || []), { q: "", a: "" }])} className="text-xs px-2 py-1 rounded bg-blue-50 text-blue-700 font-medium hover:bg-blue-100"><Plus size={12} className="inline" /> Add FAQ</button>
+        </div>
+        {(p.faqs || []).map((faq: any, i: number) => (
+          <div key={i} className="space-y-2 mb-2 p-2 rounded-lg bg-white border border-blue-100">
+            <input placeholder="Question (e.g. What is the capacity?)" value={faq.q || ""} onChange={(e) => { const f = [...p.faqs]; f[i] = { ...faq, q: e.target.value }; up("faqs", f); }} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm" />
+            <textarea placeholder="Answer" value={faq.a || ""} onChange={(e) => { const f = [...p.faqs]; f[i] = { ...faq, a: e.target.value }; up("faqs", f); }} rows={2} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm resize-none" />
+            <button type="button" onClick={() => up("faqs", p.faqs.filter((_: any, j: number) => j !== i))} className="text-xs text-red-400 hover:text-red-600"><Trash2 size={12} className="inline" /> Remove</button>
+          </div>
+        ))}
+        {(!p.faqs || p.faqs.length === 0) && <p className="text-[11px] text-slate-400">No FAQs added. Click "Add FAQ" to create product-specific questions.</p>}
       </div>
 
       {/* Related Machines */}

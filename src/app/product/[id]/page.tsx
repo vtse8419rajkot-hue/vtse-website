@@ -141,6 +141,21 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
               </div>
             </div>
           )}
+
+          {/* Per-Product FAQ */}
+          {Array.isArray(product.faqs) && product.faqs.length > 0 && (
+            <div className="mb-6">
+              <h2 className="font-bold text-slate-900 mb-3">Frequently Asked Questions</h2>
+              <div className="space-y-3">
+                {product.faqs.map((faq: any, i: number) => (
+                  <div key={i} className="p-4 rounded-xl bg-slate-50 border border-slate-100">
+                    <h3 className="font-semibold text-sm text-slate-800 mb-1">Q: {faq.q}</h3>
+                    <p className="text-sm text-slate-600">{faq.a}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

@@ -11,6 +11,7 @@ import Footer from "@/components/site/Footer";
 import CartSystem from "@/components/site/CartSystem";
 import AIChat from "@/components/site/AIChat";
 import NotificationService from "@/components/site/NotificationService";
+import ReviewPopup from "@/components/site/ReviewPopup";
 import AdminDashboard from "@/components/admin/AdminDashboard";
 
 export const dynamic = "force-dynamic";
@@ -99,6 +100,7 @@ export default async function Home() {
       <CartSystem />
       <AIChat />
       <NotificationService />
+      <ReviewPopup />
       <AdminDashboard />
     </main>
   );

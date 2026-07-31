@@ -7,8 +7,8 @@ export default function Loader() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Hide loader once the page is fully loaded
-    const timer = setTimeout(() => setLoading(false), 1200);
+    // Minimal loader — hide almost instantly for smooth UX
+    const timer = setTimeout(() => setLoading(false), 400);
     return () => clearTimeout(timer);
   }, []);
 

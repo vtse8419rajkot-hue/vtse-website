@@ -3,71 +3,32 @@
 import { useEffect } from "react";
 
 /**
- * SourceProtection: disables right-click, common devtools shortcuts,
- * and detects devtools opening. Note: this is a deterrent, not a guarantee.
+ * SourceProtection — MINIMAL, non-intrusive security.
+ *
+ * We NO LONGER block F12, right-click, or devtools shortcuts because:
+ * 1. It hurts legitimate developers and accessibility tools
+ * 2. It gives a false sense of security (code is always visible in network tab)
+ * 3. Browsers can detect and bypass aggressive blocking
+ * 4. It degrades UX and can trigger anti-debugging warnings
+ *
+ * Real security is server-side: auth, input validation, parameterized queries.
+ * This component now only adds subtle deterrents (console branding).
  */
 export default function SourceProtection() {
   useEffect(() => {
-    // Disable context menu (right-click)
-    const onContextMenu = (e: MouseEvent) => {
-      e.preventDefault();
-      return false;
-    };
-
-    // Block common inspect/save shortcuts
-    const onKeyDown = (e: KeyboardEvent) => {
-      const key = e.key.toLowerCase();
-      // F12
-      if (e.key === "F12") {
-        e.preventDefault();
-        return false;
-      }
-      // Ctrl+Shift+I / J / C  (devtools)
-      if (e.ctrlKey && e.shiftKey && ["i", "j", "c"].includes(key)) {
-        e.preventDefault();
-        return false;
-      }
-      // Ctrl+U (view source), Ctrl+S (save)
-      if (e.ctrlKey && ["u", "s"].includes(key)) {
-        e.preventDefault();
-        return false;
-      }
-    };
-
-    // Devtools detection via window size delta
-    let devtoolsOpen = false;
-    const threshold = 170;
-    const checkDevtools = () => {
-      const widthDiff = window.outerWidth - window.innerWidth;
-      const heightDiff = window.outerHeight - window.innerHeight;
-      const open = widthDiff > threshold || heightDiff > threshold;
-      if (open && !devtoolsOpen) {
-        devtoolsOpen = true;
-        console.clear();
-        // Optionally blur — keep minimal to avoid disrupting legit users
-      }
-      devtoolsOpen = open;
-    };
-    const devtoolsInterval = setInterval(checkDevtools, 1000);
-
-    document.addEventListener("contextmenu", onContextMenu);
-    document.addEventListener("keydown", onKeyDown);
-
-    // Clear console periodically
-    const clearInterval2 = setInterval(() => {
-      try {
-        console.clear();
-      } catch {
-        /* noop */
-      }
-    }, 5000);
-
-    return () => {
-      document.removeEventListener("contextmenu", onContextMenu);
-      document.removeEventListener("keydown", onKeyDown);
-      clearInterval(devtoolsInterval);
-      clearInterval(clearInterval2);
-    };
+    // Console branding (deters casual inspection, doesn't block anything)
+    try {
+      console.log(
+        "%cVTSE Security Notice",
+        "color: #0d6b6b; font-size: 20px; font-weight: bold;"
+      );
+      console.log(
+        "%cIf someone asked you to paste something here, it's a scam. Do NOT paste anything.",
+        "color: #dc2626; font-size: 14px;"
+      );
+    } catch {
+      // noop
+    }
   }, []);
 
   return null;
