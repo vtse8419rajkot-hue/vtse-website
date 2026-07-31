@@ -349,7 +349,12 @@ function ProductsTab() {
       setEditing(null);
       reload();
     } catch (e) {
-      toast.error("Save failed: " + (e as Error).message);
+      const errMsg = (e as Error).message;
+      if (errMsg.includes("body") || errMsg.includes("size") || errMsg.includes("large")) {
+        toast.error("Images too large! Try using URL links instead of uploading files.");
+      } else {
+        toast.error("Save failed: " + errMsg);
+      }
     } finally {
       setSaving(false); // CRITICAL: reset saving state
     }
@@ -517,8 +522,8 @@ function ProductEditor({ product, categories, allProducts, onSave, onCancel }: a
       <ImageUploader
         images={Array.isArray(p.images) ? p.images : []}
         onChange={(imgs) => up("images", imgs)}
-        label="Product Images"
-        maxImages={8}
+        label="Product Images (up to 10)"
+        maxImages={10}
       />
 
       {/* Technical Specs (dynamic) */}
