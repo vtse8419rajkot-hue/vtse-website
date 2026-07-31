@@ -49,16 +49,34 @@ Rules:
 
     const completion = await zai.chat.completions.create({
       model: "glm-4-flash",
-      messages: [{ role: "user", content: prompt }],
+      messages: [
+        { role: "system", content: "You are a helpful assistant that generates product FAQs. Always return valid JSON only." },
+        { role: "user", content: prompt },
+      ],
       temperature: 0.7,
-      max_tokens: 500,
+      max_tokens: 600,
       thinking: { type: "disabled" },
     } as any);
 
-    const content = (completion as any)?.choices?.[0]?.message?.content || "[]";
-    // Extract JSON from response
-    const jsonMatch = content.match(/\[[\s\S]*\]/);
-    const faqs = jsonMatch ? JSON.parse(jsonMatch[0]) : [];
+    const content = (completion as any)?.choices?.[0]?.message?.content || "";
+    // Extract JSON from response — handle markdown code blocks
+    let faqs: any[] = [];
+    try {
+      // Try to find JSON array in response
+      const jsonMatch = content.match(/\[[\s\S]*\]/);
+      if (jsonMatch) {
+        faqs = JSON.parse(jsonMatch[0]);
+      } else {
+        // Try parsing entire content
+        faqs = JSON.parse(content);
+      }
+    } catch {
+      // If parsing fails, return empty
+      faqs = [];
+    }
+
+    // Validate format
+    faqs = faqs.filter((f: any) => f && f.q && f.a);
 
     return NextResponse.json({ faqs });
   } catch (e) {

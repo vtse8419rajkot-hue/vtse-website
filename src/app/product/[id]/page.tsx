@@ -8,6 +8,7 @@ import { VTSE } from "@/lib/constants";
 import { PlaceholderImage, Stars } from "@/components/site/helpers";
 import ProductDetailClient from "./ProductDetailClient";
 import ProductGallery from "./ProductGallery";
+import ProductLongDescription from "./ProductLongDescription";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -77,11 +78,14 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
             <p className="text-sm font-mono text-slate-500">Model: {product.model}</p>
           </div>
 
-          {/* Description card */}
+          {/* Short Description card */}
           <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-sm">
-            <h2 className="font-bold text-slate-900 mb-2 text-sm uppercase tracking-wide text-teal-600">Product Description</h2>
-            <p className="text-slate-600 leading-relaxed text-sm">{product.fullDesc}</p>
+            <h2 className="font-bold text-slate-900 mb-2 text-sm uppercase tracking-wide text-teal-600">Short Details</h2>
+            <p className="text-slate-600 leading-relaxed text-sm">{product.shortDesc}</p>
           </div>
+
+          {/* Long Description card — collapsible (5-6 lines + "more" button) */}
+          <ProductLongDescription fullDesc={product.fullDesc} />
 
           {/* Quick specs card */}
           <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-sm">
