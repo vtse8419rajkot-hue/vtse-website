@@ -1,18 +1,20 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Upload, Link as LinkIcon, Trash2, X, Image as ImageIcon } from "lucide-react";
+import { Upload, Link as LinkIcon, Trash2, X, Image as ImageIcon, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { fileToCompressedDataUrl, getBase64Size } from "@/lib/image-compress";
 
 /**
- * ImageUploader — supports both file upload (→ base64) and URL paste.
+ * ImageUploader — supports both file upload (→ compressed base64) and URL paste.
+ * Images are compressed client-side to max 1024px, JPEG 0.7 quality (~100-200KB each).
  * Stores all images as a string array (base64 data URLs or https URLs).
  */
 export default function ImageUploader({
   images,
   onChange,
   label = "Product Images",
-  maxImages = 8,
+  maxImages = 10,
 }: {
   images: string[];
   onChange: (images: string[]) => void;
@@ -22,8 +24,9 @@ export default function ImageUploader({
   const fileRef = useRef<HTMLInputElement>(null);
   const [urlInput, setUrlInput] = useState("");
   const [showUrl, setShowUrl] = useState(false);
+  const [compressing, setCompressing] = useState(false);
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
@@ -34,38 +37,35 @@ export default function ImageUploader({
     }
 
     const toProcess = Array.from(files).slice(0, remaining);
-    let processed = 0;
+    setCompressing(true);
 
-    toProcess.forEach((file) => {
-      if (!file.type.startsWith("image/")) {
-        toast.error(`${file.name} is not an image`);
-        return;
-      }
-      // Validate file size (max 5MB → ~6.7MB base64)
-      if (file.size > 5 * 1024 * 1024) {
-        toast.error(`${file.name} is too large (max 5MB)`);
-        return;
-      }
+    try {
+      const compressed: string[] = [];
 
-      const reader = new FileReader();
-      reader.onload = () => {
-        const result = reader.result as string;
-        if (result) {
-          onChange([...images, result]);
+      for (const file of toProcess) {
+        if (!file.type.startsWith("image/")) {
+          toast.error(`${file.name} is not an image`);
+          continue;
         }
-        processed++;
-        if (processed === toProcess.length) {
-          toast.success(`${toProcess.length} image(s) added`);
-        }
-      };
-      reader.onerror = () => {
-        toast.error(`Failed to read ${file.name}`);
-      };
-      reader.readAsDataURL(file); // → base64 string
-    });
 
-    // Reset input so same file can be re-selected
-    if (fileRef.current) fileRef.current.value = "";
+        // Compress image (1024px max, JPEG 0.7 quality)
+        const dataUrl = await fileToCompressedDataUrl(file, 1024, 0.7);
+        compressed.push(dataUrl);
+      }
+
+      if (compressed.length > 0) {
+        const newImages = [...images, ...compressed];
+        onChange(newImages);
+
+        const totalKB = compressed.reduce((sum, img) => sum + getBase64Size(img), 0);
+        toast.success(`${compressed.length} image(s) added (${totalKB}KB total)`);
+      }
+    } catch (err) {
+      toast.error(`Upload failed: ${(err as Error).message}`);
+    } finally {
+      setCompressing(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
   };
 
   const handleAddUrl = () => {
@@ -78,7 +78,6 @@ export default function ImageUploader({
       toast.error(`Maximum ${maxImages} images allowed`);
       return;
     }
-    // Validate URL format (accept http, https, data:, /path)
     if (!url.startsWith("http") && !url.startsWith("data:") && !url.startsWith("/")) {
       toast.error("URL must start with http, https, data:, or /");
       return;
@@ -102,20 +101,24 @@ export default function ImageUploader({
     onChange(next);
   };
 
+  // Calculate total size
+  const totalSize = images.reduce((sum, img) => sum + getBase64Size(img), 0);
+
   return (
     <div>
       <div className="flex items-center justify-between mb-1.5">
         <label className="block text-xs font-medium text-slate-600">
-          {label} <span className="text-slate-400">({images.length}/{maxImages})</span>
+          {label} <span className="text-slate-400">({images.length}/{maxImages}{totalSize > 0 ? `, ${totalSize}KB` : ""})</span>
         </label>
         <div className="flex gap-1">
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            disabled={images.length >= maxImages}
+            disabled={compressing || images.length >= maxImages}
             className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-teal-50 text-teal-700 text-[11px] font-medium hover:bg-teal-100 disabled:opacity-50"
           >
-            <Upload size={12} /> Upload
+            {compressing ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />}
+            {compressing ? "Compressing..." : "Upload"}
           </button>
           <button
             type="button"
@@ -169,8 +172,14 @@ export default function ImageUploader({
         <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 mt-2">
           {images.map((img, idx) => (
             <div key={idx} className="relative group aspect-square rounded-lg overflow-hidden border border-slate-200 bg-slate-50">
-              { }
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={img} alt={`Image ${idx + 1}`} className="w-full h-full object-cover" />
+              {/* Size badge */}
+              {img.startsWith("data:") && (
+                <span className="absolute top-1 right-1 px-1 py-0.5 rounded bg-black/50 text-white text-[8px]">
+                  {getBase64Size(img)}KB
+                </span>
+              )}
               {/* Overlay controls */}
               <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100">
                 {idx > 0 && (
@@ -217,7 +226,7 @@ export default function ImageUploader({
         >
           <ImageIcon className="w-8 h-8 text-slate-300 mx-auto mb-2" />
           <p className="text-xs text-slate-500">Click to upload images or use "Add URL"</p>
-          <p className="text-[10px] text-slate-400 mt-1">PNG, JPG, WebP up to 5MB each</p>
+          <p className="text-[10px] text-slate-400 mt-1">PNG, JPG, WebP — auto-compressed to 1024px (max 10 images)</p>
         </div>
       )}
     </div>
