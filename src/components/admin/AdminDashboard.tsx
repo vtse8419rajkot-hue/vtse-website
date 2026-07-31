@@ -74,7 +74,7 @@ export default function AdminDashboard() {
   // Full-screen dashboard
   if (adminOpen && authed && fullScreen) {
     return (
-      <div className="fixed inset-0 z-[100] bg-slate-100 overflow-y-auto admin-dashboard" data-lenis-prevent>
+      <div className="fixed inset-0 z-[100] bg-slate-100 overflow-hidden admin-dashboard" data-lenis-prevent>
         {/* Top bar */}
         <div className="sticky top-0 z-20 bg-teal-gradient text-white px-4 py-3 flex items-center justify-between shadow-md shrink-0">
           <div className="flex items-center gap-3">
@@ -125,7 +125,7 @@ export default function AdminDashboard() {
         </div>
 
         {/* Tabs */}
-        <div className="max-w-7xl mx-auto p-4 min-h-[calc(100vh-60px)]">
+        <div className="max-w-7xl mx-auto p-4 h-[calc(100vh-60px)] overflow-y-auto">
           <Tabs value={adminTab} onValueChange={setAdminTab} className="w-full">
             <div className="overflow-x-auto no-scrollbar mb-4 sticky top-[60px] z-10 bg-slate-100 py-2">
               <TabsList className="inline-flex h-auto p-1.5 bg-white rounded-xl shadow-sm gap-1 flex-nowrap">
@@ -398,8 +398,19 @@ function ProductsTab() {
 }
 
 function ProductEditor({ product, categories, allProducts, onSave, onCancel }: any) {
-  const [p, setP] = useState<any>(product);
+  // Normalize all JSON fields to arrays (in case DB returns null/string)
+  const normalizedProduct = {
+    ...product,
+    images: Array.isArray(product.images) ? product.images : [],
+    faqs: Array.isArray(product.faqs) ? product.faqs : [],
+    techSpecs: Array.isArray(product.techSpecs) ? product.techSpecs : [],
+    keyFeatures: Array.isArray(product.keyFeatures) ? product.keyFeatures : [],
+    seoHashtags: Array.isArray(product.seoHashtags) ? product.seoHashtags : [],
+    relatedIds: Array.isArray(product.relatedIds) ? product.relatedIds : [],
+  };
+  const [p, setP] = useState<any>(normalizedProduct);
   const [relatedSearch, setRelatedSearch] = useState("");
+  const editorRef = useRef<HTMLDivElement>(null);
   const up = (k: string, v: any) => setP({ ...p, [k]: v });
   const mainCats = categories.filter((c: any) => !c.parentCategoryId);
   // Sub-categories: direct children of main + their nested sub-sub categories (with indent)
@@ -432,7 +443,7 @@ function ProductEditor({ product, categories, allProducts, onSave, onCancel }: a
   };
 
   return (
-    <Card className="mb-4 space-y-4 border-teal-200">
+    <Card ref={editorRef as any} className="mb-4 space-y-4 border-teal-200">
       <div className="flex items-center justify-between">
         <h3 className="font-semibold text-slate-800">{p.id ? "Edit Machine" : "Add New Machine"}</h3>
         <button onClick={onCancel} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
