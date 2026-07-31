@@ -327,6 +327,11 @@ function ProductsTab() {
     setSaving(true);
     try {
       const { relatedIds, ...productData } = p;
+      // Ensure all JSON fields are arrays before sending
+      ["images", "faqs", "techSpecs", "keyFeatures", "seoHashtags", "arImages"].forEach((k) => {
+        if (!productData[k]) productData[k] = [];
+        if (!Array.isArray(productData[k])) productData[k] = [];
+      });
       const saved = await api("/api/admin/products", {
         method: p.id ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
@@ -343,7 +348,11 @@ function ProductsTab() {
       notifyAdminUpdate("products");
       setEditing(null);
       reload();
-    } catch (e) { toast.error((e as Error).message); }
+    } catch (e) {
+      toast.error("Save failed: " + (e as Error).message);
+    } finally {
+      setSaving(false); // CRITICAL: reset saving state
+    }
   };
 
   const del = async (id: string) => {
