@@ -386,7 +386,7 @@ function ProductsTab() {
               <div className="font-medium text-sm text-slate-800 truncate">{p.name}</div>
               <div className="text-xs text-slate-400">{p.model} • {p.capacity} • {p.featured ? "⭐ Featured" : "Standard"} • {imgs.length} img(s)</div>
             </div>
-            <button onClick={() => setEditing(p)} className="p-2 text-slate-400 hover:text-teal-600"><Edit size={15} /></button>
+            <button onClick={() => { setEditing(p); setTimeout(() => window.scrollTo({ top: 0, behavior: "smooth" }), 100); }} className="p-2 text-slate-400 hover:text-teal-600"><Edit size={15} /></button>
             <button onClick={() => del(p.id)} className="p-2 text-slate-400 hover:text-red-500"><Trash2 size={15} /></button>
           </Card>
           );
