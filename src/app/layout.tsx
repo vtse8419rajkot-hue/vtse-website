@@ -125,6 +125,20 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        {/* Google Search Console Verification */}
+        {process.env.SEARCH_CONSOLE_VERIFICATION && (
+          <meta
+            name="google-site-verification"
+            content={process.env.SEARCH_CONSOLE_VERIFICATION}
+          />
+        )}
+        {/* Bing Verification */}
+        {process.env.BING_VERIFICATION && (
+          <meta
+            name="msvalidate.01"
+            content={process.env.BING_VERIFICATION}
+          />
+        )}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
