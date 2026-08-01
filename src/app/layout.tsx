@@ -8,6 +8,7 @@ import Loader from "@/components/site/Loader";
 import ScrollProgress from "@/components/site/ScrollProgress";
 import SmoothScroll from "@/components/site/SmoothScroll";
 import { VTSE } from "@/lib/constants";
+import Script from "next/script";
 
 const inter = Inter({
   variable: "--font-geist-sans",
@@ -143,6 +144,23 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
+        {/* Google Analytics 4 */}
+        {process.env.GA4_ID && (
+          <>
+            <Script
+              src={`https://www.googletagmanager.com/gtag/js?id=${process.env.GA4_ID}`}
+              strategy="afterInteractive"
+            />
+            <Script id="ga4-init" strategy="afterInteractive">
+              {`
+                window.dataLayer = window.dataLayer || [];
+                function gtag(){dataLayer.push(arguments);}
+                gtag('js', new Date());
+                gtag('config', '${process.env.GA4_ID}');
+              `}
+            </Script>
+          </>
+        )}
       </head>
       <body
         className={`${inter.variable} ${playfair.variable} antialiased bg-background text-foreground`}
