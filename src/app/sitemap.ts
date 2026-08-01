@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const base = "https://vtse.in";
+  const base = "https://www.vke-vidhi.com";
   const staticRoutes = [
     { url: base, lastModified: new Date(), changeFrequency: "daily" as const, priority: 1 },
     { url: `${base}/blog`, lastModified: new Date(), changeFrequency: "weekly" as const, priority: 0.7 },

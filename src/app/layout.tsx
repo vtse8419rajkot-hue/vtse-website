@@ -22,7 +22,7 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://vtse.in"),
+  metadataBase: new URL("https://www.vke-vidhi.com"),
   title: {
     default: `${VTSE.name} | Commercial Kitchen Equipment Manufacturer in Rajkot`,
     template: `%s | VTSE`,
@@ -51,7 +51,7 @@ export const metadata: Metadata = {
     title: `${VTSE.name} | Commercial Kitchen Equipment Manufacturer`,
     description:
       "ISO 9001:2015 certified manufacturer of commercial kitchen equipments and food processing machinery in Rajkot, India. 25+ years, 500+ machines installed.",
-    url: "https://vtse.in",
+    url: "https://www.vke-vidhi.com",
     siteName: VTSE.shortName,
     type: "website",
     locale: "en_IN",
@@ -69,7 +69,7 @@ export const metadata: Metadata = {
     follow: true,
     googleBot: { index: true, follow: true, "max-image-preview": "large" },
   },
-  alternates: { canonical: "https://vtse.in" },
+  alternates: { canonical: "https://www.vke-vidhi.com" },
   category: "business",
 };
 
@@ -83,15 +83,15 @@ export const viewport: Viewport = {
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "LocalBusiness",
-  "@id": "https://vtse.in",
+  "@id": "https://www.vke-vidhi.com",
   name: VTSE.name,
   alternateName: VTSE.shortName,
   description:
     "Manufacturer of commercial kitchen equipments and food processing machinery in Rajkot, India.",
-  url: "https://vtse.in",
+  url: "https://www.vke-vidhi.com",
   telephone: VTSE.phone,
   email: VTSE.email,
-  image: "https://vtse.in/images/hero-bg.jpg",
+  image: "https://www.vke-vidhi.com/images/hero-bg.jpg",
   address: {
     "@type": "PostalAddress",
     addressLocality: "Rajkot",
