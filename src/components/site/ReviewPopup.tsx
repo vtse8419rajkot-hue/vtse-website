@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { X, Star, CheckCircle2, MessageCircle } from "lucide-react";
 
 const CONFIG = {
-  GOOGLE_REVIEW_URL: "https://g.page/r/XXXXXXXX/review", // Replace with actual URL
+  GOOGLE_REVIEW_URL: "https://g.page/r/CZjr-9y8URMZEBM/review",
   POPUP_DELAY_SECONDS: 45,
   REPROMPT_DAYS: 30,
   FEEDBACK_API_ENDPOINT: "/api/feedback",
