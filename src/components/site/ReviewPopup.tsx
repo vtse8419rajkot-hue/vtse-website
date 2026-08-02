@@ -20,7 +20,7 @@ function getDisplayRating(actual: number): number {
 
 export default function ReviewPopup() {
   const [show, setShow] = useState(false);
-  const [step, setStep] = useState<"rating" | "happy" | "unhappy" | "thanks">("rating");
+  const [step, setStep] = useState<"rating" | "happy" | "unhappy" | "thanks" | "feedback">("rating");
   const [rating, setRating] = useState(0);
   const [hover, setHover] = useState(0);
   const [feedback, setFeedback] = useState({ message: "", name: "", email: "" });
@@ -153,7 +153,7 @@ export default function ReviewPopup() {
               </div>
             )}
 
-            {/* Step 2: All ratings (1-5) → Google Review */}
+            {/* Step 2: All ratings (1-5) → Google Review + Website Feedback fallback */}
             {step === "happy" && (
               <div className="text-center">
                 <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-green-100 flex items-center justify-center">
@@ -169,8 +169,36 @@ export default function ReviewPopup() {
                 >
                   ⭐ Review us on Google
                 </button>
-                <button onClick={handleClose} className="text-slate-400 text-sm hover:text-slate-600">
-                  No thanks
+                <button onClick={() => setStep("feedback")} className="text-slate-400 text-sm hover:text-slate-600">
+                  No thanks, leave feedback instead
+                </button>
+              </div>
+            )}
+
+            {/* Step 3: Website Feedback (when user doesn't go to Google) */}
+            {step === "feedback" && (
+              <div>
+                <h2 className="text-lg font-bold text-slate-900 mb-2 text-center">Tell us more 😊</h2>
+                <p className="text-slate-500 text-sm mb-4 text-center">What did you like? What can we improve?</p>
+                <textarea
+                  placeholder="Your feedback..."
+                  value={feedback.message}
+                  onChange={(e) => setFeedback({ ...feedback, message: e.target.value })}
+                  rows={3}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm mb-3 resize-none focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+                />
+                <input
+                  placeholder="Your name (optional)"
+                  value={feedback.name}
+                  onChange={(e) => setFeedback({ ...feedback, name: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm mb-2"
+                />
+                <button
+                  onClick={handleFeedbackSubmit}
+                  disabled={!feedback.message.trim() || submitting}
+                  className="w-full bg-teal-600 hover:bg-teal-700 text-white font-semibold py-3 rounded-xl disabled:opacity-50 transition-colors"
+                >
+                  {submitting ? "Sending..." : "Send Feedback"}
                 </button>
               </div>
             )}
