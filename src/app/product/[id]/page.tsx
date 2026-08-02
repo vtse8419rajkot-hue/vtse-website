@@ -39,7 +39,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const imgs = Array.isArray(product.images) ? product.images : [];
 
   // Find first non-base64 image for OG (WhatsApp/Facebook can't read base64)
-  let ogImage = "/images/hero-bg.jpg"; // fallback
+  // If all images are base64 → use product-specific dynamic OG image endpoint
+  let ogImage = `https://www.vke-vidhi.com/api/og-image?id=${id}`;
   for (const img of imgs) {
     const absUrl = getAbsoluteImageUrl(img);
     if (absUrl) {
