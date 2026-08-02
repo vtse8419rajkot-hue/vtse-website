@@ -1139,15 +1139,24 @@ function CartRequestsTab() {
         <Card key={r.id} className="mb-2 py-3">
           <div className="flex items-start justify-between gap-3">
             <div className="flex-1">
-              <div className="font-medium text-sm">{r.customerName} <span className="text-xs text-slate-400">({r.companyName})</span></div>
-              <div className="text-xs text-slate-500">{r.mobile} • {r.email}</div>
-              <div className="text-xs text-slate-600 mt-1">{r.totalItems} items</div>
-              {r.items && Array.isArray(r.items) && (
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="font-medium text-sm">{r.customerName || r.name}</div>
+                {r.type === "cart_lead" && <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 font-medium">CART LEAD</span>}
+                {r.type === "cart_checkout" && <span className="text-[10px] px-1.5 py-0.5 rounded bg-teal-100 text-teal-700 font-medium">CHECKOUT</span>}
+                {r.type === "quote_form" && <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 font-medium">QUOTE</span>}
+              </div>
+              <div className="text-xs text-slate-500 mt-0.5">📱 {r.mobile} {r.email ? `• ✉️ ${r.email}` : ""}</div>
+              {r.companyName && <div className="text-xs text-slate-400">🏢 {r.companyName}</div>}
+              {r.message && <div className="text-xs text-slate-600 mt-1">💬 {r.message}</div>}
+              {r.totalItems > 0 && <div className="text-xs text-slate-600 mt-1">📦 {r.totalItems} items</div>}
+              {r.items && Array.isArray(r.items) && r.items.length > 0 && (
                 <div className="text-xs text-slate-400 mt-1">{r.items.map((i: any) => i.name).join(", ")}</div>
               )}
             </div>
             <div className="flex flex-col gap-1 items-end">
-              <select value={r.status} onChange={(e) => updateStatus(r.id, e.target.value)} className="text-xs px-2 py-1 rounded border border-slate-200">
+              <a href={`tel:${r.mobile}`} className="text-xs px-2 py-1 rounded bg-green-100 text-green-700 font-medium hover:bg-green-200 mb-1">📞 Call</a>
+              <a href={`https://wa.me/91${r.mobile.replace(/\D/g, "").slice(-10)}`} target="_blank" rel="noopener noreferrer" className="text-xs px-2 py-1 rounded bg-green-500 text-white font-medium hover:bg-green-600 mb-1">💬 WhatsApp</a>
+              <select value={r.status || "pending"} onChange={(e) => updateStatus(r.id, e.target.value)} className="text-xs px-2 py-1 rounded border border-slate-200">
                 <option value="pending">Pending</option>
                 <option value="contacted">Contacted</option>
                 <option value="completed">Completed</option>

@@ -12,21 +12,25 @@ export async function POST(req: NextRequest) {
     if (!mobile) {
       return NextResponse.json({ error: "Mobile number is required" }, { status: 400 });
     }
-    await db.quoteRequest.create({
-      data: {
-        name: name || "Cart Lead",
-        company: company || "",
-        email: email || "",
-        mobile,
-        gst: gst || "",
-        city: city || "",
-        message: message || "",
-        productId: productId || "",
-        status: "pending",
-      },
-    });
-    return NextResponse.json({ ok: true });
+    // Generate ID manually (in case DB needs it)
+    const id = "quote-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    // Use raw SQL INSERT to avoid any wrapper issues
+    await db.$executeRaw(
+      `INSERT INTO "QuoteRequest" (id, name, company, email, mobile, gst, city, message, "productId", status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      name || "Cart Lead",
+      company || "",
+      email || "",
+      mobile,
+      gst || "",
+      city || "",
+      message || "",
+      productId || "",
+      "pending"
+    );
+    return NextResponse.json({ ok: true, id });
   } catch (e) {
-    return NextResponse.json({ error: "Failed to submit" }, { status: 500 });
+    console.error("Quote submit error:", e);
+    return NextResponse.json({ error: "Failed to submit: " + (e as Error).message }, { status: 500 });
   }
 }
