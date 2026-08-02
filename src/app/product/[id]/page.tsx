@@ -10,19 +10,58 @@ import ProductDetailClient from "./ProductDetailClient";
 import ProductGallery from "./ProductGallery";
 import ProductLongDescription from "./ProductLongDescription";
 
+// Helper: create SEO-friendly slug from product name
+function createSlug(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .trim()
+    .slice(0, 60);
+}
+
+// Helper: get absolute URL for OG image
+function getAbsoluteImageUrl(img: string): string | null {
+  if (!img) return null;
+  // Base64 data URLs can't be used for OG (WhatsApp/Facebook can't read them)
+  if (img.startsWith("data:")) return null;
+  // Already absolute URL
+  if (img.startsWith("http")) return img;
+  // Relative path → make absolute
+  return `https://www.vke-vidhi.com${img.startsWith("/") ? "" : "/"}${img}`;
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const product = await getProductById(id);
   if (!product) return { title: "Product Not Found" };
   const imgs = Array.isArray(product.images) ? product.images : [];
-  const ogImage = imgs.length > 0 && imgs[0] ? imgs[0] : "/images/hero-bg.jpg";
+
+  // Find first non-base64 image for OG (WhatsApp/Facebook can't read base64)
+  let ogImage = "/images/hero-bg.jpg"; // fallback
+  for (const img of imgs) {
+    const absUrl = getAbsoluteImageUrl(img);
+    if (absUrl) {
+      ogImage = absUrl;
+      break;
+    }
+  }
+
+  const slug = createSlug(product.name);
+  const canonicalUrl = `https://www.vke-vidhi.com/product/${id}/${slug}`;
+
   return {
     title: `${product.name} (${product.model})`,
     description: product.shortDesc,
+    alternates: { canonical: canonicalUrl },
     openGraph: {
       title: `${product.name} (${product.model})`,
       description: product.shortDesc,
+      url: canonicalUrl,
+      siteName: "VTSE",
       images: [{ url: ogImage, width: 1200, height: 630, alt: product.name }],
+      type: "website",
     },
     twitter: {
       card: "summary_large_image",
