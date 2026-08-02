@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getProductById } from "@/lib/data";
+import sharp from "sharp";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 
 /**
- * Dynamic OG Image — generates an SVG image with product name + model.
- * Used for WhatsApp/Facebook link previews when product images are base64.
+ * Dynamic OG Image — generates a PNG image with product name + model.
+ * WhatsApp/Facebook CANNOT read SVG, so we convert to PNG using sharp.
  */
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
@@ -20,10 +22,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
 
-  // Create an SVG image with product info
   const name = (product.name || "VTSE Product").slice(0, 60);
   const model = product.model || "";
-  const shortDesc = (product.shortDesc || "").slice(0, 100);
+  const shortDesc = (product.shortDesc || "").slice(0, 80);
   const capacity = product.capacity || "";
   const power = product.power || "";
 
@@ -38,17 +39,22 @@ export async function GET(req: NextRequest) {
   <rect width="1200" height="630" fill="url(#bg)"/>
   <rect x="40" y="40" width="1120" height="550" fill="none" stroke="#d4af37" stroke-width="3" rx="20"/>
   <text x="600" y="120" font-family="Arial, sans-serif" font-size="28" fill="#d4af37" text-anchor="middle" font-weight="bold">VTSE — Vishvakarma Techno Steel Equipments</text>
-  <text x="600" y="200" font-family="Arial, sans-serif" font-size="42" fill="white" text-anchor="middle" font-weight="bold">${escapeXml(name)}</text>
-  <text x="600" y="260" font-family="Arial, sans-serif" font-size="28" fill="#14a4a4" text-anchor="middle">Model: ${escapeXml(model)}</text>
+  <text x="600" y="200" font-family="Arial, sans-serif" font-size="38" fill="white" text-anchor="middle" font-weight="bold">${escapeXml(name)}</text>
+  <text x="600" y="260" font-family="Arial, sans-serif" font-size="26" fill="#14a4a4" text-anchor="middle">Model: ${escapeXml(model)}</text>
   <text x="600" y="340" font-family="Arial, sans-serif" font-size="24" fill="white" text-anchor="middle">${escapeXml(capacity)} | ${escapeXml(power)}</text>
   <text x="600" y="420" font-family="Arial, sans-serif" font-size="20" fill="#a0c0c0" text-anchor="middle">${escapeXml(shortDesc)}</text>
   <text x="600" y="510" font-family="Arial, sans-serif" font-size="18" fill="#d4af37" text-anchor="middle">ISO 9001:2015 Certified | SS 304 | Made in India</text>
   <text x="600" y="550" font-family="Arial, sans-serif" font-size="16" fill="#80a0a0" text-anchor="middle">www.vke-vidhi.com</text>
 </svg>`;
 
-  return new NextResponse(svg, {
+  // Convert SVG to PNG using sharp (WhatsApp/Facebook require PNG/JPEG)
+  const pngBuffer = await sharp(Buffer.from(svg))
+    .png()
+    .toBuffer();
+
+  return new NextResponse(pngBuffer, {
     headers: {
-      "Content-Type": "image/svg+xml",
+      "Content-Type": "image/png",
       "Cache-Control": "public, max-age=3600, s-maxage=3600",
     },
   });
