@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ShoppingCart, Eye, CheckCircle2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useCart } from "@/lib/store";
+import { VTSE } from "@/lib/constants";
 import { PlaceholderImage, Stars } from "./helpers";
 import { toast } from "sonner";
 import CartLeadPopup from "./CartLeadPopup";
@@ -32,8 +33,38 @@ export default function ProductCard({ p, index = 0 }: { p: ProductCardData; inde
   const onAdd = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    // Show phone number popup first
-    setLeadPopup(true);
+    // Check if customer already entered number (localStorage)
+    const savedNumber = typeof window !== "undefined" ? localStorage.getItem("vtse_customer_mobile") : null;
+    if (savedNumber) {
+      // Number already saved — directly add to cart + send lead
+      sendLead(savedNumber, localStorage.getItem("vtse_customer_name") || "");
+      addItem({
+        id: p.id,
+        name: p.name,
+        model: p.model,
+        capacity: p.capacity,
+      });
+      toast.success(`${p.name} added to cart`, { description: p.model });
+    } else {
+      // First time — show popup
+      setLeadPopup(true);
+    }
+  };
+
+  const sendLead = async (mobile: string, name: string) => {
+    try {
+      await fetch("/api/quote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name || "Cart Lead",
+          mobile,
+          message: `Interested in: ${p.name} (${p.model})`,
+        }),
+      });
+      const waMsg = `*New Cart Lead - VTSE*%0A%0A*Product:* ${encodeURIComponent(p.name)} (${encodeURIComponent(p.model)})%0A*Customer:* ${encodeURIComponent(name || "Not provided")}%0A*Mobile:* ${encodeURIComponent(mobile)}%0A%0A_Please call back_`;
+      fetch(`${VTSE.whatsapp}?text=${waMsg}`, { mode: "no-cors" }).catch(() => {});
+    } catch {}
   };
 
   const onLeadSuccess = () => {

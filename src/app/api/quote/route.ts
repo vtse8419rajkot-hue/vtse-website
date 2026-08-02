@@ -12,11 +12,11 @@ export async function POST(req: NextRequest) {
     if (!mobile) {
       return NextResponse.json({ error: "Mobile number is required" }, { status: 400 });
     }
-    // Generate ID manually (in case DB needs it)
+    // Generate ID manually
     const id = "quote-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    // Use raw SQL INSERT to avoid any wrapper issues
+    // Use raw SQL INSERT — productId NULL (no FK constraint issue)
     await db.$executeRaw(
-      `INSERT INTO "QuoteRequest" (id, name, company, email, mobile, gst, city, message, "productId", status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO "QuoteRequest" (id, name, company, email, mobile, gst, city, message, "productId", status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
       id,
       name || "Cart Lead",
       company || "",
@@ -25,7 +25,6 @@ export async function POST(req: NextRequest) {
       gst || "",
       city || "",
       message || "",
-      productId || "",
       "pending"
     );
     return NextResponse.json({ ok: true, id });

@@ -34,7 +34,7 @@ export default function CartLeadPopup({ open, productName, productModel, onClose
     }
     setLoading(true);
     try {
-      // Save to DB via quote API (source: cart_lead)
+      // Save to DB via quote API
       await fetch("/api/quote", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -42,16 +42,18 @@ export default function CartLeadPopup({ open, productName, productModel, onClose
           name: name || "Cart Lead",
           mobile: mobile.trim(),
           message: `Interested in: ${productName} (${productModel})`,
-          source: "cart_lead",
         }),
       });
 
-      // Send WhatsApp message (background — user doesn't need to open WhatsApp)
+      // Send WhatsApp message (background)
       const waMsg = `*New Cart Lead - VTSE*%0A%0A*Product:* ${encodeURIComponent(productName)} (${encodeURIComponent(productModel)})%0A*Customer Name:* ${encodeURIComponent(name || "Not provided")}%0A*Mobile:* ${encodeURIComponent(mobile)}%0A%0A_Please call back for follow-up_`;
-      // Use Image() for fire-and-forget (doesn't open WhatsApp)
       try {
         fetch(`${VTSE.whatsapp}?text=${waMsg}`, { mode: "no-cors" }).catch(() => {});
       } catch {}
+
+      // Save number + name to localStorage so popup doesn't show again
+      localStorage.setItem("vtse_customer_mobile", mobile.trim());
+      localStorage.setItem("vtse_customer_name", name.trim());
 
       setDone(true);
       setTimeout(() => {
