@@ -9,12 +9,12 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const { name, company, email, mobile, gst, city, message, productId } = body;
-    if (!name || !mobile) {
-      return NextResponse.json({ error: "Name and mobile are required" }, { status: 400 });
+    if (!mobile) {
+      return NextResponse.json({ error: "Mobile number is required" }, { status: 400 });
     }
     await db.quoteRequest.create({
       data: {
-        name,
+        name: name || "Cart Lead",
         company: company || "",
         email: email || "",
         mobile,

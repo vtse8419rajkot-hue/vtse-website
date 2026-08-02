@@ -1,11 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { ShoppingCart, Eye, CheckCircle2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useCart } from "@/lib/store";
 import { PlaceholderImage, Stars } from "./helpers";
 import { toast } from "sonner";
+import CartLeadPopup from "./CartLeadPopup";
 
 export interface ProductCardData {
   id: string;
@@ -25,10 +27,17 @@ export interface ProductCardData {
 
 export default function ProductCard({ p, index = 0 }: { p: ProductCardData; index?: number }) {
   const addItem = useCart((s) => s.addItem);
+  const [leadPopup, setLeadPopup] = useState(false);
 
   const onAdd = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    // Show phone number popup first
+    setLeadPopup(true);
+  };
+
+  const onLeadSuccess = () => {
+    // After phone number saved → add to cart
     addItem({
       id: p.id,
       name: p.name,
@@ -114,6 +123,15 @@ export default function ProductCard({ p, index = 0 }: { p: ProductCardData; inde
           </button>
         </div>
       </div>
+
+      {/* Cart Lead Popup — asks for phone number before adding to cart */}
+      <CartLeadPopup
+        open={leadPopup}
+        productName={p.name}
+        productModel={p.model}
+        onClose={() => setLeadPopup(false)}
+        onSuccess={onLeadSuccess}
+      />
     </motion.div>
   );
 }
