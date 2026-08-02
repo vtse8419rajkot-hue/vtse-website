@@ -6,7 +6,7 @@ import { X, Star, CheckCircle2, MessageCircle } from "lucide-react";
 
 const CONFIG = {
   GOOGLE_REVIEW_URL: "https://g.page/r/CZjr-9y8URMZEBM/review",
-  POPUP_DELAY_SECONDS: 45,
+  POPUP_DELAY_SECONDS: 15,
   REPROMPT_DAYS: 30,
   FEEDBACK_API_ENDPOINT: "/api/feedback",
   BUSINESS_NAME: "VTSE",
@@ -61,9 +61,9 @@ export default function ReviewPopup() {
 
   const handleStarClick = (star: number) => {
     setRating(star);
+    // ALL ratings (1-5) go to "happy" step with Google review button
     setTimeout(() => {
-      if (star >= 4) setStep("happy");
-      else setStep("unhappy");
+      setStep("happy");
     }, 400);
   };
 
@@ -153,7 +153,7 @@ export default function ReviewPopup() {
               </div>
             )}
 
-            {/* Step 2A: Happy (4-5 stars) */}
+            {/* Step 2: All ratings (1-5) → Google Review */}
             {step === "happy" && (
               <div className="text-center">
                 <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-green-100 flex items-center justify-center">
@@ -175,7 +175,7 @@ export default function ReviewPopup() {
               </div>
             )}
 
-            {/* Step 2B: Unhappy (1-3 stars) */}
+            {/* Step 2B: Unhappy (unused now — kept for fallback) */}
             {step === "unhappy" && (
               <div>
                 <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-red-100 flex items-center justify-center">
