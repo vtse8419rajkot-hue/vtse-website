@@ -123,7 +123,7 @@ export default async function SubCategoryPage({ params }: { params: Promise<{ ma
                 const sub = catMap.get(p.subcategoryId);
                 const imgs = Array.isArray(p.images) ? p.images : [];
                 return (
-                  <Link key={p.id} href={`/product/${p.id}`} className="group bg-card rounded-xl overflow-hidden border border-border hover:shadow-lg transition-all">
+                  <Link key={p.id} href={`/product/${p.id}/${p.name.toLowerCase().replace(/[^a-z0-9\s-]/g,"").replace(/\s+/g,"-").slice(0,60)}`} className="group bg-card rounded-xl overflow-hidden border border-border hover:shadow-lg transition-all">
                     <div className="aspect-square bg-slate-100">
                       {imgs.length > 0 && imgs[0] ? (
                         // eslint-disable-next-line @next/next/no-img-element

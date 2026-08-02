@@ -233,7 +233,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
               {related.map((rp) => {
                 const rsub = catMap.get(rp.subcategoryId);
                 return (
-                  <Link key={rp.id} href={`/product/${rp.id}`} className="group bg-card rounded-xl overflow-hidden border border-border hover:shadow-lg transition-all">
+                  <Link key={rp.id} href={`/product/${rp.id}/${rp.name.toLowerCase().replace(/[^a-z0-9\s-]/g,"").replace(/\s+/g,"-").slice(0,60)}`} className="group bg-card rounded-xl overflow-hidden border border-border hover:shadow-lg transition-all">
                     <div className="aspect-square">
                       <PlaceholderImage color={rsub?.color || "teal"} model={rp.model} name={rp.name} icon={rsub?.icon} />
                     </div>

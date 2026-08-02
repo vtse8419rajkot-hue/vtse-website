@@ -70,7 +70,7 @@ export const metadata: Metadata = {
     follow: true,
     googleBot: { index: true, follow: true, "max-image-preview": "large" },
   },
-  alternates: { canonical: "https://www.vke-vidhi.com" },
+  alternates: { canonical: "/" },
   category: "business",
 };
 

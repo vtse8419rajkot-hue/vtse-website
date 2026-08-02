@@ -89,7 +89,7 @@ export default function ProductCard({ p, index = 0 }: { p: ProductCardData; inde
       className="group glass-card rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col"
     >
       {/* Image */}
-      <Link href={`/product/${p.id}`} className="relative block aspect-[4/3] overflow-hidden bg-slate-100">
+      <Link href={`/product/${p.id}/${p.name.toLowerCase().replace(/[^a-z0-9\s-]/g,"").replace(/\s+/g,"-").slice(0,60)}`} className="relative block aspect-[4/3] overflow-hidden bg-slate-100">
         <div className="w-full h-full transition-transform duration-500 group-hover:scale-105">
           {p.images && p.images.length > 0 && p.images[0] ? (
              
@@ -116,7 +116,7 @@ export default function ProductCard({ p, index = 0 }: { p: ProductCardData; inde
           <Stars rating={p.rating} />
           <span className="text-xs font-medium text-teal-700">{p.rating.toFixed(1)}</span>
         </div>
-        <Link href={`/product/${p.id}`}>
+        <Link href={`/product/${p.id}/${p.name.toLowerCase().replace(/[^a-z0-9\s-]/g,"").replace(/\s+/g,"-").slice(0,60)}`}>
           <h3 className="font-semibold text-slate-800 text-sm leading-snug line-clamp-2 group-hover:text-teal-700 transition-colors min-h-[2.5rem]">
             {p.name}
           </h3>
@@ -141,7 +141,7 @@ export default function ProductCard({ p, index = 0 }: { p: ProductCardData; inde
         {/* Actions */}
         <div className="flex gap-2 mt-4 pt-1">
           <Link
-            href={`/product/${p.id}`}
+            href={`/product/${p.id}/${p.name.toLowerCase().replace(/[^a-z0-9\s-]/g,"").replace(/\s+/g,"-").slice(0,60)}`}
             className="flex-1 inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-2.5 rounded-lg border border-teal-600 text-teal-700 hover:bg-teal-50 transition-colors"
           >
             <Eye size={14} /> View
