@@ -120,12 +120,13 @@ export default function ContactSection({ content = {} as any }: { content?: any 
             {/* Map */}
             <div className="rounded-2xl overflow-hidden border border-border shadow-sm">
               <iframe
-                src={VTSE.mapEmbed}
+                src="https://maps.google.com/maps?q=22.461283,70.9038631&z=15&output=embed"
                 width="100%"
                 height="200"
                 style={{ border: 0 }}
                 loading="lazy"
                 referrerPolicy="no-referrer-when-downgrade"
+                allowFullScreen
                 title="VTSE Location"
               />
             </div>
