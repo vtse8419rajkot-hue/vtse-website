@@ -5,7 +5,6 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/api/admin/"],
     },
     sitemap: "https://www.vke-vidhi.com/sitemap.xml",
   };
