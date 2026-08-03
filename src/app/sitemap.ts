@@ -19,7 +19,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ]);
 
   const productRoutes = products.map((p) => ({
-    url: `${base}/product/${p.id}`,
+    url: `${base}/product/${p.name.toLowerCase().replace(/[^a-z0-9\s-]/g, "").replace(/\s+/g, "-").replace(/-+/g, "-").trim().slice(0, 80)}`,
     lastModified: new Date(),
     changeFrequency: "monthly" as const,
     priority: 0.8,

@@ -877,7 +877,16 @@ function ContentTab() {
     contact: [{ key: "contactTitle", label: "Title" }, { key: "contactSubtitle", label: "Subtitle" }],
     blog: [{ key: "blogTitle", label: "Title" }, { key: "blogSubtitle", label: "Subtitle" }],
     faq: [{ key: "faqTitle", label: "Title" }, { key: "faqSubtitle", label: "Subtitle" }],
-    footer: [{ key: "footerTagline", label: "Tagline" }, { key: "footerDescription", label: "Description", area: true }],
+    footer: [
+      { key: "footerTagline", label: "Tagline" },
+      { key: "footerDescription", label: "Description", area: true },
+      { key: "footerEmail", label: "Email Address" },
+      { key: "footerPhone", label: "Phone Number" },
+      { key: "footerAddress", label: "Address" },
+      { key: "footerHours", label: "Business Hours" },
+      { key: "footerWhatsapp", label: "WhatsApp Number" },
+      { key: "footerMapsUrl", label: "Google Maps URL" },
+    ],
   };
 
   return (

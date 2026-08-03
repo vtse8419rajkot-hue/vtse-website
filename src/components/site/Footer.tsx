@@ -102,25 +102,25 @@ export default function Footer({
             <ul className="space-y-3 text-sm">
               <li className="flex items-start gap-2.5">
                 <Phone className="w-4 h-4 text-teal-400 mt-0.5 shrink-0" />
-                <a href={`tel:${VTSE.phoneRaw}`} className="text-slate-400 hover:text-teal-300">
-                  {VTSE.phone}
+                <a href={`tel:${(content.footerPhone || VTSE.phone).replace(/[^0-9+]/g, "")}`} className="text-slate-400 hover:text-teal-300">
+                  {content.footerPhone || VTSE.phone}
                 </a>
               </li>
               <li className="flex items-start gap-2.5">
                 <Mail className="w-4 h-4 text-teal-400 mt-0.5 shrink-0" />
-                <a href={`mailto:${VTSE.email}`} className="text-slate-400 hover:text-teal-300 break-all">
-                  {VTSE.email}
+                <a href={`mailto:${content.footerEmail || VTSE.email}`} className="text-slate-400 hover:text-teal-300 break-all">
+                  {content.footerEmail || VTSE.email}
                 </a>
               </li>
               <li className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-teal-400 mt-0.5 shrink-0" />
-                <a href={VTSE.mapsUrl} target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-teal-300">
-                  {VTSE.address}
+                <a href={content.footerMapsUrl || VTSE.mapsUrl} target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-teal-300">
+                  {content.footerAddress || VTSE.address}
                 </a>
               </li>
               <li className="flex items-start gap-2.5">
                 <Clock className="w-4 h-4 text-teal-400 mt-0.5 shrink-0" />
-                <span className="text-slate-400">{VTSE.hours}</span>
+                <span className="text-slate-400">{content.footerHours || VTSE.hours}</span>
               </li>
             </ul>
           </div>
