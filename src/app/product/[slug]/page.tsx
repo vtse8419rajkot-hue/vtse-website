@@ -4,9 +4,9 @@ import { getProductById, getRelatedProducts, getAllCategories, incrementViewCoun
 import { db } from "@/lib/db";
 import { VTSE } from "@/lib/constants";
 import { PlaceholderImage, Stars } from "@/components/site/helpers";
-import ProductDetailClient from "../[id]/ProductDetailClient";
-import ProductGallery from "../[id]/ProductGallery";
-import ProductLongDescription from "../[id]/ProductLongDescription";
+import ProductDetailClient from "@/components/product/ProductDetailClient";
+import ProductGallery from "@/components/product/ProductGallery";
+import ProductLongDescription from "@/components/product/ProductLongDescription";
 
 export const dynamic = "force-dynamic";
 
