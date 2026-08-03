@@ -42,7 +42,7 @@ const nextConfig: NextConfig = {
               "img-src 'self' data: https: blob:",
               "font-src 'self' data: https://fonts.gstatic.com",
               "connect-src 'self' https: wss:",
-              "frame-src 'self' https://www.google.com https://maps.google.com https://www.youtube.com https://www.google.com/maps",
+              "frame-src 'self' https://www.google.com https://maps.google.com https://www.youtube.com https://www.google.com/maps https://www.openstreetmap.org",
               "object-src 'none'",
               "base-uri 'self'",
               "form-action 'self' https://wa.me",
