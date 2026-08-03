@@ -96,7 +96,7 @@ export default function ProductsSection({ products, content = {} as any }: { pro
         {products.length > 24 && (
           <div className="text-center mt-10">
             <a
-              href="/blog"
+              href="/machines"
               className="inline-flex items-center gap-2 text-teal-700 font-semibold hover:underline"
             >
               View all {products.length} machines →
