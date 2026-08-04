@@ -49,7 +49,7 @@ export default async function MachinesPage() {
           <p className="text-teal-100">Browse our complete range of {products.length} commercial kitchen & food processing machines</p>
         </div>
       </section>
-      <ProductsSection products={productCards} content={content} />
+      <ProductsSection products={productCards} content={content} mode="full" />
       <Footer socials={socials} contacts={footerContacts} content={content} />
     </main>
   );

@@ -143,3 +143,45 @@ Next Actions for Other Agents:
 - Update remaining section components that page.tsx already passes `content={c}` to but don't yet accept it: Hero (line 81), CategoriesSection (line 83), ProductsSection (line 84), ContactSection (line 92), FaqSection (line 94), Footer (line 95) — these are the source of the 6 remaining pre-existing TS errors in page.tsx
 - Optionally extend the DB schema / seed to add fields for the secondary About paragraph and the TestimonialsSection secondary `<p>` subtitle if those should also become admin-editable
 - Run end-to-end visual verification via Agent Browser to confirm the homepage still renders identically (since all fallbacks match the prior hardcoded values, the UI should look unchanged when DB contains the seeded defaults)
+
+---
+Task ID: pagination-fix
+Agent: main (Z.ai Code)
+Task: Fix "View all machines" — show ALL machines with pagination (Page 1/2/3...) + page-size selector (8/16/32/48) on the side. Previously only first 24 machines showed even on /machines page.
+
+Work Log:
+- Read /home/z/my-project/src/components/site/ProductsSection.tsx — root cause found: line 90 used `filtered.slice(0, 24)` unconditionally, so even on /machines page only 24 machines rendered
+- Read /home/z/my-project/src/app/machines/page.tsx — confirmed it renders `<ProductsSection products={productCards} content={content} />` without any mode flag
+- Confirmed total products in DB = 58 (seed-data.ts), live page shows 56
+- Rewrote ProductsSection.tsx with a new `mode` prop ("preview" | "full", default "preview"):
+  - preview mode (homepage): unchanged — shows first 24 + "View all N machines →" link
+  - full mode (/machines): shows ALL filtered machines with pagination
+- Added state: pageSize (default 16), page (default 1), gridTopRef for scroll-into-view on page change
+- Added `getPageNumbers(current, total)` helper that returns [1, "…", current-1, current, current+1, "…", total] with ellipsis for large counts
+- Full-mode layout: `lg:grid-cols-[240px_1fr]` with sticky sidebar (lg:sticky lg:top-24) containing:
+  1. "Machines per page" card — 4 buttons (8/16/32/48), active = bg-teal-600 text-white, aria-pressed
+  2. "Total machines" count card — shows total + "across N pages"
+  3. "Tips" card with usage hints
+- Main column: search + filter bar, "Showing X–Y of Z machines" count, responsive grid (sm:2 / lg:3 cols), pagination nav (Prev / numbered buttons / Next), "Page X of Y" caption
+- Page change scrolls to grid top (gridTopRef.scrollIntoView smooth) for UX
+- Reset-to-page-1: done in onChange handlers (setQuery+setPage(1), setFilter+setPage(1), setPageSize+setPage(1)) — NOT in useEffect (lint rule react-hooks/set-state-in-effect forbids that)
+- safePage = Math.min(page, totalPages) clamps page if user is on page 4 then filters down to 2 pages
+- Updated /home/z/my-project/src/app/machines/page.tsx line 52: `<ProductsSection products={productCards} content={content} mode="full" />`
+- ESLint: 0 errors, 0 new warnings (only 6 pre-existing unused eslint-disable directives in OTHER files remain)
+
+Verification (Agent Browser on http://localhost:3000/machines):
+- Sidebar renders with "Machines per page" selector (8/16/32/48), 16 selected by default (teal bg)
+- "Total machines: 56 across 4 pages" card renders
+- Grid renders 16 cards on page 1 (48 product links = 16 cards × 3 links each via eval)
+- "Showing 1–16 of 56 machines" text correct
+- Pagination: Prev (disabled on p1), 1 (active), 2, 3, 4, Next + "Page 1 of 4"
+- Clicked page 2 → "Showing 17-32 of 56 machines" confirmed
+- Changed page size to 32 → 96 links = 32 cards rendered, total pages recalculated to 2 ("across 2 pages"), pagination now shows 1, 2
+- No console errors, no runtime errors
+
+Stage Summary:
+- /machines page now shows ALL 56 machines with proper pagination (was capped at 24 before)
+- Page-size selector (8/16/32/48) in left sidebar — sticky on desktop, stacks on mobile
+- Pagination with Prev/Next + numbered buttons + ellipsis for large counts, auto-scrolls to grid top on page change
+- Homepage preview mode unchanged (still shows 24 + "View all N machines →" link)
+- Scales automatically: if catalog grows to 200, pagination will show more pages and "View all 200 machines" link text updates automatically
