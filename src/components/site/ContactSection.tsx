@@ -117,14 +117,16 @@ export default function ContactSection({ content = {} as any }: { content?: any 
               </a>
             </div>
 
-            {/* Map — OpenStreetMap embed (Google Maps blocks iframe without API key) */}
+            {/* Map — Google Maps embed (works with output=embed, no API key) */}
             <div className="rounded-2xl overflow-hidden border border-border shadow-sm">
               <iframe
-                src="https://www.openstreetmap.org/export/embed.html?bbox=70.8988%2C22.4563%2C70.9088%2C22.4663&layer=mapnik&marker=22.461283%2C70.9038631"
+                src="https://maps.google.com/maps?q=22.461283,70.9038631&z=15&output=embed"
                 width="100%"
                 height="250"
                 style={{ border: 0 }}
                 loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+                allowFullScreen
                 title="VTSE Location — Rajkot"
               />
             </div>
