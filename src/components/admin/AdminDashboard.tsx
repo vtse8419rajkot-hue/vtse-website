@@ -346,7 +346,19 @@ function ProductsTab() {
           body: JSON.stringify({ productId: saved.id || p.id, relatedIds }),
         }).catch(() => {});
       }
-      toast.success(p.id ? "✅ Machine edited successfully!" : "✅ Product added successfully!");
+      // Handle blog generation result (returned when generateBlog checkbox was ticked)
+      if (saved?._blog) {
+        const br = saved._blog;
+        if (br.ok) {
+          toast.success(`✅ ${p.id ? "Machine edited" : "Product added"} & blog post auto-generated! (${br.source === "ai" ? "AI" : "template"})`, { duration: 6000 });
+          notifyAdminUpdate("blogs");
+        } else {
+          toast.success(p.id ? "✅ Machine edited successfully!" : "✅ Product added successfully!");
+          toast.warning("⚠️ Blog generation failed: " + (br.error || "unknown error"));
+        }
+      } else {
+        toast.success(p.id ? "✅ Machine edited successfully!" : "✅ Product added successfully!");
+      }
       notifyAdminUpdate("products");
       setEditing(null);
       reload();
@@ -578,9 +590,31 @@ function ProductEditor({ product, categories, allProducts, onSave, onCancel }: a
       </div>
 
       {/* Status Checkboxes */}
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-4 flex-wrap">
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!p.featured} onChange={(e) => up("featured", e.target.checked)} /> Featured</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={p.active !== false} onChange={(e) => up("active", e.target.checked)} /> Active</label>
+      </div>
+
+      {/* Auto Blog Generation */}
+      <div className="p-3 rounded-xl bg-emerald-50/50 border border-emerald-100">
+        <label className="flex items-start gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={!!p.generateBlog}
+            onChange={(e) => up("generateBlog", e.target.checked)}
+            className="mt-0.5"
+          />
+          <div>
+            <p className="text-xs text-emerald-700 font-medium flex items-center gap-1.5">
+              <Newspaper size={12} /> Auto-Generate Blog Post on Save
+            </p>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Tick this to automatically create a professional blog post from this machine&apos;s details
+              (name, specs, features, images). The blog will be published to the /blog page immediately.
+              {p.id ? " A new blog will be created each time you tick this and save." : ""}
+            </p>
+          </div>
+        </label>
       </div>
 
       {/* Per-Product FAQ */}
