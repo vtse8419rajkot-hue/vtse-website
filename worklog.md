@@ -185,3 +185,24 @@ Stage Summary:
 - Pagination with Prev/Next + numbered buttons + ellipsis for large counts, auto-scrolls to grid top on page change
 - Homepage preview mode unchanged (still shows 24 + "View all N machines →" link)
 - Scales automatically: if catalog grows to 200, pagination will show more pages and "View all 200 machines" link text updates automatically
+
+---
+Task ID: future-features-note
+Agent: main (Z.ai Code)
+Task: Document two future-scope features requested by user (no coding now — both deferred to future)
+
+Work Log:
+- User confirmed two features to be implemented in the FUTURE (not now):
+  1. **Auto Blog Generation Feature** — when admin adds/edits a product, a checkbox "Generate Blog Post" appears. If ticked, server auto-generates a professional blog post (AI/LLM-based) using the product's image, name, model, capacity, power, features, specs. Blog auto-publishes to /blog page with SEO meta tags, schema markup, related products section. Bonus ideas discussed: auto-FAQ section, multi-language (Hindi/English/Gujarati), social media captions, email newsletter, auto-internal linking, blog analytics, scheduling.
+  2. **Fingerprint Admin Login Feature** — USB fingerprint scanner (Windows Hello compatible, e.g. Benss ₹86 / Kensington VeriMark K62333WW ₹3,500) for admin authentication. Flow: 5-click logo → email → password → access code → fingerprint popup (Windows Hello WebAuthn) → match → admin panel opens / fail → 404 redirect. 2 admins support. Self-hosted, no third-party cloud (only Windows Hello OS layer for biometric).
+- User decision: BOTH features are deferred to future. Scanner wala will be implemented LAST (after user purchases scanner + tests Windows Hello + reports 6 details). Blog wala will also be implemented in future.
+- NO coding was done in this turn — only documentation of future scope.
+
+Stage Summary:
+- Two future-scope features documented for later implementation:
+  1. Auto Blog Generation (product add/edit → AI blog → publish)
+  2. Fingerprint Admin Login (WebAuthn + Windows Hello, 2 admins, 404 on fail)
+- User flow priority decided by user: blog feature first (future), scanner feature last (when scanner arrives + tested)
+- Current codebase unchanged — no edits made
+- When user returns with scanner details (model, OS, Windows Hello setup status, webauthn.io test result, 10-scan success rate, issues), implement fingerprint login
+- When user returns with blog preferences (tone, length, language, auto-publish vs draft, bonus features), implement auto-blog generation
