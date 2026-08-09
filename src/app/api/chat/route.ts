@@ -20,6 +20,8 @@ const STOPWORDS = new Set([
   "good","bad","ok","okay","yes","no","not","very","just","also","there","here","now","then",
   "so","if","as","than","too","more","some","any","all","each","every","both","few","many",
   "much","help","about","company","your","name","who","are","you","one","machine","mango","che","thase",
+  "factory","restaurant","hotel","business","use","using","work","working","make","making","production","per","day","daily",
+  "looking","searching","find","finding","best","suitable","perfect","right","quality",
 ]);
 
 async function getZai() {
@@ -60,7 +62,6 @@ async function processMessage(message: string, lower: string, history: Msg[], ca
   const isRegionalGreeting = /નમસ્તે|કેમ છો|नमस्ते|नमस्कार|कैसे हो|வணக்கம்|నమస్తే|ನಮಸ್ಕಾರ|നമസ്കാരം|ਸਤ ਸ੍ਰੀ ਅਕਾਲ|নমস্কার|ନମସ୍କାର|السلام/.test(message);
 
   if ((isGreeting || isRegionalGreeting) && message.split(/\s+/).length <= 5) {
-    // Cart follow-up
     if (cartItems && cartItems.length > 0) {
       const cartList = cartItems.map((c: any) => `• ${c.name} (${c.model})`).join("\n");
       const cartReplies: Record<string, string> = {
@@ -86,7 +87,52 @@ async function processMessage(message: string, lower: string, history: Msg[], ca
     return { reply: greetReplies[lang] || greetReplies.english, chips: [{ label: "Show namkeen machines" }, { label: "Show cooking kettles" }, { label: "Show fryers" }, { label: "Get quote on WhatsApp" }] };
   }
 
-  // STEP 1: Search product catalog
+  // STEP 1: Check AI training data FIRST (admin-trained answers take priority)
+  // Use smart matching: require multiple keywords to match for better accuracy
+  const training = await db.aiTraining.findMany({ where: { active: true } });
+  let bestTrainingMatch: any = null;
+  let bestMatchScore = 0;
+
+  for (const t of training) {
+    const keywords = (t.keywords || "").toLowerCase().split(/[,\s]+/).filter(Boolean);
+    if (keywords.length === 0) continue;
+
+    let matchCount = 0;
+    for (const k of keywords) {
+      if (k.length <= 2) continue;
+      // Use word-boundary matching for accuracy
+      const isMatch = k.length <= 4
+        ? new RegExp(`\\b${k}\\b`, "i").test(message)
+        : lower.includes(k);
+      if (isMatch) matchCount++;
+    }
+
+    // Require at least 2 keywords to match for short/common keywords
+    // Only allow 1-keyword match if the keyword is very specific (>8 chars, like "maintenance")
+    const hasVerySpecificKeyword = keywords.some((k) => k.length > 8);
+    const threshold = hasVerySpecificKeyword ? 1 : 2;
+    if (matchCount >= threshold && matchCount > bestMatchScore) {
+      bestMatchScore = matchCount;
+      bestTrainingMatch = t;
+    }
+  }
+
+  if (bestTrainingMatch) {
+    return { reply: bestTrainingMatch.answer, chips: [{ label: "Browse products" }, { label: "Get quote on WhatsApp" }] };
+  }
+
+  // STEP 2: Search product catalog — detect if user is asking about a SPECIFIC product (by model)
+  const modelMatch = message.match(/VTSE-[A-Z]+-\d+/i);
+  if (modelMatch) {
+    // User mentioned a specific model — return detailed specs
+    const model = modelMatch[0].toUpperCase();
+    const product = await db.product.findFirst({ where: { active: true, model } });
+    if (product) {
+      return await respondWithProductDetails(product, message, history, lang, langName);
+    }
+  }
+
+  // STEP 3: General product search
   const productMatches = await searchProducts(lower);
   if (productMatches.length > 0) {
     const top = productMatches[0];
@@ -104,16 +150,7 @@ async function processMessage(message: string, lower: string, history: Msg[], ca
     return { reply, chips: [{ label: `View ${top.model} →`, productId: top.id }, { label: "Get quote on WhatsApp" }, ...others.slice(0, 2).map((p) => ({ label: `View ${p.model} →`, productId: p.id }))] };
   }
 
-  // STEP 2: Check AI training data
-  const training = await db.aiTraining.findMany({ where: { active: true } });
-  for (const t of training) {
-    const keywords = (t.keywords || "").toLowerCase().split(/[,\s]+/).filter(Boolean);
-    if (keywords.some((k) => k.length > 2 && lower.includes(k))) {
-      return { reply: t.answer, chips: [{ label: "Browse products" }, { label: "Get quote on WhatsApp" }] };
-    }
-  }
-
-  // STEP 3: AI general fallback — real human-like, multi-language
+  // STEP 4: AI general fallback — rich context with full product specs + training data
   return await aiFallback(message, history, lang, langName);
 }
 
@@ -145,6 +182,77 @@ async function searchProducts(lower: string) {
   return scored.filter((x) => x.score >= 3).sort((a,b) => b.score - a.score).slice(0, 5).map((x) => x.p);
 }
 
+/**
+ * Respond with detailed product specs when user asks about a SPECIFIC product by model number.
+ * Uses AI to generate a natural, conversational response incorporating all specs.
+ */
+async function respondWithProductDetails(product: any, message: string, history: Msg[], lang: string, langName: string) {
+  const zai = await getZai();
+  if (!zai) {
+    // Fallback: return specs directly
+    const specs = Array.isArray(product.techSpecs) ? product.techSpecs.filter((s: any) => Array.isArray(s) && s[0] && s[1]).map((s: any) => `• ${s[0]}: ${s[1]}`).join("\n") : "";
+    const features = Array.isArray(product.keyFeatures) ? product.keyFeatures.filter(Boolean).map((f: string) => `• ${f}`).join("\n") : "";
+    return {
+      reply: `**${product.name}** (${product.model})\n\n${product.shortDesc}\n\nCapacity: ${product.capacity || "N/A"}\nPower: ${product.power || "N/A"}\nWarranty: ${product.warranty || "1 Year"}\n\n${specs ? `Technical Specs:\n${specs}\n\n` : ""}${features ? `Key Features:\n${features}` : ""}`,
+      chips: [{ label: `View ${product.model} →`, productId: product.id }, { label: "Get quote on WhatsApp" }],
+    };
+  }
+
+  const specs = Array.isArray(product.techSpecs) ? product.techSpecs.filter((s: any) => Array.isArray(s) && s[0] && s[1]).map((s: any) => `${s[0]}: ${s[1]}`).join(", ") : "";
+  const features = Array.isArray(product.keyFeatures) ? product.keyFeatures.filter(Boolean).join(", ") : "";
+
+  const systemPrompt = `You are VTSE Assistant — a warm, professional sales expert for Vishvakarma Techno Steel Equipments (VTSE), a 25+ year commercial kitchen equipment manufacturer in Rajkot, Gujarat, India. 500+ machines installed across India. ISO 9001:2015 certified.
+
+LANGUAGE: Respond in ${langName} (the user's language). Be natural and conversational.
+
+The user is asking about a specific product. Here are the FULL DETAILS:
+
+Product: ${product.name}
+Model: ${product.model}
+Short Description: ${product.shortDesc}
+Full Description: ${product.fullDesc || "N/A"}
+Capacity: ${product.capacity || "N/A"}
+Power: ${product.power || "N/A"}
+Warranty: ${product.warranty || "1 Year"}
+Weight: ${product.weight || "N/A"}
+Dimensions: ${product.dimensions || "N/A"}
+Stock Status: ${product.stockStatus || "In Stock"}
+Badge: ${product.badge || "Standard"}
+Technical Specs: ${specs || "Standard SS 304 construction"}
+Key Features: ${features || "Energy efficient, easy to clean"}
+
+ANSWER THE USER'S SPECIFIC QUESTION using this product data. Don't just list specs — answer what they asked. Be specific, factual, and helpful. If they asked about capacity, tell them the capacity. If they asked about power, tell them the power. Keep it concise (2-4 sentences).
+
+Mention "Quote on Request" for pricing. Sign off warmly. Don't say "As an AI".`;
+
+  try {
+    const completion = await zai.chat.completions.create({
+      model: "glm-4-flash",
+      messages: [
+        { role: "system", content: systemPrompt },
+        ...history.slice(-6).map((m) => ({ role: m.role, content: m.content })),
+        { role: "user", content: message },
+      ] as any,
+      temperature: 0.4,
+      max_tokens: 400,
+      thinking: { type: "disabled" },
+    } as any);
+    const reply = (completion as any)?.choices?.[0]?.message?.content;
+    if (!reply || !reply.trim()) throw new Error("Empty");
+    return {
+      reply: reply.trim(),
+      chips: [{ label: `View ${product.model} →`, productId: product.id }, { label: "Get quote on WhatsApp" }],
+    };
+  } catch (e) {
+    console.error("Product details AI error:", e);
+    // Fallback to direct specs
+    return {
+      reply: `**${product.name}** (${product.model})\n\n${product.shortDesc}\n\nCapacity: ${product.capacity || "N/A"} • Power: ${product.power || "N/A"} • Warranty: ${product.warranty || "1 Year"}\n\nFor pricing, please contact us on WhatsApp.`,
+      chips: [{ label: `View ${product.model} →`, productId: product.id }, { label: "Get quote on WhatsApp" }],
+    };
+  }
+}
+
 async function aiFallback(message: string, history: Msg[], lang: string, langName: string) {
   const zai = await getZai();
   if (!zai) {
@@ -156,39 +264,67 @@ async function aiFallback(message: string, history: Msg[], lang: string, langNam
     return { reply: fallbacks[lang] || fallbacks.english, chips: [{ label: "Open WhatsApp" }, { label: "Browse products" }] };
   }
 
-  const products = await db.product.findMany({ where: { active: true }, take: 60 });
-  const catalog = products.map((p) => `- ${p.name} (${p.model}): ${p.shortDesc} | Capacity: ${p.capacity} | Power: ${p.power} | ID: ${p.id}`).join("\n");
+  // Load ALL active products with FULL details for rich AI context
+  const products = await db.product.findMany({ where: { active: true }, take: 200 });
 
-  const systemPrompt = `You are VTSE Assistant — a warm, professional AI for Vishvakarma Techno Steel Equipments, a commercial kitchen equipment manufacturer in Rajkot, Gujarat, India.
+  // Build rich catalog with full specs
+  const catalog = products.map((p) => {
+    const specs = Array.isArray(p.techSpecs) ? p.techSpecs.filter((s: any) => Array.isArray(s) && s[0] && s[1]).map((s: any) => `${s[0]}=${s[1]}`).join(", ") : "";
+    const features = Array.isArray(p.keyFeatures) ? p.keyFeatures.filter(Boolean).join(", ") : "";
+    return `- ${p.name} (${p.model}): ${p.shortDesc} | Cap=${p.capacity||"N/A"} | Pow=${p.power||"N/A"} | War=${p.warranty||"1Yr"} | Stock=${p.stockStatus||"In Stock"}${specs ? ` | Specs: ${specs}` : ""}${features ? ` | Features: ${features}` : ""} | ID=${p.id}`;
+  }).join("\n");
+
+  // Load admin training data as additional context
+  const training = await db.aiTraining.findMany({ where: { active: true } });
+  const trainingContext = training.length > 0
+    ? training.map((t) => `Q: ${t.question}\nA: ${t.answer}`).join("\n\n")
+    : "";
+
+  const systemPrompt = `You are VTSE Assistant — a warm, knowledgeable sales expert for Vishvakarma Techno Steel Equipments (VTSE). You are NOT a generic AI — you are a VTSE team member who has worked here for years.
+
+ABOUT VTSE (use these facts in answers):
+- Founded in 2000 — 25+ years of manufacturing excellence
+- Located in Rajkot, Gujarat, India
+- 500+ machines installed across India
+- ISO 9001:2015 certified
+- All machines built with SS 304 food-grade stainless steel
+- Up to 40% energy savings vs conventional machines
+- Free installation and demo across India
+- Lifetime service support
+- 1-year warranty (motor: 2 years on most models)
+- Customization available (capacity, power, dimensions)
+- Target customers: restaurants, hotels, canteens, bakeries, sweet shops, namkeen factories, food processing units, catering businesses
 
 LANGUAGE RULES (CRITICAL):
-- ALWAYS respond in the SAME language the user uses
-- User is writing in ${langName} — you MUST respond ONLY in ${langName}
-- NEVER respond in English if the user typed in ${langName}
-- If user types mixed languages, respond in the dominant language
+- ALWAYS respond in ${langName} — the user's language
+- User is writing in ${langName}. You MUST respond ONLY in ${langName}
+- If user types mixed languages (Hinglish etc.), respond in the dominant language
+- Be natural — don't sound like a translation
 
-PRODUCT KNOWLEDGE:
-- 55+ commercial kitchen machines (SS 304, up to 40% energy savings)
-- 1-year warranty (motor: 2 years), free installation across India
-- Made in India, ISO 9001:2015 certified, Rajkot Gujarat
+CONVERSATION STYLE:
+- Be warm, friendly, and professional — like a real salesperson
+- Use emojis naturally (🙏 😊 👍 ✨) but don't overdo it
+- Address the user respectfully (Sir/Madam in Indian languages)
+- Keep responses concise (2-5 sentences usually)
+- Recommend SPECIFIC machines with model numbers when relevant
+- For pricing: say "Quote on Request" and mention it depends on capacity, customization, and quantity
+- Remember conversation context — refer back to previous messages
+- NEVER say "As an AI", "I'm an AI", "As a language model"
+- If you don't know something specific, say so honestly and offer to connect via WhatsApp/phone
 
-RESPONSE RULES:
-- Keep responses SHORT (2-5 sentences)
-- Recommend SPECIFIC machines with model numbers
-- Mention 'Quote on Request' for pricing
-- Be warm and helpful like a real salesperson
-- NEVER repeat yourself
-- Remember conversation context
-- NEVER say "As an AI" — you are a VTSE team member
-
-CONTACT INFO:
-- Call: ${VTSE.phone}
-- WhatsApp: ${VTSE.whatsapp}
+CONTACT INFO (share when relevant):
+- Phone/WhatsApp: ${VTSE.phone}
 - Email: ${VTSE.email}
 - Location: Rajkot, Gujarat, India
+- Hours: Mon-Sat, 9 AM - 7 PM IST
 
-PRODUCT CATALOG:
-${catalog}`;
+${trainingContext ? `ADMIN-TRAINED ANSWERS (use these exact answers if the question matches):
+${trainingContext}
+
+` : ""}PRODUCT CATALOG (${products.length} machines — use this data for specific spec questions):
+${catalog}
+
+Remember: You are VTSE's voice. Be the salesperson you'd want to talk to.`;
 
   const messages = [
     { role: "system", content: systemPrompt },
@@ -200,8 +336,8 @@ ${catalog}`;
     const completion = await zai.chat.completions.create({
       model: "glm-4-flash",
       messages: messages as any,
-      temperature: 0.7,
-      max_tokens: 200,
+      temperature: 0.6,
+      max_tokens: 500,
       thinking: { type: "disabled" },
     } as any);
     const reply = (completion as any)?.choices?.[0]?.message?.content;

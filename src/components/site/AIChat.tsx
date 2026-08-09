@@ -46,7 +46,7 @@ export default function AIChat() {
     setLoading(true);
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
+    const timeout = setTimeout(() => controller.abort(), 30000);
 
     try {
       const res = await fetch("/api/chat", {
@@ -156,7 +156,15 @@ export default function AIChat() {
                         ? "bg-amber-500 text-white rounded-tr-sm"
                         : "bg-white border border-border text-slate-700 rounded-tl-sm"
                     }`}>
-                      <p className="whitespace-pre-wrap leading-relaxed">{m.content}</p>
+                      <div className="whitespace-pre-wrap leading-relaxed">
+                        {m.content.split(/(\*\*[^*]+\*\*)/g).map((part, idx) =>
+                          part.startsWith("**") && part.endsWith("**") ? (
+                            <strong key={idx} className="font-bold">{part.slice(2, -2)}</strong>
+                          ) : (
+                            <span key={idx}>{part}</span>
+                          )
+                        )}
+                      </div>
                     </div>
                     {m.chips && m.chips.length > 0 && (
                       <div className="flex flex-wrap gap-1.5">
