@@ -8,6 +8,7 @@ import { PlaceholderImage, Stars } from "@/components/site/helpers";
 import ProductDetailClient from "@/components/product/ProductDetailClient";
 import ProductGallery from "@/components/product/ProductGallery";
 import ProductLongDescription from "@/components/product/ProductLongDescription";
+import ProductTags from "@/components/product/ProductTags";
 
 export const dynamic = "force-dynamic";
 
@@ -287,6 +288,11 @@ export default async function ProductSlugPage({ params }: { params: Promise<{ sl
                 ))}
               </div>
             </div>
+          )}
+
+          {/* Tags & Keywords — Show More/Less pattern (legitimate SEO, Google sees all tags in HTML) */}
+          {Array.isArray(product.seoHashtags) && product.seoHashtags.length > 0 && (
+            <ProductTags tags={product.seoHashtags} />
           )}
         </div>
       </div>
