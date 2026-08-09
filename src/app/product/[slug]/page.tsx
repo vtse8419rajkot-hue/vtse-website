@@ -81,16 +81,42 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     if (absUrl) { ogImage = absUrl; break; }
   }
   const canonicalUrl = `https://www.vke-vidhi.com/product/${createSlug(product.name)}`;
+
+  // Build product-specific keywords by blending base keywords + product hashtags + specs
+  // Hashtags (#CookingKettle) are stripped of # and added as natural keywords
+  const hashtagKeywords = Array.isArray(product.seoHashtags)
+    ? product.seoHashtags
+        .filter((h: string) => typeof h === "string" && h.startsWith("#"))
+        .map((h: string) => h.replace(/^#/, "").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase())
+    : [];
+  const specKeywords = [product.capacity, product.power, product.warranty]
+    .filter((s: any) => typeof s === "string" && s.trim())
+    .map((s: string) => s.toLowerCase());
+  const baseKeywords = [
+    "commercial kitchen equipment",
+    "food processing machinery",
+    "kitchen equipment manufacturer rajkot",
+    "VTSE",
+    "Vishvakarma Techno Steel",
+    "SS 304 equipment india",
+    product.name.toLowerCase(),
+    (product.model || "").toLowerCase(),
+  ];
+  const allKeywords = [...new Set([...baseKeywords, ...hashtagKeywords, ...specKeywords])]
+    .filter(Boolean)
+    .join(",");
+
   return {
     title: `${product.name} (${product.model})`,
     description: product.shortDesc,
+    keywords: allKeywords,
     alternates: { canonical: canonicalUrl },
     openGraph: {
       title: `${product.name} (${product.model})`,
       description: product.shortDesc,
       url: canonicalUrl,
       siteName: "VTSE",
-      images: [{ url: ogImage, width: 1200, height: 630, alt: product.name }],
+      images: [{ url: ogImage, width: 1200, height: 630, alt: `${product.name} - ${product.model} by VTSE` }],
       type: "website",
     },
     twitter: {
@@ -258,6 +284,35 @@ export default async function ProductSlugPage({ params }: { params: Promise<{ sl
               </div>
             </div>
           )}
+
+          {/* Visible Tags section — hashtags rendered as clickable badges for SEO + UX */}
+          {Array.isArray(product.seoHashtags) && product.seoHashtags.length > 0 && (
+            <div className="p-5 rounded-xl bg-teal-50/50 border border-teal-100">
+              <h2 className="font-bold text-slate-900 mb-3 text-sm uppercase tracking-wide text-teal-600">Tags & Keywords</h2>
+              <div className="flex flex-wrap gap-2">
+                {product.seoHashtags
+                  .filter((tag: any) => typeof tag === "string" && tag.trim())
+                  .map((tag: string, i: number) => {
+                    const cleanTag = tag.replace(/^#/, "");
+                    const displayLabel = cleanTag.replace(/([a-z])([A-Z])/g, "$1 $2");
+                    return (
+                      <a
+                        key={`tag-${i}`}
+                        href={`/machines?q=${encodeURIComponent(displayLabel)}`}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-teal-200 text-teal-700 text-xs font-medium hover:bg-teal-600 hover:text-white hover:border-teal-600 transition-colors"
+                        title={`Search for ${displayLabel}`}
+                      >
+                        <span aria-hidden>#{}</span>
+                        {displayLabel}
+                      </a>
+                    );
+                  })}
+              </div>
+              <p className="text-[11px] text-slate-500 mt-3">
+                Browse related machines by clicking on any tag above.
+              </p>
+            </div>
+          )}
         </div>
       </div>
 
@@ -309,6 +364,12 @@ export default async function ProductSlugPage({ params }: { params: Promise<{ sl
               url: "https://www.vke-vidhi.com",
             },
             category: subCat?.name || "Commercial Kitchen Equipment",
+            keywords: Array.isArray(product.seoHashtags)
+              ? product.seoHashtags
+                  .filter((h: any) => typeof h === "string" && h.trim())
+                  .map((h: string) => h.replace(/^#/, "").replace(/([a-z])([A-Z])/g, "$1 $2"))
+                  .join(", ")
+              : undefined,
             image: Array.isArray(product.images) && product.images.length > 0
               ? product.images.map((img: string) => getAbsoluteImageUrl(img) || img).filter(Boolean)
               : `https://www.vke-vidhi.com/api/og-image?id=${product.id}`,
