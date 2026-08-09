@@ -132,11 +132,27 @@ async function processMessage(message: string, lower: string, history: Msg[], ca
     }
   }
 
-  // STEP 3: General product search
+  // STEP 3: General product search — use AI to recommend with Premium + Budget options
   const productMatches = await searchProducts(lower);
   if (productMatches.length > 0) {
-    const top = productMatches[0];
-    const others = productMatches.slice(1, 4);
+    return await respondWithProductRecommendations(productMatches, message, history, lang, langName);
+  }
+
+  // STEP 4: AI general fallback — rich context with full product specs + training data
+  return await aiFallback(message, history, lang, langName);
+}
+
+/**
+ * Use AI to generate natural product recommendations with Premium + Budget options.
+ * Instead of a canned 3-question script, AI analyzes the user's need and recommends
+ * specific products with full specs, benefits, and a closing engagement question.
+ */
+async function respondWithProductRecommendations(products: any[], message: string, history: Msg[], lang: string, langName: string) {
+  const zai = await getZai();
+  if (!zai) {
+    // Fallback to canned response if AI unavailable
+    const top = products[0];
+    const others = products.slice(1, 4);
     const matchReplies: Record<string, string> = {
       gujarati: `ચોક્કસ! 👍 પહેલા થોડી વિગતો જાણી લઈએ: 🤔\n\n1️⃣ આ મશીન શું બનાવવા માટે છે?\n2️⃣ દરરોજ કેટલું ઉત્પાદન?\n3️⃣ રેસ્ટોરન્ટ કે ફેક્ટરી?\n\nઆ જણાવો અને હું સાચું મશીન સૂચવીશ! 😊\n\n**${top.name}** (${top.model})\n${top.shortDesc}\n• ક્ષમતા: ${top.capacity} • પાવર: ${top.power}`,
       hindi: `बिल्कुल! 👍 पहले कुछ जानकारी ले लेते हैं: 🤔\n\n1️⃣ यह मशीन क्या बनाने के लिए?\n2️⃣ रोज़ कितना उत्पादन?\n3️⃣ रेस्टोरेंट या फैक्टरी?\n\nबताएं और मैं सही मशीन सुझाऊंगा! 😊\n\n**${top.name}** (${top.model})\n${top.shortDesc}\n• क्षमता: ${top.capacity} • पावर: ${top.power}`,
@@ -150,8 +166,87 @@ async function processMessage(message: string, lower: string, history: Msg[], ca
     return { reply, chips: [{ label: `View ${top.model} →`, productId: top.id }, { label: "Get quote on WhatsApp" }, ...others.slice(0, 2).map((p) => ({ label: `View ${p.model} →`, productId: p.id }))] };
   }
 
-  // STEP 4: AI general fallback — rich context with full product specs + training data
-  return await aiFallback(message, history, lang, langName);
+  // Build rich product context for AI
+  const productContext = products.slice(0, 5).map((p) => {
+    const specs = Array.isArray(p.techSpecs) ? p.techSpecs.filter((s: any) => Array.isArray(s) && s[0] && s[1]).map((s: any) => `${s[0]}: ${s[1]}`).join(", ") : "";
+    const features = Array.isArray(p.keyFeatures) ? p.keyFeatures.filter(Boolean).join(", ") : "";
+    return `Product: ${p.name} (${p.model})
+  Description: ${p.shortDesc}
+  Capacity: ${p.capacity || "N/A"} | Power: ${p.power || "N/A"} | Warranty: ${p.warranty || "1 Year"}
+  Badge: ${p.badge || "Standard"} | Stock: ${p.stockStatus || "In Stock"}
+  Specs: ${specs || "Standard SS 304 construction"}
+  Features: ${features || "Energy efficient, easy to clean"}
+  ID: ${p.id}`;
+  }).join("\n\n");
+
+  const systemPrompt = `You are VTSE Assistant — a warm, professional sales expert for Vishvakarma Techno Steel Equipments (VTSE), a 25+ year commercial kitchen equipment manufacturer in Rajkot, Gujarat, India. 500+ machines installed. ISO 9001:2015 certified. All machines SS 304 food-grade stainless steel, up to 40% energy savings, free installation across India.
+
+LANGUAGE: Respond in ${langName} (the user's language). Be natural and conversational — don't sound like a translation.
+
+The user is looking for a machine. Based on their message, I've found ${products.length} relevant products from our catalog. Here are the FULL DETAILS:
+
+${productContext}
+
+YOUR TASK: Recommend the BEST 2 products for the user's needs. Structure your response as:
+
+1. **Premium Option:** Recommend the best/high-end product — explain WHY it's the best, mention capacity, key features, energy savings, warranty
+2. **Budget-Friendly Option:** Recommend a more affordable alternative — explain what it does, mention capacity, power, key features
+
+For each option:
+- Use **bold** for product name and key specs
+- Mention SS 304 construction, energy savings, warranty
+- Be specific about what the machine can make/do
+- Keep each option to 3-4 lines
+
+CLOSE with an engaging question in ${langName} like:
+- "Would you like to see the price of any of these machines?"
+- "Which option interests you more?"
+- "Shall I share more details?"
+
+Use emojis naturally (🙏 😊 👍 ✨). Be warm and helpful — like a real VTSE salesperson. Don't say "As an AI".`;
+
+  try {
+    const completion = await zai.chat.completions.create({
+      model: "glm-4-flash",
+      messages: [
+        { role: "system", content: systemPrompt },
+        ...history.slice(-6).map((m) => ({ role: m.role, content: m.content })),
+        { role: "user", content: message },
+      ] as any,
+      temperature: 0.6,
+      max_tokens: 600,
+      thinking: { type: "disabled" },
+    } as any);
+    const reply = (completion as any)?.choices?.[0]?.message?.content;
+    if (!reply || !reply.trim()) throw new Error("Empty");
+
+    // Build chips: View product buttons for top 2 products + WhatsApp
+    const chips: { label: string; productId?: string }[] = [
+      { label: `View ${products[0].model} →`, productId: products[0].id },
+      { label: "Get quote on WhatsApp" },
+    ];
+    if (products[1]) {
+      chips.splice(1, 0, { label: `View ${products[1].model} →`, productId: products[1].id });
+    }
+
+    return { reply: reply.trim(), chips };
+  } catch (e) {
+    console.error("Product recommendation AI error:", e);
+    // Fallback to canned response
+    const top = products[0];
+    const others = products.slice(1, 4);
+    const matchReplies: Record<string, string> = {
+      gujarati: `ચોક્કસ! 👍 હું તમને સાચું મશીન સૂચવીશ. 😊\n\n**${top.name}** (${top.model})\n${top.shortDesc}\n• ક્ષમતા: ${top.capacity} • પાવર: ${top.power}`,
+      hindi: `बिल्कुल! 👍 मैं आपको सही मशीन सुझाऊंगा। 😊\n\n**${top.name}** (${top.model})\n${top.shortDesc}\n• क्षमता: ${top.capacity} • पावर: ${top.power}`,
+      english: `Sure! 👍 I'll suggest the right machine. 😊\n\n**${top.name}** (${top.model})\n${top.shortDesc}\n• Capacity: ${top.capacity} • Power: ${top.power}`,
+    };
+    let reply = matchReplies[lang] || matchReplies.english;
+    if (others.length > 0) {
+      const otherText = lang === "gujarati" ? "**બીજા વિકલ્પ:**" : lang === "hindi" ? "**अन्य विकल्प:**" : "**Other options:**";
+      reply += `\n\n${otherText}\n${others.map((p) => `• ${p.name} (${p.model})`).join("\n")}`;
+    }
+    return { reply, chips: [{ label: `View ${top.model} →`, productId: top.id }, { label: "Get quote on WhatsApp" }, ...others.slice(0, 2).map((p) => ({ label: `View ${p.model} →`, productId: p.id }))] };
+  }
 }
 
 async function searchProducts(lower: string) {
