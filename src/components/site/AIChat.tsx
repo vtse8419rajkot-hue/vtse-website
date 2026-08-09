@@ -32,6 +32,26 @@ export default function AIChat() {
   ]);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  // Load persisted chat history (last 20 messages) on mount
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("vtse_chat_history");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setMessages(parsed.slice(-20));
+        }
+      }
+    } catch {}
+  }, []);
+
+  // Persist chat history
+  useEffect(() => {
+    try {
+      localStorage.setItem("vtse_chat_history", JSON.stringify(messages.slice(-20)));
+    } catch {}
+  }, [messages]);
+
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -49,7 +69,7 @@ export default function AIChat() {
     const timeout = setTimeout(() => controller.abort(), 30000);
 
     try {
-      const res = await fetch("/api/chat", {
+      const res = await fetch("/api/ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: text, history: messages.slice(-10), cartItems: useCart.getState().items }),
@@ -123,7 +143,7 @@ export default function AIChat() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
             transition={{ duration: 0.2 }}
-            className="fixed bottom-24 right-4 sm:right-6 z-40 w-[calc(100vw-2rem)] sm:w-96 h-[min(600px,75vh)] bg-card rounded-2xl shadow-2xl border border-border flex flex-col overflow-hidden"
+            className="fixed bottom-24 right-4 sm:right-6 z-40 w-[calc(100vw-2rem)] sm:w-96 h-[min(600px,75vh)] bg-card/90 backdrop-blur-xl rounded-2xl shadow-2xl border border-border flex flex-col overflow-hidden"
           >
             {/* Header */}
             <div className="bg-teal-gradient p-4 flex items-center gap-3">

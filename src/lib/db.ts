@@ -50,6 +50,9 @@ CREATE TABLE IF NOT EXISTS "AITraining" ("id" TEXT PRIMARY KEY, "question" TEXT,
 CREATE TABLE IF NOT EXISTS "Certificate" ("id" TEXT PRIMARY KEY, "title" TEXT, "description" TEXT, "image" TEXT, "issuer" TEXT, "date" TEXT, "order" INTEGER DEFAULT 0, "active" INTEGER DEFAULT 1);
 CREATE TABLE IF NOT EXISTS "FooterContact" ("id" TEXT PRIMARY KEY, "name" TEXT, "phone" TEXT, "role" TEXT, "whatsappNumber" TEXT, "email" TEXT, "active" INTEGER DEFAULT 1, "order" INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS "QuoteRequest" ("id" TEXT PRIMARY KEY, "name" TEXT, "company" TEXT, "email" TEXT, "mobile" TEXT, "gst" TEXT, "city" TEXT, "message" TEXT, "productId" TEXT, "status" TEXT DEFAULT 'pending');
+CREATE TABLE IF NOT EXISTS "AppSetting" ("id" TEXT PRIMARY KEY, "key" TEXT UNIQUE, "value" TEXT, "updatedAt" INTEGER);
+CREATE TABLE IF NOT EXISTS "AIRule" ("id" TEXT PRIMARY KEY, "rule" TEXT, "source" TEXT, "active" INTEGER DEFAULT 1, "createdAt" INTEGER);
+CREATE TABLE IF NOT EXISTS "ChatLog" ("id" TEXT PRIMARY KEY, "role" TEXT, "content" TEXT, "sessionId" TEXT, "createdAt" INTEGER);
 `;
 
 // ALTER TABLE statements to add new columns to existing tables (silently fail if column exists)
@@ -119,6 +122,9 @@ const MODEL_META: Record<string, { jsonFields: string[]; boolFields: string[] }>
   Certificate: { jsonFields: [], boolFields: ["active"] },
   FooterContact: { jsonFields: [], boolFields: ["active"] },
   QuoteRequest: { jsonFields: [], boolFields: [] },
+  AppSetting: { jsonFields: [], boolFields: [] },
+  AIRule: { jsonFields: [], boolFields: ["active"] },
+  ChatLog: { jsonFields: [], boolFields: [] },
 };
 
 export function genId(): string {
@@ -359,6 +365,9 @@ export const db = {
   certificate: makeModel("Certificate"),
   footerContact: makeModel("FooterContact"),
   quoteRequest: makeModel("QuoteRequest"),
+  appSetting: makeModel("AppSetting"),
+  aiRule: makeModel("AIRule"),
+  chatLog: makeModel("ChatLog"),
   async $queryRaw(sql: string, ...args: any[]) {
     const res = await client.execute({ sql, args });
     return res.rows as any[];

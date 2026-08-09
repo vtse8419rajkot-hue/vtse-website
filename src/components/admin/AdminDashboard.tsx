@@ -14,6 +14,7 @@ import { useUI } from "@/lib/store";
 import { toast } from "sonner";
 import AdminLoginModal from "@/components/site/AdminLoginModal";
 import ImageUploader from "@/components/admin/ImageUploader";
+import AIAssistantTab from "@/components/admin/AIAssistantTab";
 import { notifyAdminUpdate } from "@/lib/cross-tab-sync";
 
 const TABS = [
@@ -260,7 +261,7 @@ function TabContent({ tab }: { tab: string }) {
   if (tab === "certificates") return <SimpleCrudTab table="certificate" section="certificates" fields={[{ key: "title", label: "Title" }, { key: "description", label: "Description", area: true }, { key: "image", label: "Certificate Image", image: true }, { key: "issuer", label: "Issuer" }, { key: "date", label: "Date" }, { key: "order", label: "Order", type: "number" }]} title="Certificates" />;
   if (tab === "blog") return <BlogTab />;
   if (tab === "clients") return <ClientsTab />;
-  if (tab === "ai") return <AITrainingTab />;
+  if (tab === "ai") return <AIAssistantTab />;
   if (tab === "seo") return <SeoTab />;
   if (tab === "reviews") return <ReviewsTab />;
   if (tab === "cart") return <CartRequestsTab />;
