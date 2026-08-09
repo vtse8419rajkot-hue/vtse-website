@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   LayoutDashboard, Package, FolderTree, FileText, Layers, Share2, Award,
   Newspaper, Users, Cpu, Search, Star, ShoppingCart, Calendar, HelpCircle,
-  Phone, LogOut, RefreshCw, Loader2, Plus, Trash2, Edit, Save, X, Check, Send,
+  Phone, LogOut, RefreshCw, Loader2, Plus, Trash2, Edit, Save, X, Check, Send, Eye,
 } from "lucide-react";
 import { useUI } from "@/lib/store";
 import { toast } from "sonner";
@@ -385,6 +385,25 @@ function ProductsTab() {
   return (
     <div>
       <SectionHeader title={`Products (${products.length})`} onAdd={() => setEditing({ name: "", model: "", shortDesc: "", fullDesc: "", capacity: "", power: "", weight: "", dimensions: "", warranty: "1 Year", stockStatus: "In Stock", featured: false, active: true, rating: 4.5, badge: "", mainCategoryId: "", subcategoryId: "", techSpecs: [], keyFeatures: [], seoHashtags: [], images: [], youtubeUrl: "", videoUrl: "", videos: [], relatedIds: [], faqs: [] })} onReset={async () => { if (confirm("Reset products to defaults?")) { await api("/api/admin/reset", { method: "POST", body: JSON.stringify({ section: "products" }) }); reload(); } }} />
+      {/* Reset view counts button */}
+      <div className="mb-3 flex justify-end">
+        <button
+          onClick={async () => {
+            if (!confirm("Reset ALL product view counts to 0?\n\nThis will:\n• Set all view counts back to 0\n• Start fresh real-visitor tracking\n• Cannot be undone\n\nNote: New views use bot-filter + IP dedupe (24h window) for accurate counts.")) return;
+            try {
+              await api("/api/admin/products/reset-views", { method: "POST" });
+              toast.success("✅ All view counts reset to 0");
+              notifyAdminUpdate("products");
+              reload();
+            } catch (e) { toast.error("Reset failed: " + (e as Error).message); }
+          }}
+          className="text-xs px-3 py-1.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 font-medium hover:bg-amber-100 inline-flex items-center gap-1.5"
+          title="Reset all product view counts to 0"
+        >
+          <Eye size={12} /> Reset View Counts
+        </button>
+      </div>
+
       {/* Search bar */}
       <div className="mb-3 relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />

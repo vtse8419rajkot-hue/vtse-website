@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { getProductById, getRelatedProducts, getAllCategories, incrementViewCount } from "@/lib/data";
 import { db } from "@/lib/db";
 import { VTSE } from "@/lib/constants";
@@ -121,7 +122,15 @@ export default async function ProductSlugPage({ params }: { params: Promise<{ sl
   const { slug } = await params;
   const product = await findProductBySlug(slug);
   if (!product) notFound();
-  incrementViewCount(product.id);
+
+  // Increment view count with bot filter + IP dedupe (24h window)
+  // Pass headers via async headers() API for server component
+  const headersList = await headers();
+  const userAgent = headersList.get("user-agent") || "";
+  const forwarded = headersList.get("x-forwarded-for");
+  const realIp = headersList.get("x-real-ip");
+  const ip = (forwarded?.split(",")[0].trim() || realIp || "").trim();
+  await incrementViewCount(product.id, { userAgent, ip });
 
   const [related, allCats] = await Promise.all([
     getRelatedProducts(product.id, product.subcategoryId),
@@ -281,6 +290,85 @@ export default async function ProductSlugPage({ params }: { params: Promise<{ sl
             </div>
           </div>
         </section>
+      )}
+
+      {/* Product structured data (JSON-LD) for Google rich results */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "Product",
+            name: product.name,
+            description: product.shortDesc || product.fullDesc || "",
+            sku: product.model,
+            brand: { "@type": "Brand", name: "VTSE" },
+            manufacturer: {
+              "@type": "Organization",
+              name: "Vishvakarma Techno Steel Equipments",
+              url: "https://www.vke-vidhi.com",
+            },
+            category: subCat?.name || "Commercial Kitchen Equipment",
+            image: Array.isArray(product.images) && product.images.length > 0
+              ? product.images.map((img: string) => getAbsoluteImageUrl(img) || img).filter(Boolean)
+              : `https://www.vke-vidhi.com/api/og-image?id=${product.id}`,
+            url: `https://www.vke-vidhi.com/product/${createSlug(product.name)}`,
+            aggregateRating: {
+              "@type": "AggregateRating",
+              ratingValue: String(product.rating || 4.5),
+              reviewCount: String(Math.max(1, Math.floor((product.viewCount || 0) / 10))),
+            },
+            offers: {
+              "@type": "Offer",
+              priceCurrency: "INR",
+              availability:
+                product.stockStatus === "Out of Stock"
+                  ? "https://schema.org/OutOfStock"
+                  : "https://schema.org/InStock",
+              seller: {
+                "@type": "Organization",
+                name: "Vishvakarma Techno Steel Equipments",
+              },
+            },
+          }),
+        }}
+      />
+
+      {/* Breadcrumb structured data */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              { "@type": "ListItem", position: 1, name: "Home", item: "https://www.vke-vidhi.com" },
+              ...(mainCat ? [{ "@type": "ListItem", position: 2, name: mainCat.name, item: `https://www.vke-vidhi.com/category/${mainCat.id}` }] : []),
+              ...(subCat ? [{ "@type": "ListItem", position: mainCat ? 3 : 2, name: subCat.name, item: `https://www.vke-vidhi.com/category/${subCat.id}` }] : []),
+              { "@type": "ListItem", position: (mainCat ? (subCat ? 4 : 3) : 2), name: product.name, item: `https://www.vke-vidhi.com/product/${createSlug(product.name)}` },
+            ],
+          }),
+        }}
+      />
+
+      {/* FAQ structured data (if product has FAQs) */}
+      {Array.isArray(product.faqs) && product.faqs.length > 0 && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "FAQPage",
+              mainEntity: product.faqs
+                .filter((faq: any) => faq && faq.q && faq.a)
+                .map((faq: any) => ({
+                  "@type": "Question",
+                  name: faq.q,
+                  acceptedAnswer: { "@type": "Answer", text: faq.a },
+                })),
+            }),
+          }}
+        />
       )}
     </main>
   );

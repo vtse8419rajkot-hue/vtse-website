@@ -115,6 +115,41 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ id:
           )}
         </div>
       </article>
+
+      {/* Article structured data (JSON-LD) for Google rich results */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "Article",
+            headline: blog.title,
+            description: blog.excerpt || "",
+            author: {
+              "@type": "Organization",
+              name: blog.author || "VTSE Team",
+              url: "https://www.vke-vidhi.com",
+            },
+            publisher: {
+              "@type": "Organization",
+              name: "Vishvakarma Techno Steel Equipments",
+              logo: {
+                "@type": "ImageObject",
+                url: "https://www.vke-vidhi.com/vtse-logo-opt.png",
+              },
+            },
+            mainEntityOfPage: {
+              "@type": "WebPage",
+              "@id": `https://www.vke-vidhi.com/blog/${blog.id}`,
+            },
+            image:
+              Array.isArray(blog.images) && blog.images.length > 0
+                ? blog.images[0]
+                : "https://www.vke-vidhi.com/images/hero-bg.jpg",
+            keywords: Array.isArray(blog.tags) ? blog.tags.join(", ") : "",
+          }),
+        }}
+      />
       <Footer socials={socials} contacts={footerContacts} />
     </main>
   );

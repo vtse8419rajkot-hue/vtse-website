@@ -78,9 +78,9 @@ export default function Loader() {
               transition={{ delay: 0.3 }}
               className="mt-8 text-center"
             >
-              <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+              <div className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
                 VTSE
-              </h1>
+              </div>
               <p className="text-teal-200 text-xs sm:text-sm mt-1 tracking-wide">
                 Vishvakarma Techno Steel Equipments
               </p>

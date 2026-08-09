@@ -2,6 +2,11 @@ import "server-only";
 import { db } from "@/lib/db";
 import { runFullSeed } from "@/lib/seed-data";
 
+// In-memory store for IP-based view deduplication (24-hour window)
+// Key: `${productId}:${ip}`, Value: timestamp of last view
+// Resets on server restart — acceptable for view count approximation
+const viewDedupeMap = new Map<string, number>();
+
 // Auto-seed: if the Product table is empty, run the FULL embedded seed.
 // Works in both dev and production (Vercel/Turso) — no external scripts needed.
 let autoSeedChecked = false;
@@ -87,8 +92,40 @@ export async function getRelatedProducts(productId: string, subcategoryId: strin
   return items.slice(0, 4);
 }
 
-export async function incrementViewCount(id: string) {
+export async function incrementViewCount(id: string, opts?: { userAgent?: string; ip?: string }) {
   try {
+    const ua = (opts?.userAgent || "").toLowerCase();
+
+    // Bot/crawler filter — don't count search engine bots, social previewers, or monitoring tools
+    const botPatterns = [
+      "googlebot", "bingbot", "yandexbot", "baiduspider", "duckduckbot",
+      "slurp", "facebookexternalhit", "twitterbot", "linkedinbot",
+      "whatsapp", "telegrambot", "applebot", "petalbot", "semrushbot",
+      "ahrefsbot", "mj12bot", "dotbot", "bot/", "crawler", "spider",
+      "preview", "fetcher", "scanner", "uptime", "pingdom", "gtmetrix",
+      "pagespeed", "lighthouse", "headless", "phantom", "selenium",
+    ];
+    if (botPatterns.some((p) => ua.includes(p))) return;
+
+    // IP dedupe — same IP within 24 hours = 1 view (in-memory store, resets on server restart)
+    const ip = opts?.ip || "unknown";
+    const dedupeKey = `${id}:${ip}`;
+    const now = Date.now();
+    const lastView = viewDedupeMap.get(dedupeKey);
+    if (lastView && now - lastView < 24 * 60 * 60 * 1000) {
+      // Same IP viewed this product within 24h — skip increment
+      return;
+    }
+    viewDedupeMap.set(dedupeKey, now);
+
+    // Clean up old entries every 1000 views (prevent memory leak)
+    if (viewDedupeMap.size > 5000) {
+      const cutoff = now - 24 * 60 * 60 * 1000;
+      for (const [k, t] of viewDedupeMap.entries()) {
+        if (t < cutoff) viewDedupeMap.delete(k);
+      }
+    }
+
     await db.$executeRaw(`UPDATE "Product" SET "viewCount" = "viewCount" + 1 WHERE id = ?`, id);
   } catch {
     /* noop */
