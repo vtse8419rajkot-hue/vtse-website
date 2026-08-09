@@ -179,14 +179,16 @@ export default async function ProductSlugPage({ params }: { params: Promise<{ sl
       </div>
 
       <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 pb-16 grid lg:grid-cols-2 gap-8">
-        <ProductGallery
-          images={Array.isArray(product.images) ? product.images : []}
-          model={product.model}
-          name={product.name}
-          color={subCat?.color || "teal"}
-          icon={subCat?.icon || "CookingPot"}
-          badge={product.badge}
-        />
+        <div className="lg:sticky lg:top-24 lg:self-start">
+          <ProductGallery
+            images={Array.isArray(product.images) ? product.images : []}
+            model={product.model}
+            name={product.name}
+            color={subCat?.color || "teal"}
+            icon={subCat?.icon || "CookingPot"}
+            badge={product.badge}
+          />
+        </div>
         <div className="space-y-5">
           <div>
             <div className="flex items-center gap-2 mb-2">
@@ -284,35 +286,6 @@ export default async function ProductSlugPage({ params }: { params: Promise<{ sl
                   <div key={i} className="p-3 rounded-lg bg-white border border-blue-100"><h3 className="font-semibold text-sm text-slate-800 mb-1">Q: {faq.q}</h3><p className="text-sm text-slate-600">{faq.a}</p></div>
                 ))}
               </div>
-            </div>
-          )}
-
-          {/* Visible Tags section — hashtags rendered as clickable badges for SEO + UX */}
-          {Array.isArray(product.seoHashtags) && product.seoHashtags.length > 0 && (
-            <div className="p-5 rounded-xl bg-teal-50/50 border border-teal-100">
-              <h2 className="font-bold text-slate-900 mb-3 text-sm uppercase tracking-wide text-teal-600">Tags & Keywords</h2>
-              <div className="flex flex-wrap gap-2">
-                {product.seoHashtags
-                  .filter((tag: any) => typeof tag === "string" && tag.trim())
-                  .map((tag: string, i: number) => {
-                    const cleanTag = tag.replace(/^#/, "");
-                    const displayLabel = cleanTag.replace(/([a-z])([A-Z])/g, "$1 $2");
-                    return (
-                      <a
-                        key={`tag-${i}`}
-                        href={`/machines?q=${encodeURIComponent(displayLabel)}`}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-teal-200 text-teal-700 text-xs font-medium hover:bg-teal-600 hover:text-white hover:border-teal-600 transition-colors"
-                        title={`Search for ${displayLabel}`}
-                      >
-                        <span aria-hidden>#{}</span>
-                        {displayLabel}
-                      </a>
-                    );
-                  })}
-              </div>
-              <p className="text-[11px] text-slate-500 mt-3">
-                Browse related machines by clicking on any tag above.
-              </p>
             </div>
           )}
         </div>
