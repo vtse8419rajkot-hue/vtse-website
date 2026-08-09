@@ -384,7 +384,7 @@ function ProductsTab() {
 
   return (
     <div>
-      <SectionHeader title={`Products (${products.length})`} onAdd={() => setEditing({ name: "", model: "", shortDesc: "", fullDesc: "", capacity: "", power: "", weight: "", dimensions: "", warranty: "1 Year", stockStatus: "In Stock", featured: false, active: true, rating: 4.5, badge: "", mainCategoryId: "", subcategoryId: "", techSpecs: [], keyFeatures: [], seoHashtags: [], images: [], youtubeUrl: "", videoUrl: "", relatedIds: [], faqs: [] })} onReset={async () => { if (confirm("Reset products to defaults?")) { await api("/api/admin/reset", { method: "POST", body: JSON.stringify({ section: "products" }) }); reload(); } }} />
+      <SectionHeader title={`Products (${products.length})`} onAdd={() => setEditing({ name: "", model: "", shortDesc: "", fullDesc: "", capacity: "", power: "", weight: "", dimensions: "", warranty: "1 Year", stockStatus: "In Stock", featured: false, active: true, rating: 4.5, badge: "", mainCategoryId: "", subcategoryId: "", techSpecs: [], keyFeatures: [], seoHashtags: [], images: [], youtubeUrl: "", videoUrl: "", videos: [], relatedIds: [], faqs: [] })} onReset={async () => { if (confirm("Reset products to defaults?")) { await api("/api/admin/reset", { method: "POST", body: JSON.stringify({ section: "products" }) }); reload(); } }} />
       {/* Search bar */}
       <div className="mb-3 relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -435,6 +435,7 @@ function ProductEditor({ product, categories, allProducts, onSave, onCancel }: a
     keyFeatures: Array.isArray(product.keyFeatures) ? product.keyFeatures : [],
     seoHashtags: Array.isArray(product.seoHashtags) ? product.seoHashtags : [],
     relatedIds: Array.isArray(product.relatedIds) ? product.relatedIds : [],
+    videos: Array.isArray(product.videos) ? product.videos : [],
   };
   const [p, setP] = useState<any>(normalizedProduct);
   const [relatedSearch, setRelatedSearch] = useState("");
@@ -579,13 +580,33 @@ function ProductEditor({ product, categories, allProducts, onSave, onCancel }: a
         <Input label="Rating" type="number" value={p.rating || 4.5} onChange={(v) => up("rating", Number(v))} />
       </div>
 
-      {/* Video Section */}
+      {/* Video Section — multiple YouTube URLs + optional MP4 */}
       <div className="p-3 rounded-xl bg-purple-50/50 border border-purple-100">
-        <p className="text-xs text-purple-700 font-medium mb-2">Machine Demo Video [Direct Play on Website]</p>
-        <p className="text-[11px] text-slate-500 mb-2">Customers can watch the video directly on the product page without leaving.</p>
-        <div className="space-y-2">
-          <Input label="YouTube URL" value={p.youtubeUrl || ""} onChange={(v) => up("youtubeUrl", v)} />
-          <Input label="Or Paste Video URL (MP4/WebM)" value={p.videoUrl || ""} onChange={(v) => up("videoUrl", v)} />
+        <div className="flex items-center justify-between mb-2">
+          <div>
+            <p className="text-xs text-purple-700 font-medium">Machine Demo Videos [Direct Play on Website]</p>
+            <p className="text-[11px] text-slate-500 mt-0.5">Add unlimited YouTube URLs — customers can watch all videos directly on the product page. Paste full YouTube URL (watch?v=, youtu.be, shorts, embed).</p>
+          </div>
+          <button type="button" onClick={() => up("videos", [...(p.videos || []), ""])} className="text-xs px-2 py-1 rounded bg-purple-500 text-white font-medium hover:bg-purple-600 inline-flex items-center gap-1 shrink-0"><Plus size={12} /> Add Video</button>
+        </div>
+        {(p.videos || []).length === 0 && (
+          <p className="text-[11px] text-slate-400 italic">No videos added yet. Click "Add Video" to paste a YouTube URL.</p>
+        )}
+        {(p.videos || []).map((url: string, i: number) => (
+          <div key={i} className="flex gap-2 mb-2 items-center">
+            <span className="text-[10px] font-mono text-slate-400 w-6 shrink-0">#{i + 1}</span>
+            <input
+              placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
+              value={url}
+              onChange={(e) => { const v = [...(p.videos || [])]; v[i] = e.target.value; up("videos", v); }}
+              className="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-sm"
+            />
+            <button type="button" onClick={() => up("videos", (p.videos || []).filter((_: any, j: number) => j !== i))} className="px-2 text-red-400 hover:text-red-600 shrink-0" title="Remove video"><Trash2 size={14} /></button>
+          </div>
+        ))}
+        {/* Optional MP4 direct URL */}
+        <div className="mt-3 pt-3 border-t border-purple-100">
+          <Input label="Or Paste Direct Video URL (MP4/WebM) — optional" value={p.videoUrl || ""} onChange={(v) => up("videoUrl", v)} />
         </div>
       </div>
 

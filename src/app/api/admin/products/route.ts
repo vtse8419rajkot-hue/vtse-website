@@ -20,7 +20,7 @@ export async function GET() {
 }
 
 function normalizeArrayFields(data: any) {
-  ["techSpecs", "keyFeatures", "seoHashtags", "images", "arImages", "faqs"].forEach((k) => {
+  ["techSpecs", "keyFeatures", "seoHashtags", "images", "arImages", "faqs", "videos"].forEach((k) => {
     if (!data[k]) data[k] = [];
     if (!Array.isArray(data[k])) data[k] = [];
   });

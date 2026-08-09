@@ -29,6 +29,46 @@ function getAbsoluteImageUrl(img: string): string | null {
   return `https://www.vke-vidhi.com${img.startsWith("/") ? "" : "/"}${img}`;
 }
 
+// Helper: normalize any YouTube URL format to a canonical embed URL
+// Supports: watch?v=ID, youtu.be/ID, /embed/ID, /shorts/ID, m.youtube.com, www.youtube.com, youtube-nocookie.com
+function toYouTubeEmbed(raw: string): string | null {
+  if (!raw || typeof raw !== "string") return null;
+  const url = raw.trim();
+  if (!url) return null;
+
+  // Already an embed URL — just normalize the domain
+  const embedMatch = url.match(/(?:youtube(?:-nocookie)?\.com)\/(?:embed\/)([A-Za-z0-9_-]{6,})/);
+  if (embedMatch) {
+    return `https://www.youtube.com/embed/${embedMatch[1]}`;
+  }
+
+  // youtu.be/ID
+  const shortMatch = url.match(/youtu\.be\/([A-Za-z0-9_-]{6,})/);
+  if (shortMatch) {
+    return `https://www.youtube.com/embed/${shortMatch[1]}`;
+  }
+
+  // /shorts/ID
+  const shortsMatch = url.match(/youtube\.com\/shorts\/([A-Za-z0-9_-]{6,})/);
+  if (shortsMatch) {
+    return `https://www.youtube.com/embed/${shortsMatch[1]}`;
+  }
+
+  // watch?v=ID or watch?v=ID&list=... etc
+  const watchMatch = url.match(/[?&]v=([A-Za-z0-9_-]{6,})/);
+  if (watchMatch) {
+    return `https://www.youtube.com/embed/${watchMatch[1]}`;
+  }
+
+  // If it's just an 11-char ID
+  if (/^[A-Za-z0-9_-]{11}$/.test(url)) {
+    return `https://www.youtube.com/embed/${url}`;
+  }
+
+  // Couldn't parse — return original (may still work if it's a valid embed URL)
+  return url;
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const product = await findProductBySlug(slug);
@@ -160,18 +200,45 @@ export default async function ProductSlugPage({ params }: { params: Promise<{ sl
               </ul>
             </div>
           )}
-          {(product.youtubeUrl || product.videoUrl) && (
-            <div className="p-5 rounded-xl bg-purple-50/50 border border-purple-100">
-              <h2 className="font-bold text-slate-900 mb-3 text-sm uppercase tracking-wide text-purple-600">Demo Video</h2>
-              {product.youtubeUrl ? (
-                <div className="relative aspect-video rounded-xl overflow-hidden shadow-lg">
-                  <iframe src={product.youtubeUrl.replace(/watch\?v=/, "embed/").replace(/youtu\.be\//, "youtube.com/embed/")} title={`${product.name} demo`} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen className="w-full h-full" />
+          {(() => {
+            // Build a list of YouTube embed URLs: new `videos` array first, then legacy `youtubeUrl`
+            const videoList: string[] = Array.isArray(product.videos)
+              ? product.videos.filter((v: any) => typeof v === "string" && v.trim())
+              : [];
+            if (product.youtubeUrl && typeof product.youtubeUrl === "string" && product.youtubeUrl.trim() && !videoList.includes(product.youtubeUrl)) {
+              videoList.push(product.youtubeUrl);
+            }
+            const embeds = videoList.map((v) => toYouTubeEmbed(v)).filter((e): e is string => !!e);
+            const hasMP4 = product.videoUrl && typeof product.videoUrl === "string" && product.videoUrl.trim();
+
+            if (embeds.length === 0 && !hasMP4) return null;
+
+            return (
+              <div className="p-5 rounded-xl bg-purple-50/50 border border-purple-100">
+                <h2 className="font-bold text-slate-900 mb-3 text-sm uppercase tracking-wide text-purple-600">
+                  Demo Video{embeds.length > 1 ? `s (${embeds.length})` : ""}
+                </h2>
+                <div className="space-y-4">
+                  {embeds.map((embedUrl, i) => (
+                    <div key={`yt-${i}`} className="relative aspect-video rounded-xl overflow-hidden shadow-lg">
+                      <iframe
+                        src={embedUrl}
+                        title={`${product.name} demo video ${i + 1}`}
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                        className="w-full h-full"
+                      />
+                    </div>
+                  ))}
+                  {hasMP4 && (
+                    <div className="aspect-video rounded-xl overflow-hidden shadow-lg">
+                      <video src={product.videoUrl} controls className="w-full h-full bg-black" />
+                    </div>
+                  )}
                 </div>
-              ) : (
-                <div className="aspect-video rounded-xl overflow-hidden shadow-lg"><video src={product.videoUrl} controls className="w-full h-full bg-black" /></div>
-              )}
-            </div>
-          )}
+              </div>
+            );
+          })()}
           {Array.isArray(product.faqs) && product.faqs.length > 0 && (
             <div className="p-5 rounded-xl bg-blue-50/50 border border-blue-100">
               <h2 className="font-bold text-slate-900 mb-3 text-sm uppercase tracking-wide text-blue-600">Frequently Asked Questions</h2>
