@@ -83,11 +83,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const canonicalUrl = `https://www.vke-vidhi.com/product/${createSlug(product.name)}`;
 
   // Build product-specific keywords by blending base keywords + product hashtags + specs
-  // Hashtags (#CookingKettle) are stripped of # and added as natural keywords
+  // Hashtags can be with # (e.g. #CookingKettle) or plain text (e.g. "namkeen machine")
+  // Both are normalized: # stripped, camelCase -> spaces, lowercased
   const hashtagKeywords = Array.isArray(product.seoHashtags)
     ? product.seoHashtags
-        .filter((h: string) => typeof h === "string" && h.startsWith("#"))
-        .map((h: string) => h.replace(/^#/, "").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase())
+        .filter((h: any) => typeof h === "string" && h.trim())
+        .map((h: string) => h.replace(/^#/, "").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().trim())
+        .filter((h: string) => h.length > 0)
     : [];
   const specKeywords = [product.capacity, product.power, product.warranty]
     .filter((s: any) => typeof s === "string" && s.trim())
@@ -367,7 +369,8 @@ export default async function ProductSlugPage({ params }: { params: Promise<{ sl
             keywords: Array.isArray(product.seoHashtags)
               ? product.seoHashtags
                   .filter((h: any) => typeof h === "string" && h.trim())
-                  .map((h: string) => h.replace(/^#/, "").replace(/([a-z])([A-Z])/g, "$1 $2"))
+                  .map((h: string) => h.replace(/^#/, "").replace(/([a-z])([A-Z])/g, "$1 $2").trim())
+                  .filter((h: string) => h.length > 0)
                   .join(", ")
               : undefined,
             image: Array.isArray(product.images) && product.images.length > 0
