@@ -179,8 +179,8 @@ export default async function ProductSlugPage({ params }: { params: Promise<{ sl
         {subCat && <span className="text-slate-700">{subCat.name}</span>}
       </div>
 
-      <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 pb-16 grid lg:grid-cols-2 gap-8">
-        <div className="lg:sticky lg:top-24 lg:self-start">
+      <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 pb-16 grid lg:grid-cols-2 gap-8 items-start">
+        <div className="lg:sticky lg:top-24 lg:self-start lg:h-fit">
           <ProductGallery
             images={Array.isArray(product.images) ? product.images : []}
             model={product.model}
