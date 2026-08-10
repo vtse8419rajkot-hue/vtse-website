@@ -13,10 +13,10 @@ interface Msg {
 }
 
 const SUGGESTIONS = [
-  "Show me namkeen making machines",
-  "What cooking kettles do you have?",
-  "Tell me about your warranty",
-  "I need a deep fryer for snacks",
+  "Which machine for namkeen?",
+  "મારે મશીન જોઈએ છે",
+  "नमकीन मशीन चाहिए",
+  "Compare kettles",
 ];
 
 export default function AIChat() {
@@ -26,7 +26,7 @@ export default function AIChat() {
   const [messages, setMessages] = useState<Msg[]>([
     {
       role: "assistant",
-      content: `Namaste! 🙏 I'm the VTSE AI Assistant. I can help you find the right commercial kitchen or food processing machine, answer questions about specs, pricing, and more. How can I help you today?`,
+      content: `Namaste! 🙏 I'm VTSE Assistant. I speak ALL languages — Gujarati, Hindi, English, and more! મારી સાથે ગુજરાતીમાં વાત કરો! हिंदी में बात करें! How can I help you today?`,
       chips: SUGGESTIONS.map((s) => ({ label: s })),
     },
   ]);

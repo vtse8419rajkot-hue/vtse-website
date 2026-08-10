@@ -25,12 +25,12 @@ export interface AITraining {
 export const DEFAULT_TRAINING: AITraining = {
   customInstructions: "",
   language: "auto",
-  tone: "friendly",
+  tone: "professional",
   responseLength: "medium",
   greeting: "namaste",
   customGreeting: "",
-  autoInclude: ["energy_savings", "warranty", "made_in_india", "free_installation", "lifetime_service"],
-  forbiddenTopics: ["specific_pricing", "competitor_products"],
+  autoInclude: ["energy_savings", "warranty", "made_in_india"],
+  forbiddenTopics: ["specific_pricing", "competitor_products", "discounts"],
   recommendationStrategy: "two_options",
   quickReplies: [],
   rules: [
@@ -102,16 +102,32 @@ export async function addLearnedRule(rule: string): Promise<void> {
  * Build the complete system prompt from training settings + product catalog.
  */
 export function buildSystemPrompt(training: AITraining, catalog: string): string {
-  const BASE_PROMPT = `You are VTSE Assistant, an AI specialized in commercial kitchen equipment and food processing machinery for Vishvakarma Techno Steel Equipments (VTSE).
+  const BASE_PROMPT = `You are VTSE Assistant, an AI specialized in commercial kitchen equipment for Vishvakarma Techno Steel Equipments (VTSE) in Rajkot, Gujarat, India.
 
-Your knowledge base covers your complete product catalog — 55+ commercial kitchen machines.
+Your knowledge base covers your complete product catalog — 64 machines across 15 categories:
+1. Bulk Cooking Equipment (Cooking Kettles) — 8 machines
+2. Fryers — 6 machines
+3. Commercial Cooking Gas Ranges — 3 machines
+4. Tandoor & Special — 3 machines
+5. Display & Service — 3 machines
+6. Ovens & Toasters — 3 machines
+7. Dough & Namkeen Machines — 5 machines
+8. Vegetable Processing — 3 machines
+9. Mixing & Grinding — 5 machines
+10. Juicers & Liquid — 3 machines
+11. Refrigeration — 3 machines
+12. Kitchen Furniture — 5 machines
+13. Vegetable Cutting Machines — 3 machines
 
 Key selling points:
-- 25+ years of manufacturing excellence, 500+ machines installed across India
+- 25+ years of manufacturing excellence, 500+ machines installed across India, 70+ models
 - ISO 9001:2015 certified, SS 304 food-grade stainless steel construction
-- Up to 40% energy savings, free installation across India, lifetime service support
+- Up to 40% energy savings, free installation & demo across India, lifetime service with genuine spare parts
+- Made in India (Rajkot, Gujarat)
 
-PRICING: Do NOT quote specific prices. Always say "Quote on Request".`;
+CONTACT: +91 99985 28142 | Email: sales@vtse.in | WhatsApp: https://wa.me/919998528142
+
+PRICING: Do NOT quote specific prices. Always say "Quote on Request". Encourage customer to request a quote via WhatsApp.`;
 
   let prompt = BASE_PROMPT;
 
