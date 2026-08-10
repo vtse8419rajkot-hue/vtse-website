@@ -726,12 +726,19 @@ function ProductEditor({ product, categories, allProducts, onSave, onCancel }: a
 
       {/* SEO Hashtags */}
       <div className="p-3 rounded-xl bg-indigo-50/50 border border-indigo-100">
-        <p className="text-xs text-indigo-700 font-medium mb-1">SEO Hashtags (Hidden from website, for Google ranking)</p>
-        <p className="text-[11px] text-slate-500 mb-2">Add hashtags for Google indexing. Not visible to customers.</p>
+        <p className="text-xs text-indigo-700 font-medium mb-1">SEO Hashtags (for Google ranking)</p>
+        <p className="text-[11px] text-slate-500 mb-2">Type keywords with # (e.g., #CookingKettle #NamkeenMachine). Separated by spaces or commas. # is auto-added if missing.</p>
         <input
           placeholder="#CookingKettle #NamkeenMachine #VTSE"
           value={(p.seoHashtags || []).join(" ")}
-          onChange={(e) => up("seoHashtags", e.target.value.split(/\s+/).filter(Boolean))}
+          onChange={(e) => {
+            // Split by spaces OR commas, preserve # prefix, auto-add # if missing
+            const tags = e.target.value
+              .split(/[\s,]+/)
+              .filter(Boolean)
+              .map((tag: string) => tag.startsWith("#") ? tag : "#" + tag);
+            up("seoHashtags", tags);
+          }}
           className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
         />
       </div>

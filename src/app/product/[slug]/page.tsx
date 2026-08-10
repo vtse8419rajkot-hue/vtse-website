@@ -193,8 +193,8 @@ export default async function ProductSlugPage({ params }: { params: Promise<{ sl
         <div className="space-y-5">
           <div>
             <div className="flex items-center gap-2 mb-2">
-              <Stars rating={product.rating} size={16} />
-              <span className="text-sm font-medium text-teal-700">{product.rating.toFixed(1)}</span>
+              <Stars rating={Number(product.rating) || 4.5} size={16} />
+              <span className="text-sm font-medium text-teal-700">{(Number(product.rating) || 4.5).toFixed(1)}</span>
               <span className="text-xs text-slate-400">• {product.viewCount} views</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 mb-1">{product.name}</h1>
@@ -217,11 +217,11 @@ export default async function ProductSlugPage({ params }: { params: Promise<{ sl
           <div className="flex flex-col sm:flex-row gap-3">
             <ProductDetailClient product={product} whatsappMsg={whatsappMsg} />
           </div>
-          {product.techSpecs && product.techSpecs.length > 0 && (
+          {Array.isArray(product.techSpecs) && product.techSpecs.length > 0 && (
             <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-sm">
               <h2 className="font-bold text-slate-900 mb-3 text-sm uppercase tracking-wide text-teal-600">Technical Specifications</h2>
               <div className="rounded-xl border border-border overflow-hidden">
-                {product.techSpecs.map((s: any, i: number) => (
+                {product.techSpecs.filter((s: any) => Array.isArray(s) && s[0] && s[1]).map((s: any, i: number) => (
                   <div key={i} className={`flex ${i % 2 === 0 ? "bg-slate-50" : "bg-card"}`}>
                     <div className="w-1/2 px-4 py-2.5 text-sm font-medium text-slate-700">{s[0]}</div>
                     <div className="w-1/2 px-4 py-2.5 text-sm text-slate-600">{s[1]}</div>
@@ -230,11 +230,11 @@ export default async function ProductSlugPage({ params }: { params: Promise<{ sl
               </div>
             </div>
           )}
-          {product.keyFeatures && product.keyFeatures.length > 0 && (
+          {Array.isArray(product.keyFeatures) && product.keyFeatures.length > 0 && (
             <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-sm">
               <h2 className="font-bold text-slate-900 mb-3 text-sm uppercase tracking-wide text-teal-600">Key Features</h2>
               <ul className="space-y-2">
-                {product.keyFeatures.map((f: string, i: number) => (
+                {product.keyFeatures.filter((f: any) => typeof f === "string" && f.trim()).map((f: string, i: number) => (
                   <li key={i} className="flex items-start gap-2 text-sm text-slate-600"><span className="w-1.5 h-1.5 rounded-full bg-teal-500 mt-1.5 shrink-0" />{f}</li>
                 ))}
               </ul>
