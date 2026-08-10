@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { toast } from "sonner";
 import {
   Bot, User, Send, Loader2, Sparkles, Settings, MessageSquare,
-  Trash2, Plus, Save, X, Check, Cpu, Eye, RefreshCw, BookOpen,
+  Trash2, Plus, Save, Check, BookOpen,
 } from "lucide-react";
 
 // ---------- helpers ----------
@@ -17,103 +17,86 @@ async function api(path: string, opts?: RequestInit) {
   return res.json();
 }
 
-function useFetch<T>(path: string, deps: any[] = []) {
-  const [data, setData] = useState<T | null>(null);
+// ---------- types ----------
+interface AITraining {
+  customInstructions: string;
+  language: string;
+  tone: string;
+  responseLength: string;
+  greeting: string;
+  customGreeting: string;
+  autoInclude: string[];
+  forbiddenTopics: string[];
+  recommendationStrategy: string;
+  quickReplies: { trigger: string; reply: string }[];
+  rules: string[];
+}
+
+const DEFAULT_TRAINING: AITraining = {
+  customInstructions: "",
+  language: "auto",
+  tone: "friendly",
+  responseLength: "medium",
+  greeting: "namaste",
+  customGreeting: "",
+  autoInclude: ["energy_savings", "warranty", "made_in_india", "free_installation", "lifetime_service"],
+  forbiddenTopics: ["specific_pricing", "competitor_products"],
+  recommendationStrategy: "two_options",
+  quickReplies: [],
+  rules: [],
+};
+
+interface ChatMsg {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  extractedRule?: string | null;
+}
+
+// ---------- Main Component ----------
+export default function AIAssistantTab() {
+  const [subTab, setSubTab] = useState<"train" | "config">("train");
+  const [training, setTraining] = useState<AITraining>(DEFAULT_TRAINING);
   const [loading, setLoading] = useState(true);
-  const reload = useCallback(async () => {
+  const [savingSettings, setSavingSettings] = useState(false);
+
+  const loadSettings = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(path, { credentials: "same-origin" });
-      if (res.ok) setData(await res.json());
-    } catch {}
+      const data = await api("/api/admin/ai-training");
+      if (data.training) setTraining(data.training);
+    } catch (e) {
+      console.error("Failed to load AI training:", e);
+    }
     setLoading(false);
-  }, [path]);
+  }, []);
+
   useEffect(() => {
     let active = true;
     (async () => {
       setLoading(true);
       try {
-        const res = await fetch(path, { credentials: "same-origin" });
-        if (res.ok && active) setData(await res.json());
-      } catch {}
+        const data = await api("/api/admin/ai-training");
+        if (active && data.training) setTraining(data.training);
+      } catch (e) {
+        console.error("Failed to load AI training:", e);
+      }
       if (active) setLoading(false);
     })();
     return () => { active = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, ...deps]);
-  return { data, loading, reload, setData };
-}
-
-// ---------- types ----------
-interface AISettings {
-  customInstructions: string;
-  responseLanguage: string;
-  tone: string;
-  responseLength: string;
-  greetingStyle: string;
-  autoInclude: {
-    energy_savings: boolean;
-    warranty: boolean;
-    made_in_india: boolean;
-    free_installation: boolean;
-    lifetime_service: boolean;
-  };
-  forbiddenTopics: string[];
-  recommendationStrategy: string;
-  behaviorRules: string[];
-  quickReplies: { trigger: string; reply: string }[];
-}
-
-interface Rule { id: string; rule: string; source: string; active: number; createdAt: number; }
-
-const DEFAULT_SETTINGS: AISettings = {
-  customInstructions: "",
-  responseLanguage: "auto",
-  tone: "friendly",
-  responseLength: "medium",
-  greetingStyle: "namaste",
-  autoInclude: { energy_savings: true, warranty: true, made_in_india: true, free_installation: true, lifetime_service: true },
-  forbiddenTopics: ["specific_pricing", "competitor_products"],
-  recommendationStrategy: "two_options",
-  behaviorRules: [],
-  quickReplies: [],
-};
-
-// ---------- Main Component ----------
-export default function AIAssistantTab() {
-  const [subTab, setSubTab] = useState<"config" | "train" | "rules">("train");
-  const { data, loading, reload } = useFetch<{ settings: AISettings; rules: Rule[] }>("/api/admin/ai-training");
-  const [settings, setSettings] = useState<AISettings>(DEFAULT_SETTINGS);
-  const [rules, setRules] = useState<Rule[]>([]);
-  const [savingSettings, setSavingSettings] = useState(false);
-
-  // Sync fetched data into local state (deferred to avoid setState-in-effect)
-  useEffect(() => {
-    if (!data) return;
-    const t = setTimeout(() => {
-      if (data.settings) setSettings(data.settings);
-      if (data.rules) setRules(data.rules);
-    }, 0);
-    return () => clearTimeout(t);
-  }, [data]);
+  }, []);
 
   const saveSettings = async () => {
     setSavingSettings(true);
     try {
-      await api("/api/admin/ai-training", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(settings) });
+      await api("/api/admin/ai-training", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(training),
+      });
       toast.success("✅ AI settings saved!");
-      reload();
     } catch (e) { toast.error("Save failed: " + (e as Error).message); }
     setSavingSettings(false);
-  };
-
-  const deleteRule = async (id: string) => {
-    if (!confirm("Delete this learned rule?")) return;
-    try {
-      await api(`/api/admin/ai-training?id=${id}`, { method: "DELETE" });
-      toast.success("Rule deleted");
-      reload();
-    } catch (e) { toast.error("Delete failed: " + (e as Error).message); }
   };
 
   if (loading) return <div className="flex items-center justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-teal-600" /></div>;
@@ -128,23 +111,23 @@ export default function AIAssistantTab() {
         <button onClick={() => setSubTab("config")} className={`px-4 py-2 text-sm font-medium border-b-2 transition ${subTab === "config" ? "border-teal-600 text-teal-700" : "border-transparent text-slate-500 hover:text-slate-700"}`}>
           <Settings size={14} className="inline mr-1.5" /> Configuration
         </button>
-        <button onClick={() => setSubTab("rules")} className={`px-4 py-2 text-sm font-medium border-b-2 transition ${subTab === "rules" ? "border-teal-600 text-teal-700" : "border-transparent text-slate-500 hover:text-slate-700"}`}>
-          <BookOpen size={14} className="inline mr-1.5" /> Learned Rules ({rules.length})
-        </button>
       </div>
 
-      {subTab === "train" && <TrainingChat settings={settings} rules={rules} onRuleAdded={reload} />}
-      {subTab === "config" && <ConfigPanel settings={settings} setSettings={setSettings} onSave={saveSettings} saving={savingSettings} />}
-      {subTab === "rules" && <RulesList rules={rules} onDelete={deleteRule} />}
+      {subTab === "train" && <TrainingChat training={training} onSettingsChanged={loadSettings} />}
+      {subTab === "config" && <ConfigPanel training={training} setTraining={setTraining} onSave={saveSettings} saving={savingSettings} />}
     </div>
   );
 }
 
 // ---------- Training Chat (WhatsApp-style) ----------
-function TrainingChat({ settings, rules, onRuleAdded }: { settings: AISettings; rules: Rule[]; onRuleAdded: () => void }) {
+function TrainingChat({ training, onSettingsChanged }: { training: AITraining; onSettingsChanged: () => void }) {
   const [mode, setMode] = useState<"train" | "test">("train");
-  const [messages, setMessages] = useState<{ role: "user" | "assistant"; content: string; extractedRule?: string | null }[]>([
-    { role: "assistant", content: "Namaste! 🙏 I'm your VTSE AI Assistant in training mode. Chat with me like a customer would. Give me feedback like 'always mention warranty' and I'll learn automatically! ✅" },
+  const [messages, setMessages] = useState<ChatMsg[]>([
+    {
+      id: "welcome",
+      role: "assistant",
+      content: "Namaste! 🙏 I'm your VTSE AI Assistant in training mode. Chat with me like a customer would. Give me feedback like 'always mention warranty' and I'll learn automatically! ✅",
+    },
   ]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -156,26 +139,40 @@ function TrainingChat({ settings, rules, onRuleAdded }: { settings: AISettings; 
 
   const send = async () => {
     if (!input.trim() || loading) return;
-    const userMsg = { role: "user" as const, content: input };
-    setMessages((m) => [...m, userMsg]);
+    const userMsg: ChatMsg = { id: "u-" + Date.now(), role: "user", content: input };
+    const newMessages = [...messages, userMsg];
+    setMessages(newMessages);
     setInput("");
     setLoading(true);
     try {
-      const data = await api("/api/admin/ai-training", {
+      const data = await api("/api/admin/ai-training/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode, message: userMsg.content, history: messages.slice(-10) }),
+        body: JSON.stringify({
+          mode,
+          messages: newMessages.map((m) => ({ role: m.role, content: m.content })),
+        }),
       });
-      setMessages((m) => [...m, { role: "assistant", content: data.reply, extractedRule: data.extractedRule }]);
+      setMessages((m) => [...m, { id: "a-" + Date.now(), role: "assistant", content: data.reply, extractedRule: data.extractedRule }]);
       if (data.extractedRule) {
         toast.success(`✅ Learned: ${data.extractedRule}`, { duration: 5000 });
-        onRuleAdded();
+        onSettingsChanged();
       }
     } catch (e) {
-      setMessages((m) => [...m, { role: "assistant", content: "Sorry, I couldn't process that. 😅" }]);
+      setMessages((m) => [...m, { id: "err-" + Date.now(), role: "assistant", content: "Sorry, I couldn't process that. 😅" }]);
       toast.error("Chat failed: " + (e as Error).message);
     }
     setLoading(false);
+  };
+
+  const renderContent = (content: string) => {
+    return content.split(/(\*\*[^*]+\*\*)/g).map((part, idx) =>
+      part.startsWith("**") && part.endsWith("**") ? (
+        <strong key={idx} className="font-bold">{part.slice(2, -2)}</strong>
+      ) : (
+        <span key={idx}>{part}</span>
+      )
+    );
   };
 
   return (
@@ -215,22 +212,14 @@ function TrainingChat({ settings, rules, onRuleAdded }: { settings: AISettings; 
 
           {/* Messages */}
           <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/50" style={{ scrollbarWidth: "thin" }}>
-            {messages.map((m, i) => (
-              <div key={i} className={`flex gap-2 ${m.role === "user" ? "flex-row-reverse" : ""}`}>
+            {messages.map((m) => (
+              <div key={m.id} className={`flex gap-2 ${m.role === "user" ? "flex-row-reverse" : ""}`}>
                 <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${m.role === "user" ? "bg-amber-500" : "bg-teal-600"}`}>
                   {m.role === "user" ? <User className="w-4 h-4 text-white" /> : <Bot className="w-4 h-4 text-white" />}
                 </div>
                 <div className={`max-w-[75%] flex flex-col gap-1.5`}>
                   <div className={`px-3.5 py-2.5 rounded-2xl text-sm ${m.role === "user" ? "bg-amber-500 text-white rounded-tr-sm" : "bg-white border border-border text-slate-700 rounded-tl-sm"}`}>
-                    <div className="whitespace-pre-wrap leading-relaxed">
-                      {m.content.split(/(\*\*[^*]+\*\*)/g).map((part, idx) =>
-                        part.startsWith("**") && part.endsWith("**") ? (
-                          <strong key={idx} className="font-bold">{part.slice(2, -2)}</strong>
-                        ) : (
-                          <span key={idx}>{part}</span>
-                        )
-                      )}
-                    </div>
+                    <div className="whitespace-pre-wrap leading-relaxed">{renderContent(m.content)}</div>
                   </div>
                   {m.extractedRule && (
                     <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-50 text-green-700 text-[11px] font-medium border border-green-200">
@@ -288,14 +277,14 @@ function TrainingChat({ settings, rules, onRuleAdded }: { settings: AISettings; 
       <div className="space-y-4">
         <div className="rounded-xl border border-border bg-card p-4">
           <h3 className="text-sm font-semibold text-slate-900 mb-3 flex items-center gap-2">
-            <BookOpen size={14} className="text-teal-600" /> Learned Rules ({rules.length})
+            <BookOpen size={14} className="text-teal-600" /> Learned Rules ({training.rules?.length || 0})
           </h3>
           <div className="space-y-2 max-h-60 overflow-y-auto">
-            {rules.length === 0 && <p className="text-xs text-slate-400 italic">No rules learned yet. Start training!</p>}
-            {rules.map((r) => (
-              <div key={r.id} className="p-2 rounded-lg bg-green-50 border border-green-200 text-xs text-green-800 flex items-start gap-2">
+            {(!training.rules || training.rules.length === 0) && <p className="text-xs text-slate-400 italic">No rules learned yet. Start training!</p>}
+            {training.rules?.map((r, i) => (
+              <div key={i} className="p-2 rounded-lg bg-green-50 border border-green-200 text-xs text-green-800 flex items-start gap-2">
                 <Check size={12} className="mt-0.5 shrink-0" />
-                <span className="flex-1">{r.rule}</span>
+                <span className="flex-1">{r}</span>
               </div>
             ))}
           </div>
@@ -319,36 +308,34 @@ function TrainingChat({ settings, rules, onRuleAdded }: { settings: AISettings; 
 }
 
 // ---------- Configuration Panel ----------
-function ConfigPanel({ settings, setSettings, onSave, saving }: {
-  settings: AISettings;
-  setSettings: (s: AISettings) => void;
+function ConfigPanel({ training, setTraining, onSave, saving }: {
+  training: AITraining;
+  setTraining: (s: AITraining) => void;
   onSave: () => void;
   saving: boolean;
 }) {
-  const update = (patch: Partial<AISettings>) => setSettings({ ...settings, ...patch });
-  const updateAutoInclude = (key: keyof AISettings["autoInclude"], val: boolean) =>
-    setSettings({ ...settings, autoInclude: { ...settings.autoInclude, [key]: val } });
+  const update = (patch: Partial<AITraining>) => setTraining({ ...training, ...patch });
 
-  const toggleForbidden = (topic: string) => {
-    const has = settings.forbiddenTopics.includes(topic);
-    update({ forbiddenTopics: has ? settings.forbiddenTopics.filter((t) => t !== topic) : [...settings.forbiddenTopics, topic] });
+  const toggleArrayItem = (key: "autoInclude" | "forbiddenTopics", item: string) => {
+    const arr = training[key] || [];
+    update({ [key]: arr.includes(item) ? arr.filter((x) => x !== item) : [...arr, item] } as any);
   };
 
-  const addRule = () => update({ behaviorRules: [...settings.behaviorRules, ""] });
+  const addRule = () => update({ rules: [...(training.rules || []), ""] });
   const updateRule = (i: number, val: string) => {
-    const rules = [...settings.behaviorRules];
+    const rules = [...(training.rules || [])];
     rules[i] = val;
-    update({ behaviorRules: rules });
+    update({ rules });
   };
-  const removeRule = (i: number) => update({ behaviorRules: settings.behaviorRules.filter((_, j) => j !== i) });
+  const removeRule = (i: number) => update({ rules: (training.rules || []).filter((_, j) => j !== i) });
 
-  const addQuickReply = () => update({ quickReplies: [...settings.quickReplies, { trigger: "", reply: "" }] });
+  const addQuickReply = () => update({ quickReplies: [...(training.quickReplies || []), { trigger: "", reply: "" }] });
   const updateQuickReply = (i: number, field: "trigger" | "reply", val: string) => {
-    const qr = [...settings.quickReplies];
+    const qr = [...(training.quickReplies || [])];
     qr[i] = { ...qr[i], [field]: val };
     update({ quickReplies: qr });
   };
-  const removeQuickReply = (i: number) => update({ quickReplies: settings.quickReplies.filter((_, j) => j !== i) });
+  const removeQuickReply = (i: number) => update({ quickReplies: (training.quickReplies || []).filter((_, j) => j !== i) });
 
   return (
     <div className="space-y-4 max-w-4xl">
@@ -365,7 +352,7 @@ function ConfigPanel({ settings, setSettings, onSave, saving }: {
         <Label>Custom Instructions (Highest Priority)</Label>
         <p className="text-[11px] text-slate-500 mb-2">Free-form text. Override all other settings if conflict. E.g., "Always greet with 'Namaste' and ask about daily production volume first."</p>
         <textarea
-          value={settings.customInstructions}
+          value={training.customInstructions}
           onChange={(e) => update({ customInstructions: e.target.value })}
           rows={4}
           placeholder="Enter custom instructions for the AI..."
@@ -377,7 +364,7 @@ function ConfigPanel({ settings, setSettings, onSave, saving }: {
       <div className="grid sm:grid-cols-3 gap-4">
         <Card>
           <Label>Response Language</Label>
-          <select value={settings.responseLanguage} onChange={(e) => update({ responseLanguage: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm">
+          <select value={training.language} onChange={(e) => update({ language: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm">
             <option value="auto">Auto-detect (recommended)</option>
             <option value="en">English</option>
             <option value="hi">Hindi</option>
@@ -400,7 +387,7 @@ function ConfigPanel({ settings, setSettings, onSave, saving }: {
         </Card>
         <Card>
           <Label>Tone</Label>
-          <select value={settings.tone} onChange={(e) => update({ tone: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm">
+          <select value={training.tone} onChange={(e) => update({ tone: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm">
             <option value="professional">Professional</option>
             <option value="friendly">Friendly (recommended)</option>
             <option value="formal">Formal</option>
@@ -409,10 +396,10 @@ function ConfigPanel({ settings, setSettings, onSave, saving }: {
         </Card>
         <Card>
           <Label>Response Length</Label>
-          <select value={settings.responseLength} onChange={(e) => update({ responseLength: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm">
-            <option value="short">Short (1-3 sentences)</option>
-            <option value="medium">Medium (2-5 sentences)</option>
-            <option value="detailed">Detailed (4-8 sentences)</option>
+          <select value={training.responseLength} onChange={(e) => update({ responseLength: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm">
+            <option value="short">Short (under 80 words)</option>
+            <option value="medium">Medium (under 200 words)</option>
+            <option value="detailed">Detailed (200-400 words)</option>
           </select>
         </Card>
       </div>
@@ -421,17 +408,25 @@ function ConfigPanel({ settings, setSettings, onSave, saving }: {
       <div className="grid sm:grid-cols-2 gap-4">
         <Card>
           <Label>Greeting Style</Label>
-          <select value={settings.greetingStyle} onChange={(e) => update({ greetingStyle: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm">
+          <select value={training.greeting} onChange={(e) => update({ greeting: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm">
             <option value="namaste">Namaste 🙏 (recommended)</option>
             <option value="hello">Hello</option>
-            <option value="vanakkam">Vanakkam 🙏</option>
+            <option value="vanakkam">Vanakkam</option>
             <option value="none">No greeting</option>
-            <option value="custom">Custom (use instructions)</option>
+            <option value="custom">Custom (specify below)</option>
           </select>
+          {training.greeting === "custom" && (
+            <input
+              value={training.customGreeting}
+              onChange={(e) => update({ customGreeting: e.target.value })}
+              placeholder="Enter custom greeting..."
+              className="w-full mt-2 px-3 py-2 rounded-lg border border-slate-200 text-sm"
+            />
+          )}
         </Card>
         <Card>
           <Label>Recommendation Strategy</Label>
-          <select value={settings.recommendationStrategy} onChange={(e) => update({ recommendationStrategy: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm">
+          <select value={training.recommendationStrategy} onChange={(e) => update({ recommendationStrategy: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm">
             <option value="single">Single best product</option>
             <option value="two_options">Two options (Premium + Budget)</option>
             <option value="three_options">Three options (Premium + Mid + Budget)</option>
@@ -445,14 +440,14 @@ function ConfigPanel({ settings, setSettings, onSave, saving }: {
         <p className="text-[11px] text-slate-500 mb-3">Automatically mention these when recommending products</p>
         <div className="grid sm:grid-cols-2 gap-2">
           {[
-            { key: "energy_savings" as const, label: "⚡ Energy Savings (up to 40%)" },
-            { key: "warranty" as const, label: "🛡️ Warranty (1yr motor, 2yr gearbox)" },
-            { key: "made_in_india" as const, label: "🇮🇳 Made in India" },
-            { key: "free_installation" as const, label: "🔧 Free Installation" },
-            { key: "lifetime_service" as const, label: "♾️ Lifetime Service Support" },
+            { key: "energy_savings", label: "⚡ Energy Savings (up to 40%)" },
+            { key: "warranty", label: "🛡️ Warranty (1yr motor, 2yr gearbox)" },
+            { key: "made_in_india", label: "🇮🇳 Made in India" },
+            { key: "free_installation", label: "🔧 Free Installation" },
+            { key: "lifetime_service", label: "♾️ Lifetime Service Support" },
           ].map(({ key, label }) => (
             <label key={key} className="flex items-center gap-2 p-2 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50">
-              <input type="checkbox" checked={settings.autoInclude[key]} onChange={(e) => updateAutoInclude(key, e.target.checked)} />
+              <input type="checkbox" checked={training.autoInclude?.includes(key) || false} onChange={() => toggleArrayItem("autoInclude", key)} />
               <span className="text-sm text-slate-700">{label}</span>
             </label>
           ))}
@@ -472,7 +467,7 @@ function ConfigPanel({ settings, setSettings, onSave, saving }: {
             { key: "custom_specs", label: "📐 Custom Specs (not in catalog)" },
           ].map(({ key, label }) => (
             <label key={key} className="flex items-center gap-2 p-2 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50">
-              <input type="checkbox" checked={settings.forbiddenTopics.includes(key)} onChange={() => toggleForbidden(key)} />
+              <input type="checkbox" checked={training.forbiddenTopics?.includes(key) || false} onChange={() => toggleArrayItem("forbiddenTopics", key)} />
               <span className="text-sm text-slate-700">{label}</span>
             </label>
           ))}
@@ -487,15 +482,15 @@ function ConfigPanel({ settings, setSettings, onSave, saving }: {
             <Plus size={12} /> Add Rule
           </button>
         </div>
-        <p className="text-[11px] text-slate-500 mb-3">Custom rules the AI must follow</p>
+        <p className="text-[11px] text-slate-500 mb-3">Custom rules the AI must follow (includes learned rules)</p>
         <div className="space-y-2">
-          {settings.behaviorRules.map((rule, i) => (
+          {training.rules?.map((rule, i) => (
             <div key={i} className="flex gap-2">
               <input value={rule} onChange={(e) => updateRule(i, e.target.value)} placeholder="e.g., Always ask about daily production volume" className="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-sm" />
               <button onClick={() => removeRule(i)} className="px-2 text-red-400 hover:text-red-600"><Trash2 size={14} /></button>
             </div>
           ))}
-          {settings.behaviorRules.length === 0 && <p className="text-xs text-slate-400 italic">No custom rules. Click "Add Rule" to create one.</p>}
+          {(!training.rules || training.rules.length === 0) && <p className="text-xs text-slate-400 italic">No rules. Click "Add Rule" to create one.</p>}
         </div>
       </Card>
 
@@ -509,7 +504,7 @@ function ConfigPanel({ settings, setSettings, onSave, saving }: {
         </div>
         <p className="text-[11px] text-slate-500 mb-3">Trigger → Reply pairs. AI uses these as base and adapts naturally.</p>
         <div className="space-y-3">
-          {settings.quickReplies.map((qr, i) => (
+          {training.quickReplies?.map((qr, i) => (
             <div key={i} className="p-3 rounded-lg border border-slate-200 space-y-2">
               <div className="flex gap-2">
                 <input value={qr.trigger} onChange={(e) => updateQuickReply(i, "trigger", e.target.value)} placeholder="Trigger (e.g., 'price', 'cost')" className="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-sm" />
@@ -518,7 +513,7 @@ function ConfigPanel({ settings, setSettings, onSave, saving }: {
               <textarea value={qr.reply} onChange={(e) => updateQuickReply(i, "reply", e.target.value)} rows={2} placeholder="Reply text..." className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm" />
             </div>
           ))}
-          {settings.quickReplies.length === 0 && <p className="text-xs text-slate-400 italic">No quick replies. Click "Add Template" to create one.</p>}
+          {(!training.quickReplies || training.quickReplies.length === 0) && <p className="text-xs text-slate-400 italic">No quick replies. Click "Add Template" to create one.</p>}
         </div>
       </Card>
 
@@ -528,41 +523,6 @@ function ConfigPanel({ settings, setSettings, onSave, saving }: {
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save size={14} />} Save All Settings
         </button>
       </div>
-    </div>
-  );
-}
-
-// ---------- Rules List ----------
-function RulesList({ rules, onDelete }: { rules: Rule[]; onDelete: (id: string) => void }) {
-  return (
-    <div className="space-y-3 max-w-3xl">
-      <Card>
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-            <BookOpen size={14} className="text-teal-600" /> Learned Rules ({rules.length})
-          </h3>
-        </div>
-        <p className="text-[11px] text-slate-500 mb-4">Rules auto-extracted from admin training feedback. These are applied to customer chat automatically.</p>
-        <div className="space-y-2">
-          {rules.length === 0 && (
-            <div className="text-center py-8 text-slate-400">
-              <BookOpen className="w-10 h-10 mx-auto mb-2 opacity-40" />
-              <p className="text-sm">No rules learned yet.</p>
-              <p className="text-xs mt-1">Go to "Train AI" tab and give feedback to teach the AI.</p>
-            </div>
-          )}
-          {rules.map((r) => (
-            <div key={r.id} className="p-3 rounded-lg bg-green-50 border border-green-200 flex items-start gap-3">
-              <Check size={16} className="text-green-600 mt-0.5 shrink-0" />
-              <div className="flex-1">
-                <p className="text-sm text-green-900">{r.rule}</p>
-                <p className="text-[10px] text-green-600 mt-1">Source: {r.source || "admin_training"}</p>
-              </div>
-              <button onClick={() => onDelete(r.id)} className="text-red-400 hover:text-red-600 p-1"><Trash2 size={14} /></button>
-            </div>
-          ))}
-        </div>
-      </Card>
     </div>
   );
 }

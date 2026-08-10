@@ -61,7 +61,8 @@ export default function AIChat() {
   const send = async (text: string) => {
     if (!text.trim() || loading) return;
     const userMsg: Msg = { role: "user", content: text };
-    setMessages((m) => [...m, userMsg]);
+    const newMessages = [...messages, userMsg];
+    setMessages(newMessages);
     setInput("");
     setLoading(true);
 
@@ -72,7 +73,10 @@ export default function AIChat() {
       const res = await fetch("/api/ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, history: messages.slice(-10), cartItems: useCart.getState().items }),
+        body: JSON.stringify({
+          messages: newMessages.map((m) => ({ role: m.role, content: m.content })),
+          cartItems: useCart.getState().items,
+        }),
         signal: controller.signal,
       });
       clearTimeout(timeout);

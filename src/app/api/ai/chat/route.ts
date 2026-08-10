@@ -3,13 +3,13 @@ import ZAI from "z-ai-web-dev-sdk";
 import { db } from "@/lib/db";
 import { VTSE } from "@/lib/constants";
 import { KITCHEN_TERMS, detectLanguage, getLanguageName, getGreeting } from "@/lib/kitchen-terms";
-import { getAISettings, getLearnedRules, buildSystemPrompt } from "@/lib/ai-settings";
+import { getAITraining, buildSystemPrompt, buildCatalog } from "@/lib/ai-settings";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
-interface Msg { role: "user" | "assistant"; content: string; }
+interface Msg { role: string; content: string; }
 
 const STOPWORDS = new Set([
   "the","a","an","is","are","was","were","be","been","have","has","had","do","does","did",
@@ -20,7 +20,7 @@ const STOPWORDS = new Set([
   "please","thanks","thank","tell","show","give","get","want","need","like","know","see",
   "good","bad","ok","okay","yes","no","not","very","just","also","there","here","now","then",
   "so","if","as","than","too","more","some","any","all","each","every","both","few","many",
-  "much","help","about","company","your","name","who","are","you","one","machine","mango","che","thase",
+  "much","help","about","company","your","name","who","are","you","one","machine","che","thase",
   "factory","restaurant","hotel","business","use","using","work","working","make","making","production","per","day","daily",
   "looking","searching","find","finding","best","suitable","perfect","right","quality",
 ]);
@@ -37,14 +37,6 @@ async function getZai() {
       return new (ZAI as any)(config);
     } catch { return null; }
   }
-}
-
-function buildCatalog(products: any[]): string {
-  return products.map((p) => {
-    const specs = Array.isArray(p.techSpecs) ? p.techSpecs.filter((s: any) => Array.isArray(s) && s[0] && s[1]).map((s: any) => `${s[0]}=${s[1]}`).join(", ") : "";
-    const features = Array.isArray(p.keyFeatures) ? p.keyFeatures.filter(Boolean).join(", ") : "";
-    return `- ${p.name} (${p.model}): ${p.shortDesc} | Cap=${p.capacity||"N/A"} | Pow=${p.power||"N/A"} | War=${p.warranty||"1Yr"} | Stock=${p.stockStatus||"In Stock"}${specs ? ` | Specs: ${specs}` : ""}${features ? ` | Features: ${features}` : ""} | ID=${p.id}`;
-  }).join("\n");
 }
 
 async function searchProducts(lower: string) {
@@ -76,11 +68,22 @@ async function searchProducts(lower: string) {
 
 export async function POST(req: NextRequest) {
   try {
-    const { message, history = [], cartItems = [] } = await req.json();
-    if (!message || typeof message !== "string") {
-      return NextResponse.json({ error: "Message required" }, { status: 400 });
+    const body = await req.json();
+    const { messages, cartItems = [] } = body as { messages: Msg[]; cartItems?: any[] };
+
+    // Support both new format (messages array) and old format (message + history) for backward compat
+    let msgs: Msg[];
+    if (messages && Array.isArray(messages) && messages.length > 0) {
+      msgs = messages;
+    } else {
+      const { message, history = [] } = body as any;
+      if (!message) return NextResponse.json({ error: "messages array or message string required" }, { status: 400 });
+      msgs = [...history, { role: "user", content: message }];
     }
 
+    const lastUserMsg = [...msgs].reverse().find((m) => m.role === "user");
+    if (!lastUserMsg) return NextResponse.json({ error: "No user message found" }, { status: 400 });
+    const message = lastUserMsg.content;
     const lower = message.toLowerCase().trim();
     const lang = detectLanguage(message);
     const langName = getLanguageName(lang);
@@ -112,7 +115,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // STEP 1: Check admin training data (works without AI)
+    // STEP 1: Check admin training data (AITraining table — old Q&A pairs)
     const training = await db.aiTraining.findMany({ where: { active: true } });
     let bestTrainingMatch: any = null;
     let bestMatchScore = 0;
@@ -147,39 +150,19 @@ export async function POST(req: NextRequest) {
       const model = modelMatch[0].toUpperCase();
       const product = await db.product.findFirst({ where: { active: true, model } });
       if (product) {
-        // Try AI for detailed response, fallback to direct specs
         const zai = await getZai();
         if (zai) {
           try {
             const specs = Array.isArray(product.techSpecs) ? product.techSpecs.filter((s: any) => Array.isArray(s) && s[0] && s[1]).map((s: any) => `${s[0]}: ${s[1]}`).join(", ") : "";
             const features = Array.isArray(product.keyFeatures) ? product.keyFeatures.filter(Boolean).join(", ") : "";
-            const systemPrompt = `You are VTSE Assistant — a warm, professional sales expert for Vishvakarma Techno Steel Equipments (VTSE), a 25+ year commercial kitchen equipment manufacturer in Rajkot, Gujarat, India. 500+ machines installed. ISO 9001:2015 certified. All machines SS 304 food-grade stainless steel, up to 40% energy savings, free installation across India.
-
-LANGUAGE: Respond in ${langName}. Be natural and conversational.
-
-The user is asking about a specific product. Here are the FULL DETAILS:
-
-Product: ${product.name}
-Model: ${product.model}
-Short Description: ${product.shortDesc}
-Full Description: ${product.fullDesc || "N/A"}
-Capacity: ${product.capacity || "N/A"}
-Power: ${product.power || "N/A"}
-Warranty: ${product.warranty || "1 Year"}
-Weight: ${product.weight || "N/A"}
-Dimensions: ${product.dimensions || "N/A"}
-Stock Status: ${product.stockStatus || "In Stock"}
-Technical Specs: ${specs || "Standard SS 304 construction"}
-Key Features: ${features || "Energy efficient, easy to clean"}
-
-ANSWER THE USER'S SPECIFIC QUESTION using this product data. Be specific, factual, and helpful. Keep it concise (2-4 sentences). Mention "Quote on Request" for pricing. Don't say "As an AI".`;
+            const aiTraining = await getAITraining();
+            const systemPrompt = buildSystemPrompt(aiTraining, `${product.name} (${product.model}): ${product.shortDesc} | Cap=${product.capacity||"N/A"} | Pow=${product.power||"N/A"} | War=${product.warranty||"1Yr"} | Specs: ${specs} | Features: ${features} | ID=${product.id}`);
 
             const completion = await zai.chat.completions.create({
               model: "glm-4-flash",
               messages: [
-                { role: "system", content: systemPrompt },
-                ...history.slice(-6).map((m) => ({ role: m.role, content: m.content })),
-                { role: "user", content: message },
+                { role: "system", content: systemPrompt + `\n\nThe user is asking about a SPECIFIC product. Answer using the product details above. Be specific and factual.` },
+                ...msgs.slice(-10).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.content })),
               ] as any,
               temperature: 0.4,
               max_tokens: 400,
@@ -212,35 +195,18 @@ ANSWER THE USER'S SPECIFIC QUESTION using this product data. Be specific, factua
       const top = productMatches[0];
       const others = productMatches.slice(1, 4);
 
-      // Try AI for rich recommendations
       const zai = await getZai();
       if (zai) {
         try {
-          const [settings, learnedRules] = await Promise.all([getAISettings(), getLearnedRules()]);
-          const productContext = productMatches.slice(0, 5).map((p) => {
-            const specs = Array.isArray(p.techSpecs) ? p.techSpecs.filter((s: any) => Array.isArray(s) && s[0] && s[1]).map((s: any) => `${s[0]}: ${s[1]}`).join(", ") : "";
-            const features = Array.isArray(p.keyFeatures) ? p.keyFeatures.filter(Boolean).join(", ") : "";
-            return `Product: ${p.name} (${p.model})\n  Description: ${p.shortDesc}\n  Capacity: ${p.capacity || "N/A"} | Power: ${p.power || "N/A"} | Warranty: ${p.warranty || "1 Year"}\n  Badge: ${p.badge || "Standard"} | Stock: ${p.stockStatus || "In Stock"}\n  Specs: ${specs || "Standard SS 304 construction"}\n  Features: ${features || "Energy efficient, easy to clean"}\n  ID: ${p.id}`;
-          }).join("\n\n");
-
-          const systemPrompt = `You are VTSE Assistant — a warm, professional sales expert for Vishvakarma Techno Steel Equipments (VTSE), a 25+ year commercial kitchen equipment manufacturer in Rajkot, Gujarat, India. 500+ machines installed. ISO 9001:2015 certified. All machines SS 304 food-grade stainless steel, up to 40% energy savings, free installation across India.
-
-LANGUAGE: Respond in ${langName}. Be natural and conversational.
-
-The user is looking for a machine. Here are ${productMatches.length} relevant products:
-
-${productContext}
-
-${learnedRules.length > 0 ? `BEHAVIOR RULES (follow strictly):\n${learnedRules.map((r) => `- ${r}`).join("\n")}\n` : ""}
-
-YOUR TASK: Recommend the BEST 2 products — one Premium (high-end) and one Budget-Friendly option. Use **bold** for product names. Mention SS 304, energy savings, warranty. Close with an engaging question in ${langName}. Use emojis naturally. Don't say "As an AI".`;
+          const [aiTraining, products] = await Promise.all([getAITraining(), db.product.findMany({ where: { active: true }, take: 200 })]);
+          const catalog = buildCatalog(products);
+          const systemPrompt = buildSystemPrompt(aiTraining, catalog);
 
           const completion = await zai.chat.completions.create({
             model: "glm-4-flash",
             messages: [
               { role: "system", content: systemPrompt },
-              ...history.slice(-6).map((m) => ({ role: m.role, content: m.content })),
-              { role: "user", content: message },
+              ...msgs.slice(-20).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.content })),
             ] as any,
             temperature: 0.6,
             max_tokens: 600,
@@ -260,7 +226,7 @@ YOUR TASK: Recommend the BEST 2 products — one Premium (high-end) and one Budg
         }
       }
 
-      // Fallback: canned response with product details (works without AI)
+      // Fallback: canned response with product details
       const matchReplies: Record<string, string> = {
         gujarati: `ચોક્કસ! 👍 હું તમને સાચું મશીન સૂચવીશ. 😊\n\n**${top.name}** (${top.model})\n${top.shortDesc}\n• ક્ષમતા: ${top.capacity} • પાવર: ${top.power}\n• વોરંટી: ${top.warranty || "1 વર્ષ"}`,
         hindi: `बिल्कुल! 👍 मैं आपको सही मशीन सुझाऊंगा। 😊\n\n**${top.name}** (${top.model})\n${top.shortDesc}\n• क्षमता: ${top.capacity} • पावर: ${top.power}\n• वारंटी: ${top.warranty || "1 वर्ष"}`,
@@ -280,7 +246,6 @@ YOUR TASK: Recommend the BEST 2 products — one Premium (high-end) and one Budg
     // STEP 4: General AI fallback (with rich context)
     const zai = await getZai();
     if (!zai) {
-      // No AI available — use smart fallback
       const fallbacks: Record<string,string> = {
         gujarati: `માફ કરશો, હું હમણાં જવાબ આપી શકતો નથી. 😅\n\n• તમને શું બનાવવું છે?\n• કેટલું ઉત્પાદન?\n• રેસ્ટોરન્ટ કે ફેક્ટરી?\n\n📞 ${VTSE.phone}`,
         hindi: `माफ कीजिए, मैं अभी जवाब नहीं दे पा रहा। 😅\n\n• आप क्या बनाना चाहते हैं?\n• कितना उत्पादन?\n• रेस्टोरेंट या फैक्टरी?\n\n📞 ${VTSE.phone}`,
@@ -293,41 +258,34 @@ YOUR TASK: Recommend the BEST 2 products — one Premium (high-end) and one Budg
     }
 
     // AI available — full rich response with settings + catalog
-    const [settings, learnedRules, products] = await Promise.all([
-      getAISettings(),
-      getLearnedRules(),
+    const [aiTraining, products] = await Promise.all([
+      getAITraining(),
       db.product.findMany({ where: { active: true }, take: 200 }),
     ]);
 
     const catalog = buildCatalog(products);
-    const systemPrompt = buildSystemPrompt({
-      settings,
-      catalog,
-      learnedRules,
-      userLanguage: langName,
-      isCustomerChat: true,
-    });
+    const systemPrompt = buildSystemPrompt(aiTraining, catalog);
 
+    // Add training Q&A pairs as additional context
     const trainingContext = training.length > 0
-      ? `\n\nADMIN-TRAINED Q&A (use these answers as reference, adapt naturally):\n${training.map((t) => `Q: ${t.question}\nA: ${t.answer}`).join("\n\n")}`
+      ? `\n\n=== ADMIN-TRAINED Q&A ===\nUse these answers as reference, adapt naturally:\n${training.map((t) => `Q: ${t.question}\nA: ${t.answer}`).join("\n\n")}`
       : "";
     const cartContext = cartItems && cartItems.length > 0
-      ? `\n\nUSER'S CART (${cartItems.length} items): ${cartItems.map((c: any) => `${c.name} (${c.model})`).join(", ")}`
+      ? `\n\n=== USER'S CART ===\n${cartItems.length} items: ${cartItems.map((c: any) => `${c.name} (${c.model})`).join(", ")}`
       : "";
     const fullSystemPrompt = systemPrompt + trainingContext + cartContext;
 
-    const messages = [
+    const sdkMessages = [
       { role: "system", content: fullSystemPrompt },
-      ...history.slice(-20).map((m: Msg) => ({ role: m.role, content: m.content })),
-      { role: "user", content: message },
+      ...msgs.slice(-20).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.content })),
     ];
 
     try {
       const completion = await zai.chat.completions.create({
         model: "glm-4-flash",
-        messages: messages as any,
-        temperature: 0.6,
-        max_tokens: 600,
+        messages: sdkMessages as any,
+        temperature: 0.7,
+        max_tokens: 800,
         thinking: { type: "disabled" },
       } as any);
       const reply = (completion as any)?.choices?.[0]?.message?.content;
