@@ -16,6 +16,7 @@ interface CartLeadPopupProps {
 export default function CartLeadPopup({ open, productName, productModel, onClose, onSuccess }: CartLeadPopupProps) {
   const [mobile, setMobile] = useState("");
   const [name, setName] = useState("");
+  const [countryCode, setCountryCode] = useState("+91");
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
 
@@ -23,6 +24,7 @@ export default function CartLeadPopup({ open, productName, productModel, onClose
     if (open) {
       setMobile("");
       setName("");
+      setCountryCode("+91");
       setDone(false);
     }
   }, [open]);
@@ -40,13 +42,13 @@ export default function CartLeadPopup({ open, productName, productModel, onClose
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: name || "Cart Lead",
-          mobile: mobile.trim(),
+          mobile: `${countryCode} ${mobile.trim()}`,
           message: `Interested in: ${productName} (${productModel})`,
         }),
       });
 
       // Send WhatsApp message (background)
-      const waMsg = `*New Cart Lead - VTSE*%0A%0A*Product:* ${encodeURIComponent(productName)} (${encodeURIComponent(productModel)})%0A*Customer Name:* ${encodeURIComponent(name || "Not provided")}%0A*Mobile:* ${encodeURIComponent(mobile)}%0A%0A_Please call back for follow-up_`;
+      const waMsg = `*New Cart Lead - VTSE*%0A%0A*Product:* ${encodeURIComponent(productName)} (${encodeURIComponent(productModel)})%0A*Customer Name:* ${encodeURIComponent(name || "Not provided")}%0A*Mobile:* ${encodeURIComponent(countryCode + " " + mobile)}%0A%0A_Please call back for follow-up_`;
       try {
         fetch(`${VTSE.whatsapp}?text=${waMsg}`, { mode: "no-cors" }).catch(() => {});
       } catch {}
@@ -128,17 +130,54 @@ export default function CartLeadPopup({ open, productName, productModel, onClose
                     onChange={(e) => setName(e.target.value)}
                     className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30"
                   />
-                  <div className="relative">
-                    <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                    <input
-                      type="tel"
-                      placeholder="Mobile number *"
-                      value={mobile}
-                      onChange={(e) => setMobile(e.target.value)}
-                      required
-                      autoFocus
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30"
-                    />
+                  <div className="flex gap-2">
+                    <select
+                      value={countryCode}
+                      onChange={(e) => setCountryCode(e.target.value)}
+                      className="px-2 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/30 shrink-0"
+                      style={{ minWidth: "85px" }}
+                    >
+                      <option value="+91">🇮🇳 +91</option>
+                      <option value="+1">🇺🇸 +1</option>
+                      <option value="+44">🇬🇧 +44</option>
+                      <option value="+971">🇦🇪 +971</option>
+                      <option value="+966">🇸🇦 +966</option>
+                      <option value="+965">🇰🇼 +965</option>
+                      <option value="+974">🇶🇦 +974</option>
+                      <option value="+968">🇴🇲 +968</option>
+                      <option value="+973">🇧🇭 +973</option>
+                      <option value="+92">🇵🇰 +92</option>
+                      <option value="+880">🇧🇩 +880</option>
+                      <option value="+94">🇱🇰 +94</option>
+                      <option value="+977">🇳🇵 +977</option>
+                      <option value="+61">🇦🇺 +61</option>
+                      <option value="+65">🇸🇬 +65</option>
+                      <option value="+60">🇲🇾 +60</option>
+                      <option value="+27">🇿🇦 +27</option>
+                      <option value="+234">🇳🇬 +234</option>
+                      <option value="+254">🇰🇪 +254</option>
+                      <option value="+49">🇩🇪 +49</option>
+                      <option value="+33">🇫🇷 +33</option>
+                      <option value="+34">🇪🇸 +34</option>
+                      <option value="+39">🇮🇹 +39</option>
+                      <option value="+31">🇳🇱 +31</option>
+                      <option value="+7">🇷🇺 +7</option>
+                      <option value="+86">🇨🇳 +86</option>
+                      <option value="+81">🇯🇵 +81</option>
+                      <option value="+82">🇰🇷 +82</option>
+                    </select>
+                    <div className="relative flex-1">
+                      <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                      <input
+                        type="tel"
+                        placeholder="Mobile number *"
+                        value={mobile}
+                        onChange={(e) => setMobile(e.target.value)}
+                        required
+                        autoFocus
+                        className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+                      />
+                    </div>
                   </div>
                   <button
                     type="submit"

@@ -17,7 +17,7 @@ export default function CartSystem() {
   const { items, isOpen, setOpen, removeItem, updateQty, clearCart, totalItems } = useCart();
   const [checkout, setCheckout] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [form, setForm] = useState({ customerName: "", companyName: "", mobile: "", email: "", gstNumber: "" });
+  const [form, setForm] = useState({ customerName: "", companyName: "", countryCode: "+91", mobile: "", email: "", gstNumber: "" });
   const [reminder, setReminder] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -55,7 +55,7 @@ export default function CartSystem() {
       if (!res.ok) throw new Error("Failed");
 
       // Build WhatsApp message
-      let msg = `*New Cart Inquiry - VTSE*%0A%0A*Customer:* ${encodeURIComponent(form.customerName)}%0A*Company:* ${encodeURIComponent(form.companyName)}%0A*Mobile:* ${encodeURIComponent(form.mobile)}%0A*Email:* ${encodeURIComponent(form.email)}%0A*GST:* ${encodeURIComponent(form.gstNumber)}%0A%0A*Items (${total}):*%0A`;
+      let msg = `*New Cart Inquiry - VTSE*%0A%0A*Customer:* ${encodeURIComponent(form.customerName)}%0A*Company:* ${encodeURIComponent(form.companyName)}%0A*Mobile:* ${encodeURIComponent(form.countryCode + " " + form.mobile)}%0A*Email:* ${encodeURIComponent(form.email)}%0A*GST:* ${encodeURIComponent(form.gstNumber)}%0A%0A*Items (${total}):*%0A`;
       items.forEach((item, idx) => {
         msg += `${idx + 1}. ${encodeURIComponent(item.name)} (${encodeURIComponent(item.model)}) - Qty: ${item.qty}%0A`;
       });
@@ -64,7 +64,7 @@ export default function CartSystem() {
       toast.success("Order sent to WhatsApp!");
       clearCart();
       setCheckout(false);
-      setForm({ customerName: "", companyName: "", mobile: "", email: "", gstNumber: "" });
+      setForm({ customerName: "", companyName: "", countryCode: "+91", mobile: "", email: "", gstNumber: "" });
       setOpen(false);
     } catch {
       toast.error("Failed to submit. Please try WhatsApp directly.");
@@ -198,17 +198,54 @@ export default function CartSystem() {
                       className="w-full px-3 py-2.5 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/40"
                     />
                     <div className="grid grid-cols-2 gap-2">
-                      <input
-                        placeholder="Mobile *"
-                        value={form.mobile}
-                        onChange={(e) => setForm({ ...form, mobile: e.target.value })}
-                        className="px-3 py-2.5 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/40"
-                      />
+                      <div className="col-span-2 flex gap-2">
+                        <select
+                          value={form.countryCode}
+                          onChange={(e) => setForm({ ...form, countryCode: e.target.value })}
+                          className="px-2 py-2.5 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/40 shrink-0"
+                          style={{ minWidth: "85px" }}
+                        >
+                          <option value="+91">🇮🇳 +91</option>
+                          <option value="+1">🇺🇸 +1</option>
+                          <option value="+44">🇬🇧 +44</option>
+                          <option value="+971">🇦🇪 +971</option>
+                          <option value="+966">🇸🇦 +966</option>
+                          <option value="+965">🇰🇼 +965</option>
+                          <option value="+974">🇶🇦 +974</option>
+                          <option value="+968">🇴🇲 +968</option>
+                          <option value="+973">🇧🇭 +973</option>
+                          <option value="+92">🇵🇰 +92</option>
+                          <option value="+880">🇧🇩 +880</option>
+                          <option value="+94">🇱🇰 +94</option>
+                          <option value="+977">🇳🇵 +977</option>
+                          <option value="+61">🇦🇺 +61</option>
+                          <option value="+65">🇸🇬 +65</option>
+                          <option value="+60">🇲🇾 +60</option>
+                          <option value="+27">🇿🇦 +27</option>
+                          <option value="+234">🇳🇬 +234</option>
+                          <option value="+254">🇰🇪 +254</option>
+                          <option value="+49">🇩🇪 +49</option>
+                          <option value="+33">🇫🇷 +33</option>
+                          <option value="+34">🇪🇸 +34</option>
+                          <option value="+39">🇮🇹 +39</option>
+                          <option value="+31">🇳🇱 +31</option>
+                          <option value="+7">🇷🇺 +7</option>
+                          <option value="+86">🇨🇳 +86</option>
+                          <option value="+81">🇯🇵 +81</option>
+                          <option value="+82">🇰🇷 +82</option>
+                        </select>
+                        <input
+                          placeholder="Mobile *"
+                          value={form.mobile}
+                          onChange={(e) => setForm({ ...form, mobile: e.target.value })}
+                          className="flex-1 px-3 py-2.5 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/40"
+                        />
+                      </div>
                       <input
                         placeholder="GST"
                         value={form.gstNumber}
                         onChange={(e) => setForm({ ...form, gstNumber: e.target.value })}
-                        className="px-3 py-2.5 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/40"
+                        className="px-3 py-2.5 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/40 col-span-2"
                       />
                     </div>
                     <input

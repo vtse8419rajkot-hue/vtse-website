@@ -12,13 +12,14 @@ export default function ContactSection({ content = {} as any }: { content?: any 
     name: "",
     company: "",
     email: "",
+    countryCode: "+91",
     mobile: "",
     gst: "",
     city: "",
     message: "",
   });
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
@@ -38,11 +39,11 @@ export default function ContactSection({ content = {} as any }: { content?: any 
       if (!res.ok) throw new Error("Failed to submit");
 
       // Build WhatsApp message and open in NEW TAB
-      const msg = `*New Quote Request - VTSE*%0A%0A*Name:* ${encodeURIComponent(form.name)}%0A*Company:* ${encodeURIComponent(form.company)}%0A*Mobile:* ${encodeURIComponent(form.mobile)}%0A*Email:* ${encodeURIComponent(form.email)}%0A*GST:* ${encodeURIComponent(form.gst)}%0A*City:* ${encodeURIComponent(form.city)}%0A%0A*Message:*%0A${encodeURIComponent(form.message)}`;
+      const msg = `*New Quote Request - VTSE*%0A%0A*Name:* ${encodeURIComponent(form.name)}%0A*Company:* ${encodeURIComponent(form.company)}%0A*Mobile:* ${encodeURIComponent(form.countryCode + " " + form.mobile)}%0A*Email:* ${encodeURIComponent(form.email)}%0A*GST:* ${encodeURIComponent(form.gst)}%0A*City:* ${encodeURIComponent(form.city)}%0A%0A*Message:*%0A${encodeURIComponent(form.message)}`;
       window.open(`${VTSE.whatsapp}?text=${msg}`, "_blank", "noopener,noreferrer");
 
       toast.success("Quote request sent! We'll contact you soon.");
-      setForm({ name: "", company: "", email: "", mobile: "", gst: "", city: "", message: "" });
+      setForm({ name: "", company: "", email: "", countryCode: "+91", mobile: "", gst: "", city: "", message: "" });
     } catch {
       toast.error("Something went wrong. Please try WhatsApp directly.");
     } finally {
@@ -145,7 +146,57 @@ export default function ContactSection({ content = {} as any }: { content?: any 
                 <Field label="Full Name *" name="name" value={form.name} onChange={handleChange} required />
                 <Field label="Company Name" name="company" value={form.company} onChange={handleChange} />
                 <Field label="Email" name="email" type="email" value={form.email} onChange={handleChange} />
-                <Field label="Mobile Number *" name="mobile" type="tel" value={form.mobile} onChange={handleChange} required />
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Mobile Number *</label>
+                  <div className="flex gap-2">
+                    <select
+                      name="countryCode"
+                      value={form.countryCode}
+                      onChange={handleChange}
+                      className="px-2 py-2.5 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 shrink-0"
+                      style={{ minWidth: "90px" }}
+                    >
+                      <option value="+91">🇮🇳 +91</option>
+                      <option value="+1">🇺🇸 +1</option>
+                      <option value="+44">🇬🇧 +44</option>
+                      <option value="+971">🇦🇪 +971</option>
+                      <option value="+966">🇸🇦 +966</option>
+                      <option value="+965">🇰🇼 +965</option>
+                      <option value="+974">🇶🇦 +974</option>
+                      <option value="+968">🇴🇲 +968</option>
+                      <option value="+973">🇧🇭 +973</option>
+                      <option value="+92">🇵🇰 +92</option>
+                      <option value="+880">🇧🇩 +880</option>
+                      <option value="+94">🇱🇰 +94</option>
+                      <option value="+977">🇳🇵 +977</option>
+                      <option value="+61">🇦🇺 +61</option>
+                      <option value="+65">🇸🇬 +65</option>
+                      <option value="+60">🇲🇾 +60</option>
+                      <option value="+27">🇿🇦 +27</option>
+                      <option value="+234">🇳🇬 +234</option>
+                      <option value="+254">🇰🇪 +254</option>
+                      <option value="+49">🇩🇪 +49</option>
+                      <option value="+33">🇫🇷 +33</option>
+                      <option value="+34">🇪🇸 +34</option>
+                      <option value="+39">🇮🇹 +39</option>
+                      <option value="+31">🇳🇱 +31</option>
+                      <option value="+7">🇷🇺 +7</option>
+                      <option value="+86">🇨🇳 +86</option>
+                      <option value="+81">🇯🇵 +81</option>
+                      <option value="+82">🇰🇷 +82</option>
+                      <option value="+966">🇸🇦 +966</option>
+                    </select>
+                    <input
+                      name="mobile"
+                      type="tel"
+                      value={form.mobile}
+                      onChange={handleChange}
+                      required
+                      placeholder="98765 43210"
+                      className="flex-1 px-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500"
+                    />
+                  </div>
+                </div>
                 <Field label="GST Number" name="gst" value={form.gst} onChange={handleChange} />
                 <Field label="City" name="city" value={form.city} onChange={handleChange} />
               </div>

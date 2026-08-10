@@ -87,30 +87,6 @@ export default function AdminDashboard() {
           </div>
           <div className="flex items-center gap-2">
             <button
-              onClick={async () => {
-                toast.info("Running setup — seeding database...", { duration: 10000 });
-                try {
-                  const res = await fetch("/api/setup?force=true");
-                  const data = await res.json();
-                  if (data.success) {
-                    toast.success(`✅ Setup complete! ${data.stats?.products || 0} products, ${data.stats?.categories || 0} categories, ${data.stats?.admins || 0} admin`, { duration: 5000 });
-                    setTimeout(() => window.location.reload(), 2000);
-                  } else {
-                    toast.error(`❌ Setup failed: ${data.error || "Unknown error"}`, { duration: 10000 });
-                    if (data.env) {
-                      console.error("Environment check:", data.env);
-                    }
-                  }
-                } catch (e) {
-                  toast.error(`❌ Network error: ${(e as Error).message}`, { duration: 10000 });
-                }
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/90 hover:bg-amber-500 text-sm font-medium transition-colors whitespace-nowrap"
-              title="Force seed database"
-            >
-              <RefreshCw size={14} /> Setup DB
-            </button>
-            <button
               onClick={() => { setFullScreen(false); closeAdmin(); }}
               className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-sm font-medium transition-colors whitespace-nowrap"
             >
@@ -973,7 +949,7 @@ function ContentTab() {
 
   return (
     <div>
-      <SectionHeader title="Website Content" onReset={async () => { if (confirm("Reset content to defaults? This will re-seed the database.")) { await fetch("/api/setup?force=true"); window.location.reload(); } }} />
+      <SectionHeader title="Website Content" />
       <div className="flex gap-2 mb-4 overflow-x-auto no-scrollbar">
         {sections.map((s) => (
           <button key={s.id} onClick={() => setSection(s.id)} className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 ${section === s.id ? "bg-teal-600 text-white" : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
