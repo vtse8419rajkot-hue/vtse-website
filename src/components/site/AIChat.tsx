@@ -166,7 +166,7 @@ export default function AIChat() {
             </div>
 
             {/* Messages */}
-            <div ref={scrollRef} data-lenis-prevent className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/50 chat-panel">
+            <div ref={scrollRef} data-lenis-prevent className="flex-1 overflow-y-auto p-4 pt-6 space-y-4 bg-slate-50/50 chat-panel scroll-mt-4">
               {messages.map((m, i) => (
                 <div key={i} className={`flex gap-2 ${m.role === "user" ? "flex-row-reverse" : ""}`}>
                   <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${

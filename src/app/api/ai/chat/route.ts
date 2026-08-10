@@ -95,18 +95,23 @@ export async function POST(req: NextRequest) {
     const isRegionalGreeting = /નમસ્તે|કેમ છો|नमस्ते|नमस्कार|कैसे हो|வணக்கம்|నమస్తే|ನಮಸ್ಕಾರ|നമസ്കാരം|ਸਤ ਸ੍ਰੀ ਅਕਾਲ|নমস্কার|ନମସ୍କାର|السلام/.test(message);
 
     // Detect introductions (my name is, I am, I'm, mera naam, maru naam, etc.)
+    // Cover common Gujarati/Hindi transliterations: maru name, maru naam, mara naam, mero naam, mera naam, mera name
     const introPatterns = [
       /\bmy name is\b/i, /\bi am\b/i, /\bi'm\b/i, /\bthis is\b/i,
-      /\bmera naam\b/i, /\bmero naam\b/i, /\bmaru naam\b/i, /\bhamro naam\b/i,
+      /\bmera naam\b/i, /\bmera name\b/i, /\bmero naam\b/i, /\bmero name\b/i,
+      /\bmaru naam\b/i, /\bmaru name\b/i, /\bmara naam\b/i, /\bmara name\b/i,
+      /\bhamro naam\b/i, /\bhamro name\b/i, /\bamar naam\b/i, /\bamar name\b/i,
+      /\bनाम\s*[:\-]?\s*\w+/i, /\bનામ\s*[:\-]?\s*\w+/i, /\bਨਾਮ\s*[:\-]?\s*\w+/i,
+      /\bনাম\s*[:\-]?\s*\w+/i, /\bபெயர்\s*[:\-]?\s*\w+/i, /\bపేరు\s*[:\-]?\s*\w+/i,
     ];
     const isIntroduction = introPatterns.some((p) => p.test(message));
 
-    // Extract name from introduction (e.g., "my name is Jatin" -> "Jatin")
+    // Extract name from introduction — broad pattern covering all transliterations
     let extractedName = "";
-    const nameMatch = message.match(/(?:my name is|i am|i'm|this is|mera naam|mero naam|maru naam)\s+([a-zA-Z]+)/i);
+    const nameMatch = message.match(/(?:my name is|i am|i'm|this is|mera naam|mera name|mero naam|mero name|maru naam|maru name|mara naam|mara name|hamro naam|hamro name|amar naam|amar name|naam|name)\s*[:\-]?\s+([a-zA-Z]+)/i);
     if (nameMatch && nameMatch[1]) {
       const name = nameMatch[1].charAt(0).toUpperCase() + nameMatch[1].slice(1).toLowerCase();
-      const notNames = ["a","an","the","from","and","looking","running","have","want","need","interested","based","living","working","into"];
+      const notNames = ["a","an","the","from","and","looking","running","have","want","need","interested","based","living","working","into","che","hai","thase","thay","hu","me","i","my"];
       if (!notNames.includes(name.toLowerCase()) && name.length > 1) {
         extractedName = name;
       }
@@ -133,10 +138,20 @@ export async function POST(req: NextRequest) {
       }
       const namePart = extractedName ? ` ${extractedName}` : "";
       const locationPart = extractedLocation ? ` ${extractedLocation} is a wonderful city!` : "";
+
+      // Detect business context (factory, restaurant, hotel, catering, etc.)
+      const hasFactory = /\bfactory|factory\b|\bkanju\b|\bkarkhana\b/i.test(message) || /ફેક્ટરી|કારખાનું|फ़ैक्टरी|कारखाना/.test(message);
+      const hasRestaurant = /\brestaurant|hotel|cafe|canteen\b/i.test(message) || /રેસ્ટોરન્ટ|હોટેલ|रेस्टोरेंट|होटल/.test(message);
+      const businessContextPart = hasFactory
+        ? (lang === "gujarati" ? " તમારી ફેક્ટરી વિશે વધુ જાણીએ?" : lang === "hindi" ? " आपकी फैक्टरी के बारे में और बताएं?" : " Tell me more about your factory!")
+        : hasRestaurant
+        ? (lang === "gujarati" ? " તમારા રેસ્ટોરન્ટ વિશે જાણીએ?" : lang === "hindi" ? " आपके रेस्टोरेंट के बारे में बताएं?" : " Tell me about your restaurant!")
+        : "";
+
       const greetReplies: Record<string, string> = {
-        gujarati: `${greeting}${namePart}! 🙏 તમને મળીને આનંદ થયો!${locationPart}\n\nતમે શું બનાવો છો? રેસ્ટોરન્ટ છે કે ફેક્ટરી? દરરોજ કેટલું ઉત્પાદન છે?`,
-        hindi: `${greeting}${namePart}! 🙏 आपसे मिलकर खुशी हुई!${locationPart}\n\nआप क्या बनाते हैं? रेस्टोरेंट है या फैक्टरी? रोज़ कितना उत्पादन है?`,
-        english: `${greeting}${namePart}! 🙏 Great to connect with you!${locationPart}\n\nWhat type of business do you run — restaurant, factory, or catering? What food products do you make? What's your daily production?`,
+        gujarati: `${greeting}${namePart}! 🙏 તમને મળીને આનંદ થયો!${locationPart}${businessContextPart}\n\nતમે શું બનાવો છો? દરરોજ કેટલું ઉત્પાદન છે?`,
+        hindi: `${greeting}${namePart}! 🙏 आपसे मिलकर खुशी हुई!${locationPart}${businessContextPart}\n\nआप क्या बनाते हैं? रोज़ कितना उत्पादन है?`,
+        english: `${greeting}${namePart}! 🙏 Great to connect with you!${locationPart}${businessContextPart}\n\nWhat food products do you make? What's your daily production capacity?`,
       };
       return NextResponse.json({
         reply: greetReplies[lang] || greetReplies.english,
