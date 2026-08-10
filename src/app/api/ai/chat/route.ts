@@ -89,12 +89,39 @@ export async function POST(req: NextRequest) {
     const langName = getLanguageName(lang);
     const greeting = getGreeting(lang);
 
-    // STEP 0: Greeting detection (works without AI)
+    // STEP 0: Greeting + Introduction detection (works without AI — production fallback)
     const greetings = ["hello","hi","hey","namaste","namaskar","kem cho","kemcho","good morning","suprabhat"];
     const isGreeting = greetings.some((g) => lower === g || lower.startsWith(g + " ") || lower.startsWith(g + "!"));
     const isRegionalGreeting = /નમસ્તે|કેમ છો|नमस्ते|नमस्कार|कैसे हो|வணக்கம்|నమస్తే|ನಮಸ್ಕಾರ|നമസ്കാരം|ਸਤ ਸ੍ਰੀ ਅਕਾਲ|নমস্কার|ନମସ୍କାର|السلام/.test(message);
 
-    if ((isGreeting || isRegionalGreeting) && message.split(/\s+/).length <= 5) {
+    // Detect introductions (my name is, I am, I'm, mera naam, maru naam, etc.)
+    const introPatterns = [
+      /\bmy name is\b/i, /\bi am\b/i, /\bi'm\b/i, /\bthis is\b/i,
+      /\bmera naam\b/i, /\bmero naam\b/i, /\bmaru naam\b/i, /\bhamro naam\b/i,
+    ];
+    const isIntroduction = introPatterns.some((p) => p.test(message));
+
+    // Extract name from introduction (e.g., "my name is Jatin" -> "Jatin")
+    let extractedName = "";
+    const nameMatch = message.match(/(?:my name is|i am|i'm|this is|mera naam|mero naam|maru naam)\s+([a-zA-Z]+)/i);
+    if (nameMatch && nameMatch[1]) {
+      const name = nameMatch[1].charAt(0).toUpperCase() + nameMatch[1].slice(1).toLowerCase();
+      const notNames = ["a","an","the","from","and","looking","running","have","want","need","interested","based","living","working","into"];
+      if (!notNames.includes(name.toLowerCase()) && name.length > 1) {
+        extractedName = name;
+      }
+    }
+
+    // Detect location (Indian cities)
+    const locationMatch = message.match(/\b(surat|rajkot|mumbai|delhi|ahmedabad|vadodara|baroda|pune|bangalore|bengaluru|chennai|hyderabad|kolkata|jaipur|indore|bhopal|nashik|nagpur|kanpur|lucknow|patna|jamnagar|junagadh|gandhinagar|bhavnagar|morbi|gondal|jetpur|botad|veraval|porbandar|amreli|anand|nadiad|bharuch|valsad|vapi|navsari|mahesana|palanpur|patan|godhra|dahod|limbdi|wadhwan|morvi|wankaner)\b/i);
+    let extractedLocation = "";
+    if (locationMatch && locationMatch[1]) {
+      extractedLocation = locationMatch[1].charAt(0).toUpperCase() + locationMatch[1].slice(1).toLowerCase();
+    }
+
+    // If greeting OR introduction, respond conversationally (NO machine suggestions)
+    // Word limit 15 to catch introductions like "hello my name is Jatin and I live in Surat"
+    if ((isGreeting || isRegionalGreeting || isIntroduction) && message.split(/\s+/).length <= 15) {
       if (cartItems && cartItems.length > 0) {
         const cartList = cartItems.map((c: any) => `• ${c.name} (${c.model})`).join("\n");
         const cartReplies: Record<string, string> = {
@@ -104,10 +131,12 @@ export async function POST(req: NextRequest) {
         };
         return NextResponse.json({ reply: cartReplies[lang] || cartReplies.english, chips: [{ label: "Get quote on WhatsApp" }, { label: "Show more machines" }] });
       }
+      const namePart = extractedName ? ` ${extractedName}` : "";
+      const locationPart = extractedLocation ? ` ${extractedLocation} is a wonderful city!` : "";
       const greetReplies: Record<string, string> = {
-        gujarati: `${greeting}! 🙏 VTSE માં આપનું સ્વાગત છે! 😊\n\nહું તમને યોગ્ય મશીન શોધવામાં મદદ કરીશ. તમને શું જોઈએ છે?`,
-        hindi: `${greeting}! 🙏 VTSE में आपका स्वागत है! 😊\n\nमैं आपको सही मशीन खोजने में मदद करूंगा। आपको क्या चाहिए?`,
-        english: `${greeting}! 🙏 Welcome to VTSE! 😊\n\nI'm here to help you find the perfect machine. What are you looking for?`,
+        gujarati: `${greeting}${namePart}! 🙏 તમને મળીને આનંદ થયો!${locationPart}\n\nતમે શું બનાવો છો? રેસ્ટોરન્ટ છે કે ફેક્ટરી? દરરોજ કેટલું ઉત્પાદન છે?`,
+        hindi: `${greeting}${namePart}! 🙏 आपसे मिलकर खुशी हुई!${locationPart}\n\nआप क्या बनाते हैं? रेस्टोरेंट है या फैक्टरी? रोज़ कितना उत्पादन है?`,
+        english: `${greeting}${namePart}! 🙏 Great to connect with you!${locationPart}\n\nWhat type of business do you run — restaurant, factory, or catering? What food products do you make? What's your daily production?`,
       };
       return NextResponse.json({
         reply: greetReplies[lang] || greetReplies.english,
