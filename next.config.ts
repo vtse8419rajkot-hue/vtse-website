@@ -18,6 +18,28 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "**" },
     ],
   },
+  // Redirect old/common 404 paths to correct pages (prevents Google 404 errors)
+  async redirects() {
+    return [
+      // Old product listing paths → /machines (canonical product catalog)
+      { source: "/products", destination: "/machines", permanent: true },
+      { source: "/product", destination: "/machines", permanent: true },
+      // Old category paths → homepage has category section
+      { source: "/category", destination: "/#categories", permanent: true },
+      { source: "/categories", destination: "/#categories", permanent: true },
+      // Old info pages → homepage sections (anchor links)
+      { source: "/about", destination: "/#about", permanent: true },
+      { source: "/contact", destination: "/#contact", permanent: true },
+      { source: "/faq", destination: "/#faq", permanent: true },
+      // Auth/admin paths → homepage (admin accessed via 5-click logo)
+      { source: "/admin", destination: "/", permanent: true },
+      { source: "/dashboard", destination: "/", permanent: true },
+      { source: "/login", destination: "/", permanent: true },
+      // E-commerce paths → homepage (cart is a drawer, not a page)
+      { source: "/cart", destination: "/", permanent: true },
+      { source: "/checkout", destination: "/", permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

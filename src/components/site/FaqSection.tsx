@@ -10,7 +10,7 @@ import { HelpCircle } from "lucide-react";
 
 export default function FaqSection({ faqs, content = {} as any }: { faqs: any[]; content?: any }) {
   return (
-    <section className="py-16 sm:py-24 bg-gradient-to-b from-background to-teal-50/30">
+    <section id="faq" className="py-16 sm:py-24 bg-gradient-to-b from-background to-teal-50/30 scroll-mt-20">
       <div className="max-w-3xl mx-auto px-4 sm:px-6">
         <div className="text-center mb-10">
           <span className="inline-block px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-xs font-semibold uppercase tracking-wide mb-3">

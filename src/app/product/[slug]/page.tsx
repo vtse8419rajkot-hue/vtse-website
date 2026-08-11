@@ -142,6 +142,16 @@ async function findProductBySlug(slug: string) {
   for (const p of allProducts) {
     if (createSlug(p.name).startsWith(slug.slice(0, 40))) return p;
   }
+  // Try: slug contains product name slug (handles long URLs with extra text)
+  for (const p of allProducts) {
+    const productSlug = createSlug(p.name);
+    if (productSlug.length > 10 && slug.includes(productSlug.slice(0, 30))) return p;
+  }
+  // Try: product name slug contains the slug (handles truncated URLs)
+  for (const p of allProducts) {
+    const productSlug = createSlug(p.name);
+    if (slug.length > 10 && productSlug.includes(slug.slice(0, 30))) return p;
+  }
   // Try by ID (backward compatible)
   const byId = allProducts.find((p) => p.id === slug);
   return byId || null;
