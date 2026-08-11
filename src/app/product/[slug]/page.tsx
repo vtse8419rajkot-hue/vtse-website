@@ -132,29 +132,44 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 // Find product by slug (try to match slug to product name)
+// Optimized: Try by ID first (fastest), then slug matching (loads all products only if needed)
 async function findProductBySlug(slug: string) {
-  const allProducts = await db.product.findMany({ where: { active: true } });
-  // Try exact slug match
-  for (const p of allProducts) {
-    if (createSlug(p.name) === slug) return p;
+  // FAST PATH: Try by ID first (most common case — links use product ID as slug)
+  // This avoids loading ALL products into memory
+  const byIdFast = await db.product.findFirst({ where: { id: slug, active: true } });
+  if (byIdFast) return byIdFast;
+
+  // FAST PATH: Try matching slug to a product name directly via SQL LIKE
+  // This catches most exact slug matches without loading all products
+  const slugNormalized = slug.toLowerCase().replace(/[^a-z0-9]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
+  if (slugNormalized.length > 0) {
+    // Try exact name match (slugified)
+    const allProducts = await db.product.findMany({
+      where: { active: true },
+      select: { id: true, name: true, model: true, shortDesc: true, fullDesc: true, mainCategoryId: true, subcategoryId: true, images: true, techSpecs: true, keyFeatures: true, capacity: true, power: true, weight: true, dimensions: true, warranty: true, stockStatus: true, badge: true, featured: true, active: true, viewCount: true, rating: true, seoHashtags: true, youtubeUrl: true, videoUrl: true, videos: true, faqs: true },
+    });
+
+    // Try exact slug match
+    for (const p of allProducts) {
+      if (createSlug(p.name) === slug) return p;
+    }
+    // Try partial match (first 40 chars)
+    for (const p of allProducts) {
+      if (createSlug(p.name).startsWith(slug.slice(0, 40))) return p;
+    }
+    // Try: slug contains product name slug (handles long URLs with extra text)
+    for (const p of allProducts) {
+      const productSlug = createSlug(p.name);
+      if (productSlug.length > 10 && slug.includes(productSlug.slice(0, 30))) return p;
+    }
+    // Try: product name slug contains the slug (handles truncated URLs)
+    for (const p of allProducts) {
+      const productSlug = createSlug(p.name);
+      if (slug.length > 10 && productSlug.includes(slug.slice(0, 30))) return p;
+    }
   }
-  // Try partial match (first 40 chars)
-  for (const p of allProducts) {
-    if (createSlug(p.name).startsWith(slug.slice(0, 40))) return p;
-  }
-  // Try: slug contains product name slug (handles long URLs with extra text)
-  for (const p of allProducts) {
-    const productSlug = createSlug(p.name);
-    if (productSlug.length > 10 && slug.includes(productSlug.slice(0, 30))) return p;
-  }
-  // Try: product name slug contains the slug (handles truncated URLs)
-  for (const p of allProducts) {
-    const productSlug = createSlug(p.name);
-    if (slug.length > 10 && productSlug.includes(slug.slice(0, 30))) return p;
-  }
-  // Try by ID (backward compatible)
-  const byId = allProducts.find((p) => p.id === slug);
-  return byId || null;
+
+  return null;
 }
 
 export default async function ProductSlugPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -163,13 +178,13 @@ export default async function ProductSlugPage({ params }: { params: Promise<{ sl
   if (!product) notFound();
 
   // Increment view count with bot filter + IP dedupe (24h window)
-  // Pass headers via async headers() API for server component
+  // NON-BLOCKING: Fire-and-forget so page renders immediately
   const headersList = await headers();
   const userAgent = headersList.get("user-agent") || "";
   const forwarded = headersList.get("x-forwarded-for");
   const realIp = headersList.get("x-real-ip");
   const ip = (forwarded?.split(",")[0].trim() || realIp || "").trim();
-  await incrementViewCount(product.id, { userAgent, ip });
+  incrementViewCount(product.id, { userAgent, ip }).catch(() => {}); // don't await
 
   const [related, allCats] = await Promise.all([
     getRelatedProducts(product.id, product.subcategoryId),

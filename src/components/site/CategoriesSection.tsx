@@ -70,6 +70,7 @@ export default function CategoriesSection({ categories, content = {} as any }: {
                   transition={{ duration: 0.5, delay: i * 0.15 }}
                 >
                   <Link
+                    prefetch
                     href={`/category/${cat.id}`}
                     className="group block bg-white rounded-2xl shadow-sm hover:shadow-xl border border-slate-100 p-6 sm:p-8 transition-all duration-300 h-full"
                   >

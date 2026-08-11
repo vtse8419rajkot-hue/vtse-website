@@ -79,15 +79,22 @@ export async function getRelatedProducts(productId: string, subcategoryId: strin
     if (r.productId === productId) ids.add(r.relatedId);
     if (r.relatedId === productId) ids.add(r.productId);
   });
-  let items = await Promise.all(Array.from(ids).map((id) => db.product.findUnique({ where: { id } })));
-  items = items.filter(Boolean);
-  // Fallback: same subcategory
-  if (items.length < 4) {
-    const sameSub = await db.product.findMany({
-      where: { subcategoryId, active: true, id: { not: productId } as any },
+  // OPTIMIZED: Single query with `in` clause instead of N+1 Promise.all
+  let items: any[] = [];
+  if (ids.size > 0) {
+    items = await db.product.findMany({
+      where: { id: { in: Array.from(ids) }, active: true },
       take: 4,
     });
-    items = [...items, ...sameSub].slice(0, 4);
+  }
+  // Fallback: same subcategory
+  if (items.length < 4) {
+    const existingIds = new Set([productId, ...items.map((p) => p.id)]);
+    const sameSub = await db.product.findMany({
+      where: { subcategoryId, active: true, id: { not: productId } as any },
+      take: 4 - items.length,
+    });
+    items = [...items, ...sameSub.filter((p) => !existingIds.has(p.id))];
   }
   return items.slice(0, 4);
 }
