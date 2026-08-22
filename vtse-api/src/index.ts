@@ -625,6 +625,91 @@ function deserializeRow(tableName: string, row: any): any {
   return r;
 }
 
+app.get('/api/admin/stats', adminAuth, async (c) => {
+  try {
+    const [products, categories, blogs, reviews, clients, quotes] = await Promise.all([
+      c.env.DB.prepare('SELECT COUNT(*) as c FROM Product').first(),
+      c.env.DB.prepare('SELECT COUNT(*) as c FROM Category').first(),
+      c.env.DB.prepare('SELECT COUNT(*) as c FROM Blog').first(),
+      c.env.DB.prepare('SELECT COUNT(*) as c FROM Review WHERE approved = 1').first(),
+      c.env.DB.prepare('SELECT COUNT(*) as c FROM Client').first(),
+      c.env.DB.prepare('SELECT COUNT(*) as c FROM QuoteRequest').first(),
+    ]);
+    return c.json({
+      products: products?.c || 0,
+      categories: categories?.c || 0,
+      blogs: blogs?.c || 0,
+      reviews: reviews?.c || 0,
+      clients: clients?.c || 0,
+      quotes: quotes?.c || 0,
+    });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+app.post('/api/admin/totp-setup', adminAuth, async (c) => {
+  try {
+    const body = await c.req.json();
+    const { action, code } = body;
+    const admin = c.get('admin');
+
+    const adminRow = await c.env.DB.prepare('SELECT * FROM Admin WHERE id = ?').bind(admin.id).first();
+
+    if (action === 'generate') {
+      const secret = generateSecret();
+      const backupCodes = generateBackupCodes();
+      await c.env.DB.prepare('UPDATE Admin SET totpSecret = ?, totpBackupCodes = ? WHERE id = ?')
+        .bind(secret, JSON.stringify(backupCodes), admin.id).run();
+      return c.json({ secret, backupCodes, message: 'Secret generated. Program your Arduino with this secret, then verify with a code.' });
+    }
+
+    if (action === 'verify') {
+      if (!adminRow.totpSecret) return c.json({ error: 'Generate a secret first' }, 400);
+      if (!code) return c.json({ error: 'Code required' }, 400);
+      const valid = await verifyTOTP(adminRow.totpSecret, String(code));
+      if (!valid) return c.json({ error: 'Invalid code' }, 401);
+      await c.env.DB.prepare('UPDATE Admin SET totpEnabled = 1 WHERE id = ?').bind(admin.id).run();
+      return c.json({ ok: true, message: 'TOTP enabled!' });
+    }
+
+    if (action === 'disable') {
+      if (!adminRow.totpEnabled) return c.json({ error: 'TOTP not enabled' }, 400);
+      if (!code) return c.json({ error: 'Current code required' }, 400);
+      const valid = await verifyTOTP(adminRow.totpSecret, String(code));
+      if (!valid) return c.json({ error: 'Invalid code' }, 401);
+      await c.env.DB.prepare('UPDATE Admin SET totpEnabled = 0, totpSecret = NULL, totpBackupCodes = NULL WHERE id = ?').bind(admin.id).run();
+      return c.json({ ok: true, message: 'TOTP disabled' });
+    }
+
+    if (action === 'status') {
+      return c.json({
+        enabled: adminRow.totpEnabled === 1,
+        hasSecret: !!adminRow.totpSecret,
+        backupCodes: adminRow.totpBackupCodes ? JSON.parse(adminRow.totpBackupCodes).length : 0,
+      });
+    }
+
+    return c.json({ error: 'Invalid action' }, 400);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+app.get('/api/admin/totp-status', adminAuth, async (c) => {
+  try {
+    const admin = c.get('admin');
+    const adminRow = await c.env.DB.prepare('SELECT totpEnabled, totpSecret, totpBackupCodes FROM Admin WHERE id = ?').bind(admin.id).first();
+    return c.json({
+      enabled: adminRow?.totpEnabled === 1,
+      hasSecret: !!adminRow?.totpSecret,
+      backupCodes: adminRow?.totpBackupCodes ? JSON.parse(adminRow.totpBackupCodes).length : 0,
+    });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
 app.get('/api/admin/:table', adminAuth, async (c) => {
   try {
     const raw = c.req.param('table');
@@ -729,28 +814,7 @@ app.delete('/api/admin/:table', adminAuth, async (c) => {
 // ═══════════════════════════════════════════════════════════════
 // STATS
 // ═══════════════════════════════════════════════════════════════
-app.get('/api/admin/stats', adminAuth, async (c) => {
-  try {
-    const [products, categories, blogs, reviews, clients, quotes] = await Promise.all([
-      c.env.DB.prepare('SELECT COUNT(*) as c FROM Product').first(),
-      c.env.DB.prepare('SELECT COUNT(*) as c FROM Category').first(),
-      c.env.DB.prepare('SELECT COUNT(*) as c FROM Blog').first(),
-      c.env.DB.prepare('SELECT COUNT(*) as c FROM Review WHERE approved = 1').first(),
-      c.env.DB.prepare('SELECT COUNT(*) as c FROM Client').first(),
-      c.env.DB.prepare('SELECT COUNT(*) as c FROM QuoteRequest').first(),
-    ]);
-    return c.json({
-      products: products?.c || 0,
-      categories: categories?.c || 0,
-      blogs: blogs?.c || 0,
-      reviews: reviews?.c || 0,
-      clients: clients?.c || 0,
-      quotes: quotes?.c || 0,
-    });
-  } catch (e) {
-    return c.json({ error: (e as Error).message }, 500);
-  }
-});
+
 
 // ═══════════════════════════════════════════════════════════════
 // EXPORT
@@ -836,65 +900,7 @@ function generateBackupCodes(): string[] {
 }
 
 // TOTP Setup — generate secret, verify, disable
-app.post('/api/admin/totp-setup', adminAuth, async (c) => {
-  try {
-    const body = await c.req.json();
-    const { action, code } = body;
-    const admin = c.get('admin');
 
-    const adminRow = await c.env.DB.prepare('SELECT * FROM Admin WHERE id = ?').bind(admin.id).first();
-
-    if (action === 'generate') {
-      const secret = generateSecret();
-      const backupCodes = generateBackupCodes();
-      await c.env.DB.prepare('UPDATE Admin SET totpSecret = ?, totpBackupCodes = ? WHERE id = ?')
-        .bind(secret, JSON.stringify(backupCodes), admin.id).run();
-      return c.json({ secret, backupCodes, message: 'Secret generated. Program your Arduino with this secret, then verify with a code.' });
-    }
-
-    if (action === 'verify') {
-      if (!adminRow.totpSecret) return c.json({ error: 'Generate a secret first' }, 400);
-      if (!code) return c.json({ error: 'Code required' }, 400);
-      const valid = await verifyTOTP(adminRow.totpSecret, String(code));
-      if (!valid) return c.json({ error: 'Invalid code' }, 401);
-      await c.env.DB.prepare('UPDATE Admin SET totpEnabled = 1 WHERE id = ?').bind(admin.id).run();
-      return c.json({ ok: true, message: 'TOTP enabled!' });
-    }
-
-    if (action === 'disable') {
-      if (!adminRow.totpEnabled) return c.json({ error: 'TOTP not enabled' }, 400);
-      if (!code) return c.json({ error: 'Current code required' }, 400);
-      const valid = await verifyTOTP(adminRow.totpSecret, String(code));
-      if (!valid) return c.json({ error: 'Invalid code' }, 401);
-      await c.env.DB.prepare('UPDATE Admin SET totpEnabled = 0, totpSecret = NULL, totpBackupCodes = NULL WHERE id = ?').bind(admin.id).run();
-      return c.json({ ok: true, message: 'TOTP disabled' });
-    }
-
-    if (action === 'status') {
-      return c.json({
-        enabled: adminRow.totpEnabled === 1,
-        hasSecret: !!adminRow.totpSecret,
-        backupCodes: adminRow.totpBackupCodes ? JSON.parse(adminRow.totpBackupCodes).length : 0,
-      });
-    }
-
-    return c.json({ error: 'Invalid action' }, 400);
-  } catch (e) {
-    return c.json({ error: (e as Error).message }, 500);
-  }
-});
 
 // TOTP status
-app.get('/api/admin/totp-status', adminAuth, async (c) => {
-  try {
-    const admin = c.get('admin');
-    const adminRow = await c.env.DB.prepare('SELECT totpEnabled, totpSecret, totpBackupCodes FROM Admin WHERE id = ?').bind(admin.id).first();
-    return c.json({
-      enabled: adminRow?.totpEnabled === 1,
-      hasSecret: !!adminRow?.totpSecret,
-      backupCodes: adminRow?.totpBackupCodes ? JSON.parse(adminRow.totpBackupCodes).length : 0,
-    });
-  } catch (e) {
-    return c.json({ error: (e as Error).message }, 500);
-  }
-});
+

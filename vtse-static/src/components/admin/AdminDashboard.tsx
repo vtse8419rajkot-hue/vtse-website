@@ -16,7 +16,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard, Package, FolderTree, FileText, Award, Newspaper,
   Users, Star, HelpCircle, Phone, Share2, LogOut, Plus, Trash2, Edit,
-  Save, X, Loader2, RefreshCw, Check, Shield, Sparkles, Search,
+  Save, X, Loader2, RefreshCw, Check, Shield, Sparkles, Search, Cpu,
 } from "lucide-react";
 import {
   adminFetch, adminPost, adminPut, adminDelete,
@@ -1780,6 +1780,157 @@ const GENERIC_TABS: Record<string, GenericTabConfig> = {
 // ═══════════════════════════════════════════════════════════════
 // Main dashboard component
 // ═══════════════════════════════════════════════════════════════
+
+
+// ═══════════════════════════════════════════════════════════════
+// TOTP Setup — Hardware Token (Arduino)
+// ═══════════════════════════════════════════════════════════════
+function TOTPTab({ toast }: { toast: ToastFn }) {
+  const [status, setStatus] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [secret, setSecret] = useState("");
+  const [backupCodes, setBackupCodes] = useState<string[]>([]);
+  const [verifyCode, setVerifyCode] = useState("");
+  const [actionLoading, setActionLoading] = useState(false);
+
+  const reload = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await adminFetch<any>("/api/admin/totp-status");
+      setStatus(data);
+    } catch (e: any) {
+      toast("Failed to load TOTP status: " + e.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [toast]);
+
+  useEffect(() => { reload(); }, [reload]);
+
+  const handleGenerate = async () => {
+    setActionLoading(true);
+    try {
+      const data = await adminPost<any>("/api/admin/totp-setup", { action: "generate" });
+      setSecret(data.secret);
+      setBackupCodes(data.backupCodes || []);
+      toast("Secret generated! Program your Arduino now.");
+      reload();
+    } catch (e: any) {
+      toast("Generate failed: " + e.message);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleVerify = async () => {
+    if (!verifyCode.trim()) { toast("Enter the 6-digit code from Arduino"); return; }
+    setActionLoading(true);
+    try {
+      await adminPost<any>("/api/admin/totp-setup", { action: "verify", code: verifyCode });
+      toast("TOTP enabled! Login now requires hardware token.");
+      setVerifyCode("");
+      reload();
+    } catch (e: any) {
+      toast("Verify failed: " + e.message);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleDisable = async () => {
+    if (!verifyCode.trim()) { toast("Enter current code to disable"); return; }
+    setActionLoading(true);
+    try {
+      await adminPost<any>("/api/admin/totp-setup", { action: "disable", code: verifyCode });
+      toast("TOTP disabled.");
+      setVerifyCode("");
+      setSecret("");
+      setBackupCodes([]);
+      reload();
+    } catch (e: any) {
+      toast("Disable failed: " + e.message);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-teal-600" /></div>;
+
+  return (
+    <div className="max-w-2xl mx-auto space-y-4">
+      <div className="flex items-center gap-2 mb-4">
+        <Cpu className="w-5 h-5 text-teal-600" />
+        <h2 className="text-lg font-bold text-slate-900">Hardware Token (TOTP) Setup</h2>
+      </div>
+      <div className="glass-card rounded-xl p-5">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm font-medium text-slate-700">Status</p>
+            <p className={"text-lg font-bold " + (status?.enabled ? "text-green-600" : "text-slate-400")}>
+              {status?.enabled ? "Enabled" : "Disabled"}
+            </p>
+          </div>
+          <div className="text-right text-xs text-slate-500">
+            <p>Secret: {status?.hasSecret ? "Generated" : "Not set"}</p>
+            <p>Backup codes: {status?.backupCodes || 0}</p>
+          </div>
+        </div>
+      </div>
+      {!status?.enabled && (
+        <div className="glass-card rounded-xl p-5 space-y-3">
+          <h3 className="font-semibold text-sm text-slate-800">Step 1: Generate Secret</h3>
+          <button onClick={handleGenerate} disabled={actionLoading} className="px-4 py-2 rounded-lg bg-teal-600 text-white text-sm font-medium hover:bg-teal-700 disabled:opacity-50">
+            {actionLoading ? "Generating..." : "Generate Secret"}
+          </button>
+          {secret && (
+            <div className="mt-3 p-3 rounded-lg bg-slate-900 text-green-400 font-mono text-sm break-all">{secret}</div>
+          )}
+          {backupCodes.length > 0 && (
+            <div className="mt-3">
+              <p className="text-xs font-medium text-slate-600 mb-2">Backup Codes (save these):</p>
+              <div className="grid grid-cols-2 gap-1">
+                {backupCodes.map((code, i) => (
+                  <div key={i} className="px-2 py-1 rounded bg-amber-50 border border-amber-200 text-amber-800 font-mono text-xs text-center">{code}</div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+      {status?.hasSecret && !status?.enabled && (
+        <div className="glass-card rounded-xl p-5 space-y-3">
+          <h3 className="font-semibold text-sm text-slate-800">Step 2: Verify Code</h3>
+          <p className="text-xs text-slate-500">Enter the 6-digit code from Arduino LCD.</p>
+          <input type="text" value={verifyCode} onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="000000" className="w-32 px-3 py-2 rounded-lg border border-slate-200 text-center text-xl font-bold tracking-widest" maxLength={6} />
+          <button onClick={handleVerify} disabled={actionLoading} className="ml-2 px-4 py-2 rounded-lg bg-green-600 text-white text-sm font-medium hover:bg-green-700 disabled:opacity-50">
+            {actionLoading ? "Verifying..." : "Verify & Enable"}
+          </button>
+        </div>
+      )}
+      {status?.enabled && (
+        <div className="glass-card rounded-xl p-5 space-y-3 border-red-200">
+          <h3 className="font-semibold text-sm text-red-700">Disable TOTP</h3>
+          <input type="text" value={verifyCode} onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="000000" className="w-32 px-3 py-2 rounded-lg border border-slate-200 text-center text-xl font-bold tracking-widest" maxLength={6} />
+          <button onClick={handleDisable} disabled={actionLoading} className="ml-2 px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 disabled:opacity-50">
+            {actionLoading ? "Disabling..." : "Disable TOTP"}
+          </button>
+        </div>
+      )}
+      <div className="glass-card rounded-xl p-5">
+        <h3 className="font-semibold text-sm text-slate-800 mb-2">Arduino Setup</h3>
+        <ol className="text-xs text-slate-600 space-y-1 list-decimal list-inside">
+          <li>Get Arduino Uno + DS3231 RTC + 16x2 LCD I2C</li>
+          <li>Wire: SDA-A4, SCL-A5, VCC=5V, GND=GND</li>
+          <li>Install: RTClib, LiquidCrystal_I2C, SHA1</li>
+          <li>Upload totp-token.ino to Arduino</li>
+          <li>Paste secret into SECRET variable</li>
+          <li>Re-upload — LCD shows 6-digit code</li>
+          <li>Enter that code above to enable</li>
+        </ol>
+      </div>
+    </div>
+  );
+}
 
 export default function AdminDashboard() {
   const [tab, setTab] = useState<TabId>("dashboard");
