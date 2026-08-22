@@ -1,0 +1,13 @@
+name = "vtse-api"
+main = "src/index.ts"
+compatibility_date = "2025-08-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "vtse-d1"
+database_id = "508c06dc-3abd-4005-919f-0fbca2ec0c42"
+
+[vars]
+CORS_ORIGIN = "https://www.vke-vidhi.com,https://vke-vidhi.com,https://vtse-website.pages.dev,https://vtse-static.pages.dev"
+ADMIN_JWT_SECRET = "vtse-admin-jwt-secret-2024-vishvakarma"

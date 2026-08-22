@@ -1,0 +1,551 @@
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+import { jwt } from 'hono/jwt';
+
+// ═══════════════════════════════════════════════════════════════
+// TYPES
+// ═══════════════════════════════════════════════════════════════
+interface Env {
+  DB: D1Database;
+  CORS_ORIGIN: string;
+  ADMIN_JWT_SECRET: string;
+}
+
+const app = new Hono<{ Bindings: Env }>();
+
+// ═══════════════════════════════════════════════════════════════
+// CORS
+// ═══════════════════════════════════════════════════════════════
+app.use('*', async (c, next) => {
+  const origins = (c.env.CORS_ORIGIN || '*').split(',');
+  const origin = c.req.header('Origin') || '';
+  const allowOrigin = origins.includes(origin) ? origin : origins[0] || '*';
+  c.header('Access-Control-Allow-Origin', allowOrigin);
+  c.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  c.header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  c.header('Access-Control-Allow-Credentials', 'true');
+  if (c.req.method === 'OPTIONS') return c.text('', 204);
+  await next();
+});
+
+// ═══════════════════════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════════════════════
+function parseJSON(field: string, val: any): any {
+  if (typeof val === 'string') {
+    try { return JSON.parse(val); } catch { return []; }
+  }
+  return val || [];
+}
+
+function parseBool(val: any): boolean {
+  return val === 1 || val === true || val === '1' || val === 'true';
+}
+
+function deserializeProduct(row: any): any {
+  return {
+    ...row,
+    images: parseJSON('images', row.images),
+    techSpecs: parseJSON('techSpecs', row.techSpecs),
+    keyFeatures: parseJSON('keyFeatures', row.keyFeatures),
+    seoHashtags: parseJSON('seoHashtags', row.seoHashtags),
+    additionalCategories: parseJSON('additionalCategories', row.additionalCategories),
+    faqs: parseJSON('faqs', row.faqs),
+    videos: parseJSON('videos', row.videos),
+    featured: parseBool(row.featured),
+    active: parseBool(row.active),
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PUBLIC API ROUTES
+// ═══════════════════════════════════════════════════════════════
+
+// Health check
+app.get('/api/health', (c) => c.json({ ok: true, ts: Date.now() }));
+
+// Get all products
+app.get('/api/products', async (c) => {
+  try {
+    const { results } = await c.env.DB.prepare(
+      'SELECT * FROM Product WHERE active = 1 ORDER BY featured DESC, name ASC'
+    ).all();
+    return c.json(results.map(deserializeProduct));
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// Get single product by slug
+app.get('/api/products/:slug', async (c) => {
+  try {
+    const slug = c.req.param('slug');
+    // Try by ID first
+    let product = await c.env.DB.prepare('SELECT * FROM Product WHERE id = ?').bind(slug).first();
+    // If not found, try by slugified name
+    if (!product) {
+      const { results } = await c.env.DB.prepare('SELECT * FROM Product WHERE active = 1').all();
+      const match = results.find((p: any) => {
+        const pSlug = p.name.toLowerCase().replace(/[^a-z0-9\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').trim().slice(0, 80);
+        return pSlug === slug;
+      });
+      product = match || null;
+    }
+    if (!product) return c.json({ error: 'Not found' }, 404);
+    return c.json(deserializeProduct(product));
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// Get all categories
+app.get('/api/categories', async (c) => {
+  try {
+    const { results } = await c.env.DB.prepare(
+      'SELECT * FROM Category ORDER BY name ASC'
+    ).all();
+    return c.json(results);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// Get FAQs
+app.get('/api/faqs', async (c) => {
+  try {
+    const { results } = await c.env.DB.prepare(
+      'SELECT * FROM Faq WHERE active = 1 ORDER BY "order" ASC'
+    ).all();
+    return c.json(results);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// Get certificates
+app.get('/api/certificates', async (c) => {
+  try {
+    const { results } = await c.env.DB.prepare(
+      'SELECT * FROM Certificate WHERE active = 1 ORDER BY "order" ASC'
+    ).all();
+    return c.json(results);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// Get clients
+app.get('/api/clients', async (c) => {
+  try {
+    const { results } = await c.env.DB.prepare(
+      'SELECT * FROM Client WHERE active = 1 ORDER BY "order" ASC'
+    ).all();
+    return c.json(results);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// Get approved reviews
+app.get('/api/reviews', async (c) => {
+  try {
+    const { results } = await c.env.DB.prepare(
+      'SELECT * FROM Review WHERE approved = 1 ORDER BY rating DESC'
+    ).all();
+    return c.json(results);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// Get blogs
+app.get('/api/blogs', async (c) => {
+  try {
+    const take = c.req.query('take');
+    let sql = 'SELECT * FROM Blog WHERE active = 1 ORDER BY id DESC';
+    if (take) sql += ` LIMIT ${Number(take)}`;
+    const { results } = await c.env.DB.prepare(sql).all();
+    return c.json(results.map((b: any) => ({
+      ...b,
+      images: parseJSON('images', b.images),
+      specs: parseJSON('specs', b.specs),
+      features: parseJSON('features', b.features),
+      tags: parseJSON('tags', b.tags),
+    })));
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// Get single blog by ID
+app.get('/api/blogs/:id', async (c) => {
+  try {
+    const blog = await c.env.DB.prepare('SELECT * FROM Blog WHERE id = ?').bind(c.req.param('id')).first();
+    if (!blog) return c.json({ error: 'Not found' }, 404);
+    return c.json({
+      ...blog,
+      images: parseJSON('images', blog.images),
+      specs: parseJSON('specs', blog.specs),
+      features: parseJSON('features', blog.features),
+      tags: parseJSON('tags', blog.tags),
+    });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// Get social links
+app.get('/api/social-links', async (c) => {
+  try {
+    const { results } = await c.env.DB.prepare(
+      'SELECT * FROM SocialLink WHERE active = 1 ORDER BY "order" ASC'
+    ).all();
+    return c.json(results);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// Get footer contacts
+app.get('/api/footer-contacts', async (c) => {
+  try {
+    const { results } = await c.env.DB.prepare(
+      'SELECT * FROM FooterContact WHERE active = 1 ORDER BY "order" ASC'
+    ).all();
+    return c.json(results);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// Get site content
+app.get('/api/content', async (c) => {
+  try {
+    const content = await c.env.DB.prepare('SELECT * FROM SiteContent WHERE id = ?').bind('content-1').first();
+    return c.json(content || {});
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// Submit quote request
+app.post('/api/quote', async (c) => {
+  try {
+    const body = await c.req.json();
+    const id = 'quote-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    await c.env.DB.prepare(
+      'INSERT INTO QuoteRequest (id, name, company, email, mobile, gst, city, message, productId, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    ).bind(id, body.name || '', body.company || '', body.email || '', body.mobile || '', body.gst || '', body.city || '', body.message || '', body.productId || '', 'pending').run();
+    return c.json({ ok: true, id });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// Submit cart request
+app.post('/api/cart', async (c) => {
+  try {
+    const body = await c.req.json();
+    const id = 'cart-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const items = JSON.stringify(body.items || []);
+    await c.env.DB.prepare(
+      'INSERT INTO CartRequest (id, customerName, companyName, mobile, email, gstNumber, items, totalItems, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    ).bind(id, body.customerName || '', body.companyName || '', body.mobile || '', body.email || '', body.gstNumber || '', items, body.totalItems || 0, 'pending').run();
+    return c.json({ ok: true, id });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// AI Chat
+app.post('/api/ai/chat', async (c) => {
+  try {
+    const body = await c.req.json();
+    const messages = body.messages || [];
+    const lastMsg = messages[messages.length - 1]?.content?.toLowerCase() || '';
+
+    // Greeting detection
+    if (/^(hello|hi|hey|namaste|namaskar|vanakkam)/.test(lastMsg.trim())) {
+      return c.json({
+        reply: "Namaste! 🙏 Welcome to VTSE. I can help you find the right commercial kitchen equipment. What type of machine are you looking for?",
+        chips: [
+          { label: "Show cooking kettles" },
+          { label: "Show fryers" },
+          { label: "Show namkeen machines" },
+          { label: "Get quote on WhatsApp" },
+        ]
+      });
+    }
+
+    // Product search
+    const { results } = await c.env.DB.prepare('SELECT * FROM Product WHERE active = 1').all();
+    const products = results.map(deserializeProduct);
+
+    const searchTerms = lastMsg.split(/\s+/).filter((w: string) => w.length > 2);
+    const scored = products.map((p: any) => {
+      let score = 0;
+      const haystack = `${p.name} ${p.model} ${p.shortDesc || ''} ${(p.seoHashtags || []).join(' ')}`.toLowerCase();
+      for (const term of searchTerms) {
+        if (haystack.includes(term)) score += 5;
+      }
+      if (p.featured) score += 1;
+      return { p, score };
+    }).filter((x: any) => x.score > 0).sort((a: any, b: any) => b.score - a.score).slice(0, 5);
+
+    if (scored.length > 0) {
+      const topProducts = scored.map((s: any) => s.p);
+      const reply = `I found ${topProducts.length} machine${topProducts.length > 1 ? 's' : ''} matching your query:\n\n` +
+        topProducts.map((p: any, i: number) => `${i + 1}. **${p.name}** (${p.model})\n   ${p.shortDesc}\n   Capacity: ${p.capacity} | Power: ${p.power}`).join('\n\n');
+      return c.json({
+        reply,
+        chips: topProducts.slice(0, 3).map((p: any) => ({ label: `View ${p.name}` })),
+      });
+    }
+
+    return c.json({
+      reply: "I can help you find commercial kitchen equipment. Try asking about cooking kettles, fryers, namkeen machines, or any specific equipment you need.",
+      chips: [
+        { label: "Show all products" },
+        { label: "Cooking kettles" },
+        { label: "Fryers" },
+        { label: "Namkeen machines" },
+      ]
+    });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// ═══════════════════════════════════════════════════════════════
+// ADMIN AUTH
+// ═══════════════════════════════════════════════════════════════
+app.post('/api/admin/auth', async (c) => {
+  try {
+    const body = await c.req.json();
+    const { email, password, accessCode } = body;
+
+    const admin = await c.env.DB.prepare(
+      'SELECT * FROM Admin WHERE email = ?'
+    ).bind(email?.toLowerCase()).first();
+
+    if (!admin) return c.json({ error: 'Invalid credentials' }, 401);
+
+    // Simple password check (in production, use bcrypt)
+    const { default: bcrypt } = await import('bcryptjs');
+    const pwOk = bcrypt.compareSync(password, admin.passwordHash);
+    const codeOk = accessCode === admin.accessCode;
+
+    if (!pwOk || !codeOk) return c.json({ error: 'Invalid credentials' }, 401);
+
+    // Generate JWT
+    const { default: jwt } = await import('jsonwebtoken');
+    const token = jwt.sign(
+      { id: admin.id, email: admin.email, name: admin.name },
+      c.env.ADMIN_JWT_SECRET || 'fallback-dev-secret',
+      { expiresIn: '7d' }
+    );
+
+    return c.json({ ok: true, token, name: admin.name });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// Admin middleware — verify JWT
+async function adminAuth(c: any, next: any) {
+  const auth = c.req.header('Authorization') || '';
+  const token = auth.replace('Bearer ', '');
+  if (!token) return c.json({ error: 'Unauthorized' }, 401);
+  try {
+    const { default: jwt } = await import('jsonwebtoken');
+    const decoded = jwt.verify(token, c.env.ADMIN_JWT_SECRET || 'fallback-dev-secret');
+    c.set('admin', decoded);
+    await next();
+  } catch {
+    return c.json({ error: 'Unauthorized' }, 401);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ADMIN CRUD — PRODUCTS
+// ═══════════════════════════════════════════════════════════════
+app.get('/api/admin/products', adminAuth, async (c) => {
+  try {
+    const { results } = await c.env.DB.prepare('SELECT * FROM Product ORDER BY name ASC').all();
+    return c.json(results.map(deserializeProduct));
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+app.post('/api/admin/products', adminAuth, async (c) => {
+  try {
+    const body = await c.req.json();
+    const { id, ...data } = body;
+    const newId = id || 'prod-' + Date.now().toString(36);
+    
+    // Serialize JSON fields
+    const jsonFields = ['images', 'techSpecs', 'keyFeatures', 'seoHashtags', 'additionalCategories', 'faqs', 'videos', 'arImages'];
+    jsonFields.forEach(f => {
+      if (Array.isArray(data[f])) data[f] = JSON.stringify(data[f]);
+    });
+    
+    // Convert booleans
+    if (typeof data.featured === 'boolean') data.featured = data.featured ? 1 : 0;
+    if (typeof data.active === 'boolean') data.active = data.active ? 1 : 0;
+
+    const keys = ['id', ...Object.keys(data)];
+    const vals = [newId, ...Object.values(data)];
+    const placeholders = keys.map(() => '?').join(', ');
+    const colNames = keys.map(k => `"${k}"`).join(', ');
+
+    await c.env.DB.prepare(
+      `INSERT INTO Product (${colNames}) VALUES (${placeholders})`
+    ).bind(...vals).run();
+
+    const product = await c.env.DB.prepare('SELECT * FROM Product WHERE id = ?').bind(newId).first();
+    return c.json(deserializeProduct(product));
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+app.put('/api/admin/products', adminAuth, async (c) => {
+  try {
+    const body = await c.req.json();
+    const { id, ...data } = body;
+    if (!id) return c.json({ error: 'ID required' }, 400);
+
+    // Serialize JSON fields
+    const jsonFields = ['images', 'techSpecs', 'keyFeatures', 'seoHashtags', 'additionalCategories', 'faqs', 'videos', 'arImages'];
+    jsonFields.forEach(f => {
+      if (Array.isArray(data[f])) data[f] = JSON.stringify(data[f]);
+    });
+    if (typeof data.featured === 'boolean') data.featured = data.featured ? 1 : 0;
+    if (typeof data.active === 'boolean') data.active = data.active ? 1 : 0;
+
+    const setClauses = Object.keys(data).map(k => `"${k}" = ?`).join(', ');
+    const vals = Object.values(data);
+
+    await c.env.DB.prepare(
+      `UPDATE Product SET ${setClauses} WHERE id = ?`
+    ).bind(...vals, id).run();
+
+    const product = await c.env.DB.prepare('SELECT * FROM Product WHERE id = ?').bind(id).first();
+    return c.json(deserializeProduct(product));
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+app.delete('/api/admin/products', adminAuth, async (c) => {
+  try {
+    const id = c.req.query('id');
+    if (!id) return c.json({ error: 'ID required' }, 400);
+    await c.env.DB.prepare('DELETE FROM Product WHERE id = ?').bind(id).run();
+    return c.json({ ok: true });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// ═══════════════════════════════════════════════════════════════
+// ADMIN CRUD — CATEGORIES
+// ═══════════════════════════════════════════════════════════════
+app.get('/api/admin/categories', adminAuth, async (c) => {
+  try {
+    const { results } = await c.env.DB.prepare('SELECT * FROM Category ORDER BY name ASC').all();
+    return c.json(results);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+app.post('/api/admin/categories', adminAuth, async (c) => {
+  try {
+    const body = await c.req.json();
+    const { id, ...data } = body;
+    const newId = id || 'cat-' + Date.now().toString(36);
+    const keys = ['id', ...Object.keys(data)];
+    const vals = [newId, ...Object.values(data)];
+    const placeholders = keys.map(() => '?').join(', ');
+    const colNames = keys.map(k => `"${k}"`).join(', ');
+    await c.env.DB.prepare(`INSERT INTO Category (${colNames}) VALUES (${placeholders})`).bind(...vals).run();
+    const cat = await c.env.DB.prepare('SELECT * FROM Category WHERE id = ?').bind(newId).first();
+    return c.json(cat);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+app.put('/api/admin/categories', adminAuth, async (c) => {
+  try {
+    const body = await c.req.json();
+    const { id, ...data } = body;
+    if (!id) return c.json({ error: 'ID required' }, 400);
+    const setClauses = Object.keys(data).map(k => `"${k}" = ?`).join(', ');
+    const vals = Object.values(data);
+    await c.env.DB.prepare(`UPDATE Category SET ${setClauses} WHERE id = ?`).bind(...vals, id).run();
+    const cat = await c.env.DB.prepare('SELECT * FROM Category WHERE id = ?').bind(id).first();
+    return c.json(cat);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+app.delete('/api/admin/categories', adminAuth, async (c) => {
+  try {
+    const id = c.req.query('id');
+    if (!id) return c.json({ error: 'ID required' }, 400);
+    await c.env.DB.prepare('DELETE FROM Category WHERE id = ?').bind(id).run();
+    return c.json({ ok: true });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// ═══════════════════════════════════════════════════════════════
+// ADMIN — CONTENT, BLOG, CLIENTS, etc. (Generic CRUD)
+// ═══════════════════════════════════════════════════════════════
+app.get('/api/admin/:table', adminAuth, async (c) => {
+  try {
+    const table = c.req.param('table');
+    const allowed = ['blog', 'client', 'certificate', 'socialLink', 'footerContact', 'faq', 'review', 'cartRequest', 'socialPost', 'seoSetting', 'customSection', 'content', 'aiTraining'];
+    if (!allowed.includes(table)) return c.json({ error: 'Invalid table' }, 400);
+    const { results } = await c.env.DB.prepare(`SELECT * FROM "${table === 'content' ? 'SiteContent' : table.charAt(0).toUpperCase() + table.slice(1)}"`).all();
+    return c.json(results);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// ═══════════════════════════════════════════════════════════════
+// STATS
+// ═══════════════════════════════════════════════════════════════
+app.get('/api/admin/stats', adminAuth, async (c) => {
+  try {
+    const [products, categories, blogs, reviews, clients, quotes] = await Promise.all([
+      c.env.DB.prepare('SELECT COUNT(*) as c FROM Product').first(),
+      c.env.DB.prepare('SELECT COUNT(*) as c FROM Category').first(),
+      c.env.DB.prepare('SELECT COUNT(*) as c FROM Blog').first(),
+      c.env.DB.prepare('SELECT COUNT(*) as c FROM Review WHERE approved = 1').first(),
+      c.env.DB.prepare('SELECT COUNT(*) as c FROM Client').first(),
+      c.env.DB.prepare('SELECT COUNT(*) as c FROM QuoteRequest').first(),
+    ]);
+    return c.json({
+      products: products?.c || 0,
+      categories: categories?.c || 0,
+      blogs: blogs?.c || 0,
+      reviews: reviews?.c || 0,
+      clients: clients?.c || 0,
+      quotes: quotes?.c || 0,
+    });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// ═══════════════════════════════════════════════════════════════
+// EXPORT
+// ═══════════════════════════════════════════════════════════════
+export default app;

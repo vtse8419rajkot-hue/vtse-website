@@ -1,0 +1,6 @@
+# Cloudflare Pages _redirects
+# Rewrite any /product/<slug>/ URL to the placeholder static page.
+# The page is a "use client" component that reads useParams().slug
+# (the actual slug from the URL) and fetches the product from the API.
+
+/product/*  /product/__any__/index.html  200
