@@ -206,3 +206,65 @@ Stage Summary:
 - Current codebase unchanged — no edits made
 - When user returns with scanner details (model, OS, Windows Hello setup status, webauthn.io test result, 10-scan success rate, issues), implement fingerprint login
 - When user returns with blog preferences (tone, length, language, auto-publish vs draft, bonus features), implement auto-blog generation
+
+---
+Task ID: build-static-frontend
+Agent: Z.ai Code (general-purpose sub-agent)
+Task: Build a NEW Next.js static export frontend in /home/z/my-project/vtse-static/ that mirrors the VTSE website design (deep teal + gold, glass effects) and fetches data client-side from the Hono Worker API at https://vtse-api.vtserjt-netizen.workers.dev. Deploy target: Cloudflare Pages.
+
+Work Log:
+- Read /home/z/my-project/worklog.md to understand context (existing VTSE site built with Next.js 16 + libsql/Prisma DB + Hono Worker API already deployed at vtse-api.vtserjt-netizen.workers.dev)
+- Read existing site's source (src/app/page.tsx, src/components/site/*, src/lib/constants.ts, src/app/globals.css, src/app/product/[slug]/page.tsx, src/components/product/ProductGallery.tsx) to faithfully mirror the design system
+- Read /home/z/my-project/vtse-api/src/index.ts to confirm the public API endpoints (/api/products, /api/products/:slug, /api/categories, /api/faqs, /api/certificates, /api/clients, /api/reviews, /api/blogs, /api/social-links, /api/footer-contacts, /api/content, /api/quote, /api/cart, /api/ai/chat, /api/admin/*)
+- Created /home/z/my-project/vtse-static/ with: package.json (next 16.1.1, react 19, framer-motion 12, lucide-react 0.525, tailwindcss 4, tw-animate-css), next.config.ts (output:"export", images.unoptimized, trailingSlash:true), tailwind.config.ts (teal+amber palette extend), postcss.config.mjs, tsconfig.json (@/* path alias), .eslintrc.json, .env (NEXT_PUBLIC_API_URL=https://vtse-api.vtserjt-netizen.workers.dev), .gitignore
+- Copied logo + 4 hero images from /home/z/my-project/public/ → /home/z/my-project/vtse-static/public/ (vtse-logo-opt.png 48 KB, logo.svg, hero-bg.jpg, cat-commercial.jpg, cat-food-processing.jpg, about-factory.jpg)
+- Created src/app/globals.css with VTSE theme: --vtse-teal-dark #0F2B23, --vtse-teal #0d6b6b, --vtse-gold #E6A23C, --vtse-gold-light #F9A825, body BG #F5F7FA; .glass (rgba 0.65 + blur 16px saturate 180%); .glass-card (rgba 0.75 + blur 12px saturate 150%, hover state); .glass-panel (rgba 0.9 + blur 20px); .bg-teal-gradient (135deg dark→teal→dark); .text-gold-gradient; .scroll-progress (fixed top 3px gradient bar); .animate-fade-up; .animate-float-slow; custom teal-gradient scrollbar; .line-clamp-1/2/3 utilities
+- Created src/lib/constants.ts: VTSE object (name, phone, whatsapp, email, address, mapsUrl, coords, logo, isoCert), SOCIALS_FALLBACK array, CATEGORY_COLORS map (12 gradient pairs)
+- Created src/lib/api.ts: fetchAPI<T>() + postAPI<T>() helpers using NEXT_PUBLIC_API_URL fallback to https://vtse-api.vtserjt-netizen.workers.dev; createSlug() helper; toYouTubeEmbed() helper (handles watch?v=, youtu.be, /embed/, /shorts/, raw 11-char IDs)
+- Created src/components/site/helpers.tsx: DynamicIcon (30+ Lucide icons mapped via createElement), PlaceholderImage (gradient bg + icon + model + name), Stars (5-star rating component)
+- Created src/components/site/Loader.tsx: PREMIUM loader — progress bar 0→100% over 1.4s, dual rotating rings (outer CW amber + inner CCW teal), pulsing ring, floating logo (Y-oscillation), company name, animated dots, progress % + tagline. Auto-hides after 1.65s.
+- Created src/components/site/ScrollProgress.tsx: top-of-page gradient progress bar using requestAnimationFrame for 60fps updates
+- Created src/app/layout.tsx: Inter + Playfair Display next/font/google fonts; JSON-LD LocalBusiness schema; full SEO metadata (title/description/keywords/OG/Twitter); themeColor #0d6b6b; renders Loader + ScrollProgress + children
+- Created src/components/site/Navbar.tsx: glass on scroll (>30px), logo + VTSE wordmark (color shifts white→teal-800 on scroll), 6 nav links (Home/Products/Categories/Why VTSE/About/Contact), Call tel: link + Request Quote gold-gradient button, mobile menu toggle
+- Created src/components/site/Hero.tsx: hero-bg.jpg with teal gradient overlay (from-[#0F2B23]/95 via-[#0d6b6b]/90 to-[#062f2f]/95) + radial gold glow, 64px logo in white container, ISO 9001:2015 badge, "CRAFTING STEEL, BUILDING TRUST" tagline (gold-gradient), H1, description, 2 CTAs (gold "Explore Products" + glass "Get Quote on WhatsApp"), 3 stats (25+/500+/70+), trust line (Made in India/1-Year Warranty/Lifetime Service), scroll indicator
+- Created src/components/site/ContentSections.tsx with 8 exports: TrustBadges (4 cards 25+/500+/1-Year/Free), WhyVTSE (6 cards: Warranty/Energy Saving/Service/SS 304/Made in India/ISO), SpecsShowcase (4 cards on teal-gradient bg with gold-gradient values), CertificatesSection (4 cards with image-or-icon), AboutSection (factory image + 4 stats + CTA, sticky image), ClientsSection (logo grid with letter-avatar fallback), TestimonialsSection (6 review cards with Stars + initial avatar), AICtaSection (dark slate, Cpu icon, "Powering Smart Kitchens with AI"), BlogPreview (2 blog cards) — all read DB-driven `content` prop with hardcoded fallbacks
+- Created src/components/site/CategoriesSection.tsx: 2 cards using cat-commercial.jpg/cat-food-processing.jpg images, subcategory count + machine count badges, description, "View Machines →" link to /machines?category=...
+- Created src/components/site/ProductCard.tsx: glass-card; image (4/3 aspect) with badge + In Stock pill; Stars + rating; name line-clamp-2 + model + subcategory; Capacity/Power specs grid (2 cols); View (teal outline) + Add (teal solid) buttons; #hashtags row (top 5)
+- Created src/components/site/ProductsSection.tsx: mode="preview" (homepage: 24 products + "View all N machines →") or mode="full" (/machines: sticky sidebar with page-size selector 8/16/32/48 + total count card + tips card; search + filter; "Showing X–Y of Z"; responsive grid 1/2/3/4 cols; pagination Prev/numbered/Next with ellipsis for large counts; auto-scroll to grid top on page change)
+- Created src/components/site/FaqSection.tsx: accordion with framer-motion height animation, HelpCircle icons, 8 items
+- Created src/components/site/ContactSection.tsx: 2-col layout. Left: teal-gradient card with 4 contact info (Phone/Email/Map/Hours), WhatsApp button, Google Maps iframe embed. Right: form with name/company/email/mobile+28-country-code-dropdown/GST/city/message → postAPI('/api/quote') + open WhatsApp new tab. Loading + Submitted states.
+- Created src/components/site/Footer.tsx: WhatsApp green bar at top, 4 columns (brand+socials / quick links / contact / team with call+whatsapp+email icon buttons), bottom bar with copyright + back-to-top button
+- Created src/components/product/ProductGallery.tsx: square main image with badge + zoom button + prev/next arrows + counter, thumbnail strip (active state with teal ring), full-screen lightbox with keyboard nav (Esc/←/→), PlaceholderImage fallback
+- Created src/app/page.tsx: HOMEPAGE — "use client"; useEffect fetches 10 API endpoints in parallel via Promise.all (each wrapped in .catch); maps products→ProductCardData with subcategory color/icon/name lookup; builds MainCategoryData with image + subcategory count + product count; renders all 17 sections (Navbar+Hero+TrustBadges+Categories+Products+WhyVTSE+Specs+Certificates+About+Clients+Testimonials+AICta+Contact+BlogPreview+FAQ+Footer)
+- Created src/app/machines/page.tsx: "use client"; Suspense-wrapped (for useSearchParams to read ?category=); fetches products+categories+content; renders ProductsSection mode="full" with pagination
+- Created src/app/product/[slug]/page.tsx (server component) + ProductDetailClient.tsx ("use client"): splits the dynamic route so generateStaticParams can be exported from a server component while the client component reads useParams().slug and fetches product via /api/products/:slug + /api/categories + /api/products (for related). Renders: breadcrumb, ProductGallery (sticky left), title+model+rating+views, short description, full description, key specs (4 cells), Get Quote on WhatsApp + Call Now CTAs, tech specs table, key features list, demo videos (YouTube embeds + MP4), product FAQs, #hashtags, quick quote form (postAPI /api/quote + WhatsApp), related machines grid (top 4 same subcategory), JSON-LD Product + FAQPage schema
+- Created public/_redirects: `/product/*  /product/__any__/index.html  200` — Cloudflare Pages rewrite rule so ANY /product/<slug>/ URL serves the pre-rendered placeholder HTML (URL stays the same in browser, useParams().slug picks up the real slug client-side)
+
+Build issues solved:
+- Error 1: Next.js 16 refuses "use client" + export generateStaticParams in same file → split into server component page.tsx + client component ProductDetailClient.tsx
+- Error 2: dynamicParams=true is not allowed with output:"export" → removed it; just generateStaticParams returning single placeholder [{slug:"__any__"}] is sufficient
+- Error 3: TypeScript strict error on new Map(cats.map(...)) → typed explicitly as Map<string, any> with `as const` tuple
+
+Verification:
+- `npm install` succeeded (50 packages added in 47s, 0 vulnerabilities)
+- `npm run build` succeeded — compiled in 3.0s, TypeScript check passed, 5 static pages generated
+- Build output: out/index.html (72 KB homepage), out/machines/index.html (17 KB), out/product/__any__/index.html (30 KB), out/404.html (17 KB), out/_redirects, out/_next/static/chunks/*.js (with vtse-api.vtserjt-netizen.workers.dev URL inlined), out/_next/static/chunks/*.css, out/vtse-logo-opt.png, out/images/*.jpg
+- Verified via `npx serve out -l 3001` + curl: all 3 pages return correct <title> "Vishvakarma Techno Steel Equipments | Commercial Kitchen Equipment Manufacturer in Rajkot"; _redirects file accessible; homepage HTML contains "VTSE", "Crafting Steel", "ISO 9001", "Vishvakarma", "commercial kitchen", "All Categories"
+- Verified via grep: API URL `vtse-api.vtserjt-netizen.workers.dev` is correctly bundled into client JS chunk `1u036fbqw9suo.js`
+
+Stage Summary:
+- NEW static-exportable Next.js 16 frontend at /home/z/my-project/vtse-static/ ready to deploy to Cloudflare Pages
+- All data fetching is CLIENT-SIDE (useEffect + fetch via fetchAPI helper) — no server-side data dependencies
+- Output directory `out/` contains pure static HTML/JS/CSS — no Node runtime needed on Cloudflare Pages
+- Design 1:1 matches existing VTSE site: deep teal (#0F2B23→#0d6b6b) + gold (#E6A23C) palette, glass-morphism cards (.glass/.glass-card/.glass-panel), premium loader (dual rotating rings + progress bar + floating logo), scroll-progress bar, framer-motion section reveals
+- 17 homepage sections all present and consuming DB content with hardcoded fallbacks (Navbar/Hero/TrustBadges/Categories/Products/WhyVTSE/Specs/Certificates/About/Clients/Testimonials/AICta/Contact/BlogPreview/FAQ/Footer)
+- Product detail page (/product/[slug]) works for ANY slug via Cloudflare _redirects rewrite to placeholder + client-side useParams + fetch
+- /machines page shows ALL products with pagination (8/16/32/48 per page)
+- API base URL configurable via NEXT_PUBLIC_API_URL env var (default: https://vtse-api.vtserjt-netizen.workers.dev)
+- Build verified: 0 errors, 0 warnings, all static HTML emitted
+
+Next Actions for Other Agents:
+- Add /blog and /blog/[id] static pages (currently the "View all articles →" link 404s on Cloudflare)
+- Optionally pre-render real product slugs at build time by changing generateStaticParams to fetch /api/products and return real slugs (improves SEO, requires build env to reach API)
+- Add sitemap.xml + robots.txt
+- Consider replacing framer-motion-heavy Loader with CSS-only animation to reduce JS bundle
