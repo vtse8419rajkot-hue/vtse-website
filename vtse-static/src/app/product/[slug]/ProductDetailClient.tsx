@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { ArrowRight, ShoppingCart, MessageCircle, Phone, CheckCircle2, Loader2 } from "lucide-react";
 import ProductGallery from "@/components/product/ProductGallery";
 import { PlaceholderImage, Stars } from "@/components/site/helpers";
@@ -12,8 +12,9 @@ import Navbar from "@/components/site/Navbar";
 import Footer from "@/components/site/Footer";
 
 export default function ProductDetailClient() {
-  const params = useParams<{ slug: string }>();
-  const slug = params?.slug as string;
+  const pathname = usePathname();
+  // Extract slug from the actual URL path: /product/<slug>
+  const slug = pathname?.split('/').filter(Boolean)[1] || '';
 
   const [product, setProduct] = useState<any | null>(null);
   const [related, setRelated] = useState<any[]>([]);

@@ -3,6 +3,7 @@ import { Inter, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import Loader from "@/components/site/Loader";
 import ScrollProgress from "@/components/site/ScrollProgress";
+import SmoothScroll from "@/components/site/SmoothScroll";
 import { VTSE } from "@/lib/constants";
 
 const inter = Inter({
@@ -124,6 +125,7 @@ export default function RootLayout({
       <body className={`${inter.variable} ${playfair.variable} antialiased`}>
         <Loader />
         <ScrollProgress />
+        <SmoothScroll />
         {children}
       </body>
     </html>
