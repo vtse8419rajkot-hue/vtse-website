@@ -22,6 +22,8 @@ export default function ProductDetailClient() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const [showFullDesc, setShowFullDesc] = useState(false);
+  const [showAllTags, setShowAllTags] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -156,7 +158,14 @@ export default function ProductDetailClient() {
           {product.fullDesc && (
             <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-sm">
               <h2 className="font-bold text-slate-900 mb-3 text-sm uppercase tracking-wide text-teal-600">Description</h2>
-              <p className="text-slate-600 leading-relaxed text-sm whitespace-pre-line">{product.fullDesc}</p>
+              <div className={`overflow-hidden transition-all duration-300 ${showFullDesc ? "max-h-none" : "max-h-[120px]"}`}>
+                <p className="text-slate-600 leading-relaxed text-sm whitespace-pre-line">{product.fullDesc}</p>
+              </div>
+              {product.fullDesc.length > 200 && (
+                <button onClick={() => setShowFullDesc(!showFullDesc)} className="mt-2 text-teal-600 text-sm font-semibold hover:text-teal-700">
+                  {showFullDesc ? "Show Less ▲" : "Show More ▼"}
+                </button>
+              )}
             </div>
           )}
 
@@ -260,13 +269,20 @@ export default function ProductDetailClient() {
           {seoHashtags.length > 0 && (
             <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-sm">
               <h2 className="font-bold text-slate-900 mb-3 text-sm uppercase tracking-wide text-teal-600">Tags & Keywords</h2>
-              <div className="flex flex-wrap gap-1.5">
-                {seoHashtags.map((tag: string, i: number) => (
-                  <span key={i} className="text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
-                    {tag.startsWith("#") ? tag : `#${tag}`}
-                  </span>
-                ))}
+              <div className={`overflow-hidden transition-all duration-300 ${showAllTags ? "max-h-none" : "max-h-[96px]"}`}>
+                <div className="flex flex-wrap gap-1.5">
+                  {seoHashtags.map((tag: string, i: number) => (
+                    <span key={i} className="text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+                      {tag.startsWith("#") ? tag : `#${tag}`}
+                    </span>
+                  ))}
+                </div>
               </div>
+              {seoHashtags.length > 8 && (
+                <button onClick={() => setShowAllTags(!showAllTags)} className="mt-2 text-teal-600 text-sm font-semibold hover:text-teal-700">
+                  {showAllTags ? "Show Less ▲" : `Show More (${seoHashtags.length}) ▼`}
+                </button>
+              )}
             </div>
           )}
 

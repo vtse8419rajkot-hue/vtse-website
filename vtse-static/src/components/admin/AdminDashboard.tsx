@@ -768,8 +768,17 @@ function ProductEditor({
               />
             </Field>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
-              <Field label="YouTube URL"><Input value={form.youtubeUrl || ""} onChange={e => set("youtubeUrl", e.target.value)} placeholder="https://youtube.com/watch?v=..." /></Field>
+              <Field label="YouTube URL (Video 1)"><Input value={form.youtubeUrl || ""} onChange={e => set("youtubeUrl", e.target.value)} placeholder="https://youtube.com/watch?v=..." /></Field>
               <Field label="Video URL (MP4)"><Input value={form.videoUrl || ""} onChange={e => set("videoUrl", e.target.value)} placeholder="https://.../demo.mp4" /></Field>
+              <Field label="YouTube URL (Video 2)" hint="Optional"><Input value={form.youtubeUrl2 || ""} onChange={e => set("youtubeUrl2", e.target.value)} placeholder="https://youtube.com/watch?v=..." /></Field>
+              <Field label="YouTube URL (Video 3)" hint="Optional"><Input value={form.youtubeUrl3 || ""} onChange={e => set("youtubeUrl3", e.target.value)} placeholder="https://youtube.com/watch?v=..." /></Field>
+              <Field label="YouTube URL (Video 4)" hint="Optional"><Input value={form.youtubeUrl4 || ""} onChange={e => set("youtubeUrl4", e.target.value)} placeholder="https://youtube.com/watch?v=..." /></Field>
+              <Field label="YouTube URL (Video 5)" hint="Optional"><Input value={form.youtubeUrl5 || ""} onChange={e => set("youtubeUrl5", e.target.value)} placeholder="https://youtube.com/watch?v=..." /></Field>
+              <Field label="YouTube URL (Video 6)" hint="Optional"><Input value={form.youtubeUrl6 || ""} onChange={e => set("youtubeUrl6", e.target.value)} placeholder="https://youtube.com/watch?v=..." /></Field>
+              <Field label="YouTube URL (Video 7)" hint="Optional"><Input value={form.youtubeUrl7 || ""} onChange={e => set("youtubeUrl7", e.target.value)} placeholder="https://youtube.com/watch?v=..." /></Field>
+              <Field label="YouTube URL (Video 8)" hint="Optional"><Input value={form.youtubeUrl8 || ""} onChange={e => set("youtubeUrl8", e.target.value)} placeholder="https://youtube.com/watch?v=..." /></Field>
+              <Field label="YouTube URL (Video 9)" hint="Optional"><Input value={form.youtubeUrl9 || ""} onChange={e => set("youtubeUrl9", e.target.value)} placeholder="https://youtube.com/watch?v=..." /></Field>
+              <Field label="YouTube URL (Video 10)" hint="Optional"><Input value={form.youtubeUrl10 || ""} onChange={e => set("youtubeUrl10", e.target.value)} placeholder="https://youtube.com/watch?v=..." /></Field>
               {/* Auto FAQ Generate */}
               <div className="p-3 rounded-xl bg-blue-50 border border-blue-200">
                 <button

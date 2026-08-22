@@ -5,6 +5,7 @@ import "./globals.css";
 import Loader from "@/components/site/Loader";
 import ScrollProgress from "@/components/site/ScrollProgress";
 import SmoothScroll from "@/components/site/SmoothScroll";
+import SourceProtection from "@/components/site/SourceProtection";
 import { VTSE } from "@/lib/constants";
 
 const inter = Inter({
@@ -127,6 +128,7 @@ export default function RootLayout({
         <Loader />
         <ScrollProgress />
         <SmoothScroll />
+        <SourceProtection />
         <Toaster />
         {children}
       </body>
