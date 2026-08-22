@@ -21,7 +21,7 @@ export function TrustBadges({ content = {} as any }) {
             return (
               <motion.div
                 key={b.label}
-                initial={{ opacity: 0, y: 20 }}
+                initial={{ opacity: 1, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.4, delay: i * 0.1 }}
@@ -72,7 +72,7 @@ export function WhyVTSE({ content = {} as any }) {
             return (
               <motion.div
                 key={item.title}
-                initial={{ opacity: 0, y: 20 }}
+                initial={{ opacity: 1, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: "-50px" }}
                 transition={{ duration: 0.4, delay: (i % 3) * 0.1 }}
@@ -117,7 +117,7 @@ export function SpecsShowcase({ content = {} as any }) {
             return (
               <motion.div
                 key={s.label}
-                initial={{ opacity: 0, scale: 0.9 }}
+                initial={{ opacity: 1, scale: 0.9 }}
                 whileInView={{ opacity: 1, scale: 1 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.4, delay: i * 0.1 }}
@@ -152,7 +152,7 @@ export function CertificatesSection({ certificates, content = {} as any }: { cer
           {certificates.map((c, i) => (
             <motion.div
               key={c.id || i}
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 1, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.4, delay: i * 0.1 }}
@@ -192,7 +192,7 @@ export function AboutSection({ content = {} as any }) {
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <div className="grid lg:grid-cols-2 gap-10 lg:gap-16 items-center">
           <motion.div
-            initial={{ opacity: 0, x: -30 }}
+            initial={{ opacity: 1, x: -30 }}
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5 }}
@@ -212,7 +212,7 @@ export function AboutSection({ content = {} as any }) {
           </motion.div>
 
           <motion.div
-            initial={{ opacity: 0, x: 30 }}
+            initial={{ opacity: 1, x: 30 }}
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5 }}
@@ -269,7 +269,7 @@ export function ClientsSection({ clients, content = {} as any }: { clients: any[
           {clients.map((c, i) => (
             <motion.div
               key={c.id || i}
-              initial={{ opacity: 0, scale: 0.9 }}
+              initial={{ opacity: 1, scale: 0.9 }}
               whileInView={{ opacity: 1, scale: 1 }}
               viewport={{ once: true }}
               transition={{ duration: 0.3, delay: i * 0.05 }}
@@ -315,7 +315,7 @@ export function TestimonialsSection({ reviews, content = {} as any }: { reviews:
             return (
               <motion.div
                 key={r.id || i}
-                initial={{ opacity: 0, y: 20 }}
+                initial={{ opacity: 1, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.4, delay: (i % 3) * 0.1 }}
@@ -352,7 +352,7 @@ export function AICtaSection({ content = {} as any }) {
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(13,107,107,0.3),transparent_70%)]" />
       <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center relative">
         <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
+          initial={{ opacity: 1, scale: 0.9 }}
           whileInView={{ opacity: 1, scale: 1 }}
           viewport={{ once: true }}
           transition={{ duration: 0.5 }}
@@ -393,7 +393,7 @@ export function BlogPreview({ blogs, content = {} as any }: { blogs: any[]; cont
           {blogs.slice(0, 2).map((b, i) => (
             <motion.div
               key={b.id || i}
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 1, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.4, delay: i * 0.1 }}

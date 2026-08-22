@@ -37,7 +37,7 @@ export default function ProductCard({ p, index = 0 }: { p: ProductCardData; inde
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 1, y: 20 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-50px" }}
       transition={{ duration: 0.4, delay: Math.min(index * 0.03, 0.3) }}

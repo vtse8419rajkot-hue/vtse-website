@@ -5,7 +5,7 @@
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ||
-  "https://vtse-api.vtserjt-netizen.workers.dev";
+  "https://vtse-api.vtse-rjt.workers.dev";
 
 export async function fetchAPI<T>(path: string): Promise<T> {
   const res = await fetch(`${API_URL}${path}`);

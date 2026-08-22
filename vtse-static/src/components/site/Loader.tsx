@@ -120,7 +120,7 @@ export default function Loader() {
 
             {/* Loading dots */}
             <motion.div
-              initial={{ opacity: 0 }}
+              initial={{ opacity: 1 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.5 }}
               className="flex gap-1.5 mt-6"
@@ -137,7 +137,7 @@ export default function Loader() {
 
             {/* Progress % + tagline */}
             <motion.p
-              initial={{ opacity: 0 }}
+              initial={{ opacity: 1 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.6 }}
               className="text-amber-300/80 text-xs mt-4 tracking-widest uppercase font-mono"

@@ -33,7 +33,7 @@ export default function Hero({ content = {} as any }: { content?: any }) {
         <div className="max-w-3xl">
           {/* Logo + badge */}
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 1, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
             className="flex items-center gap-4 mb-6"
@@ -48,7 +48,7 @@ export default function Hero({ content = {} as any }: { content?: any }) {
 
           {/* Tagline */}
           <motion.p
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 1, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.1 }}
             className="text-teal-200 text-sm sm:text-base font-medium tracking-wide uppercase mb-3"
@@ -58,7 +58,7 @@ export default function Hero({ content = {} as any }: { content?: any }) {
 
           {/* Main heading with gold gradient */}
           <motion.h1
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 1, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.2 }}
             className="text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.1] text-white mb-5"
@@ -68,7 +68,7 @@ export default function Hero({ content = {} as any }: { content?: any }) {
 
           {/* Description */}
           <motion.p
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 1, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.3 }}
             className="text-teal-100/90 text-base sm:text-lg max-w-2xl mb-8 leading-relaxed"
@@ -78,7 +78,7 @@ export default function Hero({ content = {} as any }: { content?: any }) {
 
           {/* CTAs */}
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 1, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.4 }}
             className="flex flex-col sm:flex-row gap-3 mb-12"
@@ -101,7 +101,7 @@ export default function Hero({ content = {} as any }: { content?: any }) {
 
           {/* Stats */}
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 1, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.5 }}
             className="grid grid-cols-3 gap-4 sm:gap-8 max-w-xl"
@@ -116,7 +116,7 @@ export default function Hero({ content = {} as any }: { content?: any }) {
 
           {/* Trust line */}
           <motion.div
-            initial={{ opacity: 0 }}
+            initial={{ opacity: 1 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.6, delay: 0.7 }}
             className="flex flex-wrap items-center gap-4 mt-10 text-teal-200/70 text-xs"
