@@ -30,7 +30,7 @@ import ImageUploader from "./ImageUploader";
 type TabId =
   | "dashboard" | "products" | "categories" | "content"
   | "certificates" | "blog" | "clients" | "reviews"
-  | "faq" | "footer" | "social";
+  | "faq" | "footer" | "social" | "totp";
 
 interface Category {
   id?: string;
@@ -92,6 +92,7 @@ const TABS: { id: TabId; label: string; icon: any }[] = [
   { id: "reviews", label: "Reviews", icon: Star },
   { id: "faq", label: "FAQ", icon: HelpCircle },
   { id: "footer", label: "Footer Contacts", icon: Phone },
+  { id: "totp", label: "TOTP Setup", icon: Cpu },
   { id: "social", label: "Social Links", icon: Share2 },
 ];
 
@@ -2050,6 +2051,7 @@ export default function AdminDashboard() {
           {tab === "footer" && (
             <GenericListTab {...GENERIC_TABS.footer} toast={toast} />
           )}
+          {tab === "totp" && <TOTPTab toast={toast} />}
           {tab === "social" && (
             <GenericListTab {...GENERIC_TABS.social} toast={toast} />
           )}
