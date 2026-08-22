@@ -507,13 +507,193 @@ app.delete('/api/admin/categories', adminAuth, async (c) => {
 // ═══════════════════════════════════════════════════════════════
 // ADMIN — CONTENT, BLOG, CLIENTS, etc. (Generic CRUD)
 // ═══════════════════════════════════════════════════════════════
+
+// Map plural/singular/alias URL params to actual D1 table names.
+// e.g. "clients" -> "Client", "footerContacts" -> "FooterContact".
+const TABLE_ALIASES: Record<string, string> = {
+  blog: 'Blog',
+  blogs: 'Blog',
+  client: 'Client',
+  clients: 'Client',
+  certificate: 'Certificate',
+  certificates: 'Certificate',
+  socialLink: 'SocialLink',
+  socialLinks: 'SocialLink',
+  footerContact: 'FooterContact',
+  footerContacts: 'FooterContact',
+  faq: 'Faq',
+  faqs: 'Faq',
+  review: 'Review',
+  reviews: 'Review',
+  cartRequest: 'CartRequest',
+  cartRequests: 'CartRequest',
+  socialPost: 'SocialPost',
+  socialPosts: 'SocialPost',
+  seoSetting: 'SeoSetting',
+  seoSettings: 'SeoSetting',
+  customSection: 'CustomSection',
+  customSections: 'CustomSection',
+  content: 'SiteContent',
+  aiTraining: 'AITraining',
+  aiTrainings: 'AITraining',
+};
+
+// Fields that are JSON-encoded in the DB and must be serialized on write
+const JSON_FIELDS_BY_TABLE: Record<string, string[]> = {
+  Product: ['images', 'techSpecs', 'keyFeatures', 'seoHashtags', 'additionalCategories', 'faqs', 'videos', 'arImages'],
+  Blog: ['images', 'specs', 'features', 'tags'],
+  CartRequest: ['items'],
+  SiteContent: ['sectionAlignments'],
+};
+
+// Boolean (INTEGER 0/1) fields per table
+const BOOL_FIELDS_BY_TABLE: Record<string, string[]> = {
+  Product: ['featured', 'active'],
+  Blog: ['featured', 'active'],
+  Client: ['active'],
+  SocialLink: ['active'],
+  SocialPost: [],
+  Certificate: ['active'],
+  FooterContact: ['active'],
+  Faq: ['active'],
+  Review: ['approved'],
+  CustomSection: ['active'],
+  AITraining: ['active'],
+};
+
+function resolveTable(raw: string): string | null {
+  return TABLE_ALIASES[raw] || null;
+}
+
+function serializeRowForDB(tableName: string, data: any): any {
+  const out: any = {};
+  const jsonFields = JSON_FIELDS_BY_TABLE[tableName] || [];
+  const boolFields = BOOL_FIELDS_BY_TABLE[tableName] || [];
+  for (const [k, v] of Object.entries(data || {})) {
+    if (jsonFields.includes(k) && Array.isArray(v)) {
+      out[k] = JSON.stringify(v);
+    } else if (jsonFields.includes(k) && v !== null && typeof v === 'object') {
+      out[k] = JSON.stringify(v);
+    } else if (boolFields.includes(k) && typeof v === 'boolean') {
+      out[k] = v ? 1 : 0;
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+function deserializeRow(tableName: string, row: any): any {
+  const r: any = { ...row };
+  const jsonFields = JSON_FIELDS_BY_TABLE[tableName] || [];
+  const boolFields = BOOL_FIELDS_BY_TABLE[tableName] || [];
+  for (const f of jsonFields) {
+    if (typeof r[f] === 'string') {
+      try { r[f] = JSON.parse(r[f]); } catch { r[f] = []; }
+    }
+  }
+  for (const f of boolFields) {
+    r[f] = r[f] === 1 || r[f] === true || r[f] === '1' || r[f] === 'true';
+  }
+  return r;
+}
+
 app.get('/api/admin/:table', adminAuth, async (c) => {
   try {
-    const table = c.req.param('table');
-    const allowed = ['blog', 'client', 'certificate', 'socialLink', 'footerContact', 'faq', 'review', 'cartRequest', 'socialPost', 'seoSetting', 'customSection', 'content', 'aiTraining'];
-    if (!allowed.includes(table)) return c.json({ error: 'Invalid table' }, 400);
-    const { results } = await c.env.DB.prepare(`SELECT * FROM "${table === 'content' ? 'SiteContent' : table.charAt(0).toUpperCase() + table.slice(1)}"`).all();
-    return c.json(results);
+    const raw = c.req.param('table');
+    const tableName = resolveTable(raw);
+    if (!tableName) return c.json({ error: 'Invalid table' }, 400);
+    const { results } = await c.env.DB.prepare(`SELECT * FROM "${tableName}"`).all();
+    return c.json((results || []).map((row: any) => deserializeRow(tableName, row)));
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+app.post('/api/admin/:table', adminAuth, async (c) => {
+  try {
+    const raw = c.req.param('table');
+    const tableName = resolveTable(raw);
+    if (!tableName) return c.json({ error: 'Invalid table' }, 400);
+
+    const body = await c.req.json();
+    const { id, ...rest } = body;
+
+    // SiteContent has a single fixed row (id="content-1"). POST => UPSERT.
+    if (tableName === 'SiteContent') {
+      const fixedId = 'content-1';
+      const serialized = serializeRowForDB(tableName, { ...rest, id: fixedId });
+      const existing = await c.env.DB.prepare('SELECT id FROM "SiteContent" WHERE id = ?').bind(fixedId).first();
+      if (existing) {
+        const keys = Object.keys(serialized).filter(k => k !== 'id');
+        const setClauses = keys.map(k => `"${k}" = ?`).join(', ');
+        const vals = keys.map(k => serialized[k]);
+        if (keys.length > 0) {
+          await c.env.DB.prepare(`UPDATE "SiteContent" SET ${setClauses} WHERE id = ?`).bind(...vals, fixedId).run();
+        }
+      } else {
+        const keys = Object.keys(serialized);
+        const placeholders = keys.map(() => '?').join(', ');
+        const colNames = keys.map(k => `"${k}"`).join(', ');
+        const vals = keys.map(k => serialized[k]);
+        await c.env.DB.prepare(`INSERT INTO "SiteContent" (${colNames}) VALUES (${placeholders})`).bind(...vals).run();
+      }
+      const row = await c.env.DB.prepare('SELECT * FROM "SiteContent" WHERE id = ?').bind(fixedId).first();
+      return c.json(deserializeRow(tableName, row));
+    }
+
+    const newId = id || `${raw}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const serialized = serializeRowForDB(tableName, { ...rest, id: newId });
+    const keys = Object.keys(serialized);
+    const placeholders = keys.map(() => '?').join(', ');
+    const colNames = keys.map(k => `"${k}"`).join(', ');
+    const vals = keys.map(k => serialized[k]);
+    await c.env.DB.prepare(`INSERT INTO "${tableName}" (${colNames}) VALUES (${placeholders})`).bind(...vals).run();
+    const row = await c.env.DB.prepare(`SELECT * FROM "${tableName}" WHERE id = ?`).bind(newId).first();
+    return c.json(deserializeRow(tableName, row));
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+app.put('/api/admin/:table', adminAuth, async (c) => {
+  try {
+    const raw = c.req.param('table');
+    const tableName = resolveTable(raw);
+    if (!tableName) return c.json({ error: 'Invalid table' }, 400);
+
+    const body = await c.req.json();
+    const { id, ...rest } = body;
+    if (!id) return c.json({ error: 'ID required' }, 400);
+
+    const serialized = serializeRowForDB(tableName, rest);
+    const keys = Object.keys(serialized);
+    if (keys.length === 0) return c.json({ error: 'No fields to update' }, 400);
+    const setClauses = keys.map(k => `"${k}" = ?`).join(', ');
+    const vals = keys.map(k => serialized[k]);
+    await c.env.DB.prepare(`UPDATE "${tableName}" SET ${setClauses} WHERE id = ?`).bind(...vals, id).run();
+    const row = await c.env.DB.prepare(`SELECT * FROM "${tableName}" WHERE id = ?`).bind(id).first();
+    return c.json(deserializeRow(tableName, row));
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+app.delete('/api/admin/:table', adminAuth, async (c) => {
+  try {
+    const raw = c.req.param('table');
+    const tableName = resolveTable(raw);
+    if (!tableName) return c.json({ error: 'Invalid table' }, 400);
+
+    // For SiteContent, "delete" is a no-op (single fixed row).
+    if (tableName === 'SiteContent') {
+      return c.json({ ok: true, note: 'SiteContent row is reserved — use PUT to update' });
+    }
+
+    const id = c.req.query('id');
+    if (!id) return c.json({ error: 'ID required' }, 400);
+    await c.env.DB.prepare(`DELETE FROM "${tableName}" WHERE id = ?`).bind(id).run();
+    return c.json({ ok: true });
   } catch (e) {
     return c.json({ error: (e as Error).message }, 500);
   }

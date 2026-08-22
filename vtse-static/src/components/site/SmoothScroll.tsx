@@ -1,32 +1,25 @@
 "use client";
 import { useEffect } from "react";
+import Lenis from "lenis";
 
 export default function SmoothScroll() {
   useEffect(() => {
-    let scrollTimeout: number;
-    let currentY = window.scrollY;
-    let targetY = window.scrollY;
+    const lenis = new Lenis({
+      duration: 1.2,
+      easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      smoothWheel: true,
+      wheelMultiplier: 1,
+      touchMultiplier: 2,
+    });
 
-    const onScroll = () => {
-      targetY = window.scrollY;
-      cancelAnimationFrame(scrollTimeout);
-      const animate = () => {
-        const diff = targetY - currentY;
-        if (Math.abs(diff) < 0.5) {
-          currentY = targetY;
-          return;
-        }
-        currentY += diff * 0.12;
-        window.scrollTo(0, currentY);
-        scrollTimeout = requestAnimationFrame(animate);
-      };
-      scrollTimeout = requestAnimationFrame(animate);
-    };
+    function raf(time: number) {
+      lenis.raf(time);
+      requestAnimationFrame(raf);
+    }
+    requestAnimationFrame(raf);
 
-    window.addEventListener("wheel", onScroll, { passive: true });
     return () => {
-      window.removeEventListener("wheel", onScroll);
-      cancelAnimationFrame(scrollTimeout);
+      lenis.destroy();
     };
   }, []);
   return null;

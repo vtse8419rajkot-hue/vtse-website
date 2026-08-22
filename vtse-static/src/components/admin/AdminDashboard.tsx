@@ -1,0 +1,1877 @@
+"use client";
+
+/* ───────────────────────────────────────────────────────────────
+ * VTSE Admin Dashboard
+ * ───────────────────────────────────────────────────────────────
+ * 11 tabs: Dashboard, Products, Categories, Content, Certificates,
+ *          Blog, Clients, Reviews, FAQ, Footer Contacts, Social Links
+ *
+ * All API calls go through adminFetch / adminPost / adminPut / adminDelete
+ * (Bearer token from localStorage "vtse_admin_token").
+ *
+ * Theme: deep teal (#0F2B23 + #0d6b6b) with gold (#E6A23C) accents.
+ * ─────────────────────────────────────────────────────────────── */
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  LayoutDashboard, Package, FolderTree, FileText, Award, Newspaper,
+  Users, Star, HelpCircle, Phone, Share2, LogOut, Plus, Trash2, Edit,
+  Save, X, Loader2, RefreshCw, Check, Shield, Sparkles, Search,
+} from "lucide-react";
+import {
+  adminFetch, adminPost, adminPut, adminDelete,
+} from "@/lib/admin-api";
+
+// ═══════════════════════════════════════════════════════════════
+// Types
+// ═══════════════════════════════════════════════════════════════
+
+type TabId =
+  | "dashboard" | "products" | "categories" | "content"
+  | "certificates" | "blog" | "clients" | "reviews"
+  | "faq" | "footer" | "social";
+
+interface Category {
+  id?: string;
+  name: string;
+  description?: string;
+  icon?: string;
+  color?: string;
+  parentCategoryId?: string | null;
+  [k: string]: any;
+}
+
+interface TechSpec { label: string; value: string; }
+
+interface Product {
+  id?: string;
+  name?: string;
+  model?: string;
+  shortDesc?: string;
+  fullDesc?: string;
+  mainCategoryId?: string;
+  subcategoryId?: string;
+  additionalCategories?: string[];
+  images?: string[];
+  youtubeUrl?: string;
+  videoUrl?: string;
+  techSpecs?: TechSpec[];
+  keyFeatures?: string[];
+  capacity?: string;
+  power?: string;
+  weight?: string;
+  dimensions?: string;
+  warranty?: string;
+  rating?: number;
+  stockStatus?: string;
+  badge?: string;
+  seoHashtags?: string[];
+  featured?: boolean;
+  active?: boolean;
+  generateBlog?: boolean;
+  [k: string]: any;
+}
+
+interface ToastFn {
+  (msg: string, type?: "success" | "error"): void;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Constants
+// ═══════════════════════════════════════════════════════════════
+
+const TABS: { id: TabId; label: string; icon: any }[] = [
+  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "products", label: "Products", icon: Package },
+  { id: "categories", label: "Categories", icon: FolderTree },
+  { id: "content", label: "Content", icon: FileText },
+  { id: "certificates", label: "Certificates", icon: Award },
+  { id: "blog", label: "Blog", icon: Newspaper },
+  { id: "clients", label: "Clients", icon: Users },
+  { id: "reviews", label: "Reviews", icon: Star },
+  { id: "faq", label: "FAQ", icon: HelpCircle },
+  { id: "footer", label: "Footer Contacts", icon: Phone },
+  { id: "social", label: "Social Links", icon: Share2 },
+];
+
+const STOCK_STATUS = ["In Stock", "Made to Order", "Out of Stock"];
+const BADGES = ["None", "Best Seller", "Premium", "New", "Heavy Duty"];
+
+// ═══════════════════════════════════════════════════════════════
+// Shared UI primitives
+// ═══════════════════════════════════════════════════════════════
+
+function Spinner({ label }: { label?: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center py-20 text-slate-400">
+      <Loader2 className="w-8 h-8 animate-spin text-[#0d6b6b]" />
+      {label ? <p className="mt-3 text-sm">{label}</p> : null}
+    </div>
+  );
+}
+
+function ErrorState({ msg, onRetry }: { msg: string; onRetry?: () => void }) {
+  return (
+    <div className="flex flex-col items-center justify-center py-20 text-slate-500">
+      <p className="text-sm mb-3">{msg}</p>
+      {onRetry ? (
+        <button
+          onClick={onRetry}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0d6b6b] text-white text-xs font-medium hover:bg-[#0F2B23]"
+        >
+          <RefreshCw size={12} /> Retry
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function Field({
+  label, children, full, hint,
+}: {
+  label: string;
+  children: React.ReactNode;
+  full?: boolean;
+  hint?: string;
+}) {
+  return (
+    <div className={full ? "md:col-span-2" : ""}>
+      <label className="block text-xs font-semibold text-slate-600 mb-1">{label}</label>
+      {children}
+      {hint ? <p className="text-[10px] text-slate-400 mt-1">{hint}</p> : null}
+    </div>
+  );
+}
+
+const inputCls =
+  "w-full px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-800 " +
+  "focus:outline-none focus:ring-2 focus:ring-[#0d6b6b]/30 focus:border-[#0d6b6b] " +
+  "placeholder:text-slate-400 transition-colors bg-white";
+
+function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
+  return <input {...props} className={`${inputCls} ${props.className || ""}`} />;
+}
+
+function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return (
+    <textarea
+      {...props}
+      className={`${inputCls} resize-y ${props.className || ""}`}
+    />
+  );
+}
+
+function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <select
+      {...props}
+      className={`${inputCls} appearance-none ${props.className || ""}`}
+    />
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Tiny toast system
+// ═══════════════════════════════════════════════════════════════
+
+function useToast() {
+  const [msg, setMsg] = useState<{ text: string; type: "success" | "error" } | null>(null);
+  const toast = useCallback((text: string, type: "success" | "error" = "success") => {
+    setMsg({ text, type });
+    window.setTimeout(() => setMsg(null), 3200);
+  }, []);
+  const node = msg ? (
+    <div
+      className={`fixed top-20 right-4 z-[200] px-4 py-3 rounded-xl shadow-2xl text-sm font-medium text-white animate-fade-up ${
+        msg.type === "success" ? "bg-[#0d6b6b]" : "bg-red-500"
+      }`}
+      role="status"
+    >
+      {msg.text}
+    </div>
+  ) : null;
+  return { toast, node };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Dashboard tab — stats overview
+// ═══════════════════════════════════════════════════════════════
+
+function DashboardTab({ toast }: { toast: ToastFn }) {
+  const [stats, setStats] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    adminFetch("/api/admin/stats")
+      .then(data => {
+        if (cancelled) return;
+        setStats(data);
+        setError(null);
+      })
+      .catch((e: any) => {
+        if (cancelled) return;
+        setError(e.message || "Failed to load stats");
+        toast("Failed to load stats", "error");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [reloadKey, toast]);
+
+  const reload = useCallback(() => {
+    setLoading(true);
+    setReloadKey(k => k + 1);
+  }, []);
+
+  if (loading) return <Spinner label="Loading dashboard..." />;
+  if (error) return <ErrorState msg={error} onRetry={reload} />;
+
+  const cards: { label: string; value: number; icon: any; color: string }[] = [
+    { label: "Products",   value: stats?.products   ?? 0, icon: Package,     color: "#0d6b6b" },
+    { label: "Categories",  value: stats?.categories ?? 0, icon: FolderTree,  color: "#0F2B23" },
+    { label: "Blogs",       value: stats?.blogs      ?? 0, icon: Newspaper,   color: "#E6A23C" },
+    { label: "Reviews",     value: stats?.reviews    ?? 0, icon: Star,        color: "#F9A825" },
+    { label: "Clients",     value: stats?.clients     ?? 0, icon: Users,       color: "#0d6b6b" },
+    { label: "Quotes",      value: stats?.quotes      ?? 0, icon: FileText,    color: "#0F2B23" },
+  ];
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-5">
+        <div>
+          <h2 className="text-2xl font-bold text-[#0F2B23]">Dashboard</h2>
+          <p className="text-sm text-slate-500">Overview of your website content.</p>
+        </div>
+        <button
+          onClick={reload}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 text-sm"
+        >
+          <RefreshCw size={14} /> Refresh
+        </button>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+        {cards.map((c, i) => (
+          <div key={i} className="glass-card rounded-2xl p-5">
+            <div className="flex items-center justify-between mb-3">
+              <div
+                className="w-11 h-11 rounded-xl flex items-center justify-center shadow-md"
+                style={{ background: c.color }}
+              >
+                <c.icon className="w-5 h-5 text-white" />
+              </div>
+              <span className="text-3xl font-bold text-slate-800 tabular-nums">
+                {c.value}
+              </span>
+            </div>
+            <p className="text-sm font-medium text-slate-500">{c.label}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-6 glass-card rounded-2xl p-6">
+        <h3 className="font-bold text-[#0F2B23] mb-2 flex items-center gap-2">
+          <Sparkles className="w-4 h-4 text-[#E6A23C]" /> Quick Tips
+        </h3>
+        <ul className="text-sm text-slate-600 space-y-1.5 list-disc pl-5">
+          <li>Use <strong>Products</strong> tab to add/edit your commercial kitchen equipment.</li>
+          <li><strong>Categories</strong> tab manages the main & sub-category structure.</li>
+          <li><strong>Reviews</strong> tab lets you approve or hide customer reviews.</li>
+          <li><strong>Content</strong> tab edits all hero / section / SEO text on the homepage.</li>
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Products tab — list + editor
+// ═══════════════════════════════════════════════════════════════
+
+function ProductsTab({ toast }: { toast: ToastFn }) {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Product | null>(null);
+  const [search, setSearch] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      adminFetch<Product[]>("/api/admin/products"),
+      adminFetch<Category[]>("/api/admin/categories"),
+    ])
+      .then(([p, c]) => {
+        if (cancelled) return;
+        setProducts(Array.isArray(p) ? p : []);
+        setCategories(Array.isArray(c) ? c : []);
+        setError(null);
+      })
+      .catch((e: any) => {
+        if (cancelled) return;
+        setError(e.message || "Failed to load");
+        toast("Failed to load products", "error");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [reloadKey, toast]);
+
+  const reload = useCallback(() => {
+    setLoading(true);
+    setReloadKey(k => k + 1);
+  }, []);
+
+  const catName = useCallback(
+    (id?: string) => categories.find(c => c.id === id)?.name || "—",
+    [categories],
+  );
+
+  const handleDelete = async (id: string) => {
+    if (!window.confirm("Delete this product? This cannot be undone.")) return;
+    try {
+      await adminDelete(`/api/admin/products?id=${encodeURIComponent(id)}`);
+      toast("Product deleted");
+      reload();
+    } catch (e: any) {
+      toast(e.message || "Delete failed", "error");
+    }
+  };
+
+  if (editing) {
+    return (
+      <ProductEditor
+        product={editing}
+        categories={categories}
+        onClose={() => setEditing(null)}
+        onSaved={() => { setEditing(null); reload(); }}
+        toast={toast}
+      />
+    );
+  }
+
+  if (loading) return <Spinner label="Loading products..." />;
+  if (error) return <ErrorState msg={error} onRetry={reload} />;
+
+  const filtered = products.filter(p => {
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    return (
+      (p.name || "").toLowerCase().includes(q) ||
+      (p.model || "").toLowerCase().includes(q)
+    );
+  });
+
+  return (
+    <div>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div>
+          <h2 className="text-2xl font-bold text-[#0F2B23]">
+            Products <span className="text-slate-400 text-base">({products.length})</span>
+          </h2>
+          <p className="text-sm text-slate-500">Commercial kitchen & food-processing machines.</p>
+        </div>
+        <div className="flex gap-2">
+          <div className="relative">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Input
+              placeholder="Search..."
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              className="pl-9 w-44"
+            />
+          </div>
+          <button
+            onClick={() => setEditing({} as Product)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#E6A23C] to-[#F9A825] text-white text-sm font-semibold shadow-md hover:shadow-lg transition-shadow whitespace-nowrap"
+          >
+            <Plus size={14} /> Add New Product
+          </button>
+        </div>
+      </div>
+
+      <div className="glass-card rounded-2xl overflow-hidden">
+        <div className="max-h-[70vh] overflow-y-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 sticky top-0 z-10">
+              <tr>
+                <th className="text-left p-3 font-semibold text-slate-600">Name</th>
+                <th className="text-left p-3 font-semibold text-slate-600">Model</th>
+                <th className="text-left p-3 font-semibold text-slate-600">Category</th>
+                <th className="text-center p-3 font-semibold text-slate-600">Featured</th>
+                <th className="text-center p-3 font-semibold text-slate-600">Status</th>
+                <th className="text-right p-3 font-semibold text-slate-600">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map(p => (
+                <tr key={p.id} className="border-t border-slate-100 hover:bg-slate-50/60">
+                  <td className="p-3 font-medium text-slate-800 max-w-xs truncate">{p.name || "—"}</td>
+                  <td className="p-3 text-slate-600">{p.model || "—"}</td>
+                  <td className="p-3 text-slate-600">{catName(p.mainCategoryId)}</td>
+                  <td className="p-3 text-center">
+                    {p.featured
+                      ? <Check className="inline w-4 h-4 text-[#0d6b6b]" />
+                      : <span className="text-slate-300">—</span>}
+                  </td>
+                  <td className="p-3 text-center">
+                    <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
+                      p.active ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-500"
+                    }`}>
+                      {p.active ? "Active" : "Hidden"}
+                    </span>
+                  </td>
+                  <td className="p-3 text-right whitespace-nowrap">
+                    <button
+                      onClick={() => setEditing(p)}
+                      className="p-2 rounded-lg text-[#0d6b6b] hover:bg-[#0d6b6b]/10"
+                      aria-label="Edit"
+                    >
+                      <Edit size={14} />
+                    </button>
+                    <button
+                      onClick={() => handleDelete(p.id!)}
+                      className="p-2 rounded-lg text-red-500 hover:bg-red-50"
+                      aria-label="Delete"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {filtered.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="p-8 text-center text-slate-400">
+                    No products found. Click &quot;Add New Product&quot; to create one.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ───────────────────────────────────────────────────────────────
+// Product editor — full screen drawer with ALL fields
+// ───────────────────────────────────────────────────────────────
+
+function ProductEditor({
+  product, categories, onClose, onSaved, toast,
+}: {
+  product: Product;
+  categories: Category[];
+  onClose: () => void;
+  onSaved: () => void;
+  toast: ToastFn;
+}) {
+  const isNew = !product.id;
+  const [form, setForm] = useState<Product>({
+    name: product.name ?? "",
+    model: product.model ?? "",
+    shortDesc: product.shortDesc ?? "",
+    fullDesc: product.fullDesc ?? "",
+    mainCategoryId: product.mainCategoryId ?? "",
+    subcategoryId: product.subcategoryId ?? "",
+    additionalCategories: product.additionalCategories ?? [],
+    capacity: product.capacity ?? "",
+    power: product.power ?? "",
+    weight: product.weight ?? "",
+    dimensions: product.dimensions ?? "",
+    warranty: product.warranty ?? "",
+    rating: product.rating ?? 4.5,
+    stockStatus: product.stockStatus ?? "In Stock",
+    badge: product.badge ?? "None",
+    seoHashtags: product.seoHashtags ?? [],
+    featured: product.featured ?? false,
+    active: product.active ?? true,
+    generateBlog: product.generateBlog ?? false,
+    techSpecs: product.techSpecs ?? [],
+    keyFeatures: product.keyFeatures ?? [],
+    images: product.images ?? [],
+    youtubeUrl: product.youtubeUrl ?? "",
+    videoUrl: product.videoUrl ?? "",
+  });
+  const [hashtagInput, setHashtagInput] = useState("");
+  const [imagesInput, setImagesInput] = useState((form.images || []).join(", "));
+  const [saving, setSaving] = useState(false);
+
+  const mainCats = useMemo(() => categories.filter(c => !c.parentCategoryId), [categories]);
+  const subCats = useMemo(
+    () => form.mainCategoryId
+      ? categories.filter(c => c.parentCategoryId === form.mainCategoryId)
+      : categories.filter(c => c.parentCategoryId),
+    [categories, form.mainCategoryId],
+  );
+
+  const set = <K extends keyof Product>(k: K, v: Product[K]) =>
+    setForm(prev => ({ ...prev, [k]: v }));
+
+  // SEO hashtags (auto-add #)
+  const addHashtag = () => {
+    const t = hashtagInput.trim().replace(/^#/, "");
+    if (!t) return;
+    if (!(form.seoHashtags || []).includes(t)) {
+      set("seoHashtags", [...(form.seoHashtags || []), t]);
+    }
+    setHashtagInput("");
+  };
+  const removeHashtag = (t: string) =>
+    set("seoHashtags", (form.seoHashtags || []).filter(h => h !== t));
+
+  // Tech specs (label/value pairs)
+  const addSpec = () => set("techSpecs", [...(form.techSpecs || []), { label: "", value: "" }]);
+  const updateSpec = (i: number, k: "label" | "value", v: string) =>
+    set("techSpecs", (form.techSpecs || []).map((s, idx) => idx === i ? { ...s, [k]: v } : s));
+  const removeSpec = (i: number) =>
+    set("techSpecs", (form.techSpecs || []).filter((_, idx) => idx !== i));
+
+  // Key features (text list)
+  const addFeature = () => set("keyFeatures", [...(form.keyFeatures || []), ""]);
+  const updateFeature = (i: number, v: string) =>
+    set("keyFeatures", (form.keyFeatures || []).map((f, idx) => idx === i ? v : f));
+  const removeFeature = (i: number) =>
+    set("keyFeatures", (form.keyFeatures || []).filter((_, idx) => idx !== i));
+
+  const toggleAdditional = (id: string) => {
+    const arr = form.additionalCategories || [];
+    set("additionalCategories", arr.includes(id) ? arr.filter(x => x !== id) : [...arr, id]);
+  };
+
+  const handleSave = async () => {
+    if (!form.name?.trim()) { toast("Name is required", "error"); return; }
+    setSaving(true);
+    const images = imagesInput.split(",").map(s => s.trim()).filter(Boolean);
+    const payload: Product = { ...form, images };
+    try {
+      if (isNew) {
+        await adminPost("/api/admin/products", payload);
+        toast("Product created");
+      } else {
+        await adminPut("/api/admin/products", payload);
+        toast("Product updated");
+      }
+      onSaved();
+    } catch (e: any) {
+      toast(e.message || "Save failed", "error");
+    }
+    setSaving(false);
+  };
+
+  return (
+    <div className="fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm flex items-stretch justify-end">
+      <div className="w-full max-w-3xl bg-[#F5F7FA] h-full overflow-y-auto shadow-2xl flex flex-col">
+        {/* Header */}
+        <div className="sticky top-0 z-20 bg-teal-gradient text-white px-6 py-4 flex items-center justify-between shadow-md">
+          <div className="flex items-center gap-3">
+            <Package className="w-5 h-5" />
+            <div>
+              <h2 className="font-bold text-lg leading-none">
+                {isNew ? "New Product" : "Edit Product"}
+              </h2>
+              <p className="text-teal-100 text-xs mt-1 truncate max-w-[60vw]">
+                {form.model || form.name || "Draft product"}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-2 rounded-lg hover:bg-white/15"
+            aria-label="Close"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 p-6 space-y-6">
+          {/* Basic Info */}
+          <section>
+            <h3 className="text-xs font-bold text-[#0F2B23] uppercase tracking-wide mb-3">Basic Info</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <Field label="Name"><Input value={form.name || ""} onChange={e => set("name", e.target.value)} placeholder="Product name" /></Field>
+              <Field label="Model"><Input value={form.model || ""} onChange={e => set("model", e.target.value)} placeholder="VTSE-XX-001" /></Field>
+              <Field label="Short Description" full><Textarea rows={2} value={form.shortDesc || ""} onChange={e => set("shortDesc", e.target.value)} /></Field>
+              <Field label="Full Description" full><Textarea rows={5} value={form.fullDesc || ""} onChange={e => set("fullDesc", e.target.value)} /></Field>
+            </div>
+          </section>
+
+          {/* Categories */}
+          <section>
+            <h3 className="text-xs font-bold text-[#0F2B23] uppercase tracking-wide mb-3">Categories</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+              <Field label="Main Category">
+                <Select value={form.mainCategoryId || ""} onChange={e => set("mainCategoryId", e.target.value)}>
+                  <option value="">— Select —</option>
+                  {mainCats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </Select>
+              </Field>
+              <Field label="Subcategory">
+                <Select value={form.subcategoryId || ""} onChange={e => set("subcategoryId", e.target.value)}>
+                  <option value="">— Select —</option>
+                  {subCats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </Select>
+              </Field>
+            </div>
+            <Field label="Additional Categories" hint="Multi-select — tick all that apply">
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-1.5 mt-1 p-3 rounded-lg border border-slate-200 bg-white max-h-48 overflow-y-auto">
+                {categories.length === 0 ? (
+                  <p className="col-span-full text-xs text-slate-400 text-center py-4">No categories yet.</p>
+                ) : categories.map(c => (
+                  <label key={c.id} className="flex items-center gap-2 p-1.5 rounded-md hover:bg-slate-50 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={(form.additionalCategories || []).includes(c.id || "")}
+                      onChange={() => toggleAdditional(c.id || "")}
+                      className="accent-[#0d6b6b] w-4 h-4"
+                    />
+                    <span className="text-xs text-slate-700 truncate">{c.name}</span>
+                  </label>
+                ))}
+              </div>
+            </Field>
+          </section>
+
+          {/* Specifications */}
+          <section>
+            <h3 className="text-xs font-bold text-[#0F2B23] uppercase tracking-wide mb-3">Specifications</h3>
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+              <Field label="Capacity"><Input value={form.capacity || ""} onChange={e => set("capacity", e.target.value)} placeholder="e.g. 100 L" /></Field>
+              <Field label="Power"><Input value={form.power || ""} onChange={e => set("power", e.target.value)} placeholder="e.g. 2 HP" /></Field>
+              <Field label="Weight"><Input value={form.weight || ""} onChange={e => set("weight", e.target.value)} placeholder="e.g. 120 kg" /></Field>
+              <Field label="Dimensions"><Input value={form.dimensions || ""} onChange={e => set("dimensions", e.target.value)} placeholder="e.g. 800×600×1200 mm" /></Field>
+              <Field label="Warranty"><Input value={form.warranty || ""} onChange={e => set("warranty", e.target.value)} placeholder="e.g. 1 Year" /></Field>
+              <Field label="Rating"><Input type="number" step="0.1" min="0" max="5" value={form.rating ?? 4.5} onChange={e => set("rating", Number(e.target.value))} /></Field>
+              <Field label="Stock Status">
+                <Select value={form.stockStatus || "In Stock"} onChange={e => set("stockStatus", e.target.value)}>
+                  {STOCK_STATUS.map(s => <option key={s} value={s}>{s}</option>)}
+                </Select>
+              </Field>
+              <Field label="Badge">
+                <Select value={form.badge || "None"} onChange={e => set("badge", e.target.value)}>
+                  {BADGES.map(b => <option key={b} value={b}>{b}</option>)}
+                </Select>
+              </Field>
+            </div>
+          </section>
+
+          {/* SEO Hashtags */}
+          <section>
+            <h3 className="text-xs font-bold text-[#0F2B23] uppercase tracking-wide mb-3">SEO Hashtags</h3>
+            <div className="flex gap-2">
+              <Input
+                value={hashtagInput}
+                onChange={e => setHashtagInput(e.target.value)}
+                onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); addHashtag(); } }}
+                placeholder="Type a tag and press Enter (auto-adds #)"
+              />
+              <button
+                onClick={addHashtag}
+                className="px-4 rounded-lg bg-[#0d6b6b] text-white text-sm font-medium hover:bg-[#0F2B23]"
+              >
+                Add
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-2 mt-3">
+              {(form.seoHashtags || []).length === 0 ? (
+                <p className="text-xs text-slate-400">No hashtags yet.</p>
+              ) : (form.seoHashtags || []).map(t => (
+                <span
+                  key={t}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0d6b6b]/10 text-[#0d6b6b] text-xs font-medium"
+                >
+                  #{t}
+                  <button onClick={() => removeHashtag(t)} aria-label="Remove">
+                    <X size={11} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          </section>
+
+          {/* Tech Specs */}
+          <section>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-xs font-bold text-[#0F2B23] uppercase tracking-wide">Tech Specs</h3>
+              <button
+                onClick={addSpec}
+                className="text-xs inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0d6b6b]/10 text-[#0d6b6b] hover:bg-[#0d6b6b]/20 font-medium"
+              >
+                <Plus size={12} /> Add Spec
+              </button>
+            </div>
+            <div className="space-y-2">
+              {(form.techSpecs || []).length === 0 ? (
+                <p className="text-xs text-slate-400">No specs yet.</p>
+              ) : (form.techSpecs || []).map((s, i) => (
+                <div key={i} className="flex gap-2 items-center">
+                  <Input placeholder="Label (e.g. Motor)" value={s.label} onChange={e => updateSpec(i, "label", e.target.value)} />
+                  <Input placeholder="Value (e.g. 2 HP)" value={s.value} onChange={e => updateSpec(i, "value", e.target.value)} />
+                  <button
+                    onClick={() => removeSpec(i)}
+                    className="p-2 text-red-500 hover:bg-red-50 rounded-lg shrink-0"
+                    aria-label="Remove spec"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Key Features */}
+          <section>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-xs font-bold text-[#0F2B23] uppercase tracking-wide">Key Features</h3>
+              <button
+                onClick={addFeature}
+                className="text-xs inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0d6b6b]/10 text-[#0d6b6b] hover:bg-[#0d6b6b]/20 font-medium"
+              >
+                <Plus size={12} /> Add Feature
+              </button>
+            </div>
+            <div className="space-y-2">
+              {(form.keyFeatures || []).length === 0 ? (
+                <p className="text-xs text-slate-400">No features yet.</p>
+              ) : (form.keyFeatures || []).map((f, i) => (
+                <div key={i} className="flex gap-2 items-center">
+                  <Input value={f} onChange={e => updateFeature(i, e.target.value)} placeholder="Feature description" />
+                  <button
+                    onClick={() => removeFeature(i)}
+                    className="p-2 text-red-500 hover:bg-red-50 rounded-lg shrink-0"
+                    aria-label="Remove feature"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Media */}
+          <section>
+            <h3 className="text-xs font-bold text-[#0F2B23] uppercase tracking-wide mb-3">Media</h3>
+            <Field label="Images (comma-separated URLs)" hint="For now, enter one or more image URLs separated by commas">
+              <Input
+                value={imagesInput}
+                onChange={e => setImagesInput(e.target.value)}
+                placeholder="https://example.com/image1.jpg, https://example.com/image2.jpg"
+              />
+            </Field>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+              <Field label="YouTube URL"><Input value={form.youtubeUrl || ""} onChange={e => set("youtubeUrl", e.target.value)} placeholder="https://youtube.com/watch?v=..." /></Field>
+              <Field label="Video URL (MP4)"><Input value={form.videoUrl || ""} onChange={e => set("videoUrl", e.target.value)} placeholder="https://.../demo.mp4" /></Field>
+            </div>
+          </section>
+
+          {/* Toggles */}
+          <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <label className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 bg-white cursor-pointer hover:bg-slate-50">
+              <input
+                type="checkbox"
+                checked={!!form.featured}
+                onChange={e => set("featured", e.target.checked)}
+                className="accent-[#0d6b6b] w-4 h-4"
+              />
+              <div>
+                <p className="font-medium text-sm text-slate-800">Featured</p>
+                <p className="text-xs text-slate-500">Show on homepage</p>
+              </div>
+            </label>
+            <label className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 bg-white cursor-pointer hover:bg-slate-50">
+              <input
+                type="checkbox"
+                checked={!!form.active}
+                onChange={e => set("active", e.target.checked)}
+                className="accent-[#0d6b6b] w-4 h-4"
+              />
+              <div>
+                <p className="font-medium text-sm text-slate-800">Active</p>
+                <p className="text-xs text-slate-500">Visible on site</p>
+              </div>
+            </label>
+            {/* Purple "Generate Blog Post" section */}
+            <label className="flex items-center gap-3 p-3 rounded-xl border border-purple-200 bg-purple-50 cursor-pointer hover:bg-purple-100">
+              <input
+                type="checkbox"
+                checked={!!form.generateBlog}
+                onChange={e => set("generateBlog", e.target.checked)}
+                className="accent-purple-600 w-4 h-4"
+              />
+              <div>
+                <p className="font-medium text-sm text-purple-900 flex items-center gap-1">
+                  <Sparkles size={12} /> Generate Blog Post
+                </p>
+                <p className="text-xs text-purple-700">Auto-create blog on save</p>
+              </div>
+            </label>
+          </section>
+        </div>
+
+        {/* Footer */}
+        <div className="sticky bottom-0 z-20 bg-white border-t border-slate-200 px-6 py-3 flex items-center justify-end gap-2 shadow-[0_-4px_12px_rgba(0,0,0,0.04)]">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-sm font-medium"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#0d6b6b] to-[#0F2B23] text-white text-sm font-semibold flex items-center gap-2 disabled:opacity-60 shadow-md hover:shadow-lg transition-shadow"
+          >
+            {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+            {isNew ? "Create Product" : "Save Changes"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Categories tab — list + add/edit drawer
+// ═══════════════════════════════════════════════════════════════
+
+function CategoriesTab({ toast }: { toast: ToastFn }) {
+  const [items, setItems] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Category | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    adminFetch<Category[]>("/api/admin/categories")
+      .then(data => {
+        if (cancelled) return;
+        setItems(Array.isArray(data) ? data : []);
+        setError(null);
+      })
+      .catch((e: any) => {
+        if (cancelled) return;
+        setError(e.message || "Failed to load");
+        toast("Failed to load categories", "error");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [reloadKey, toast]);
+
+  const reload = useCallback(() => {
+    setLoading(true);
+    setReloadKey(k => k + 1);
+  }, []);
+
+  const handleDelete = async (id: string) => {
+    if (!window.confirm("Delete this category?")) return;
+    try {
+      await adminDelete(`/api/admin/categories?id=${encodeURIComponent(id)}`);
+      toast("Category deleted");
+      reload();
+    } catch (e: any) { toast(e.message || "Delete failed", "error"); }
+  };
+
+  if (loading) return <Spinner label="Loading categories..." />;
+  if (error) return <ErrorState msg={error} onRetry={reload} />;
+
+  const parentName = (id?: string | null) =>
+    id ? items.find(c => c.id === id)?.name || "—" : "—";
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-4">
+        <div>
+          <h2 className="text-2xl font-bold text-[#0F2B23]">
+            Categories <span className="text-slate-400 text-base">({items.length})</span>
+          </h2>
+          <p className="text-sm text-slate-500">Main and sub-categories for products.</p>
+        </div>
+        <button
+          onClick={() => setEditing({} as Category)}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#E6A23C] to-[#F9A825] text-white text-sm font-semibold shadow-md hover:shadow-lg transition-shadow"
+        >
+          <Plus size={14} /> Add Category
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        {items.map(c => (
+          <div key={c.id} className="glass-card rounded-2xl p-4">
+            <div className="flex items-start justify-between gap-2 mb-2">
+              <div className="flex items-center gap-2 min-w-0">
+                {c.color ? (
+                  <span
+                    className="w-3.5 h-3.5 rounded-full shrink-0"
+                    style={{ background: c.color }}
+                  />
+                ) : null}
+                <h3 className="font-semibold text-slate-800 truncate">{c.name}</h3>
+              </div>
+              <div className="flex gap-1 shrink-0">
+                <button
+                  onClick={() => setEditing(c)}
+                  className="p-1.5 rounded-lg text-[#0d6b6b] hover:bg-[#0d6b6b]/10"
+                  aria-label="Edit"
+                >
+                  <Edit size={13} />
+                </button>
+                <button
+                  onClick={() => handleDelete(c.id || "")}
+                  className="p-1.5 rounded-lg text-red-500 hover:bg-red-50"
+                  aria-label="Delete"
+                >
+                  <Trash2 size={13} />
+                </button>
+              </div>
+            </div>
+            {c.description ? (
+              <p className="text-xs text-slate-500 line-clamp-2 mb-2">{c.description}</p>
+            ) : null}
+            <dl className="text-xs space-y-0.5">
+              <div>
+                <dt className="inline font-medium text-slate-400">Parent: </dt>
+                <dd className="inline text-slate-700">{parentName(c.parentCategoryId)}</dd>
+              </div>
+              <div>
+                <dt className="inline font-medium text-slate-400">Icon: </dt>
+                <dd className="inline text-slate-700">{c.icon || "—"}</dd>
+              </div>
+            </dl>
+          </div>
+        ))}
+        {items.length === 0 && (
+          <p className="col-span-full text-center py-12 text-slate-400">
+            No categories yet. Click &quot;Add Category&quot; to create one.
+          </p>
+        )}
+      </div>
+
+      {editing ? (
+        <CategoryEditor
+          category={editing}
+          categories={items}
+          onClose={() => setEditing(null)}
+          onSaved={() => { setEditing(null); reload(); }}
+          toast={toast}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function CategoryEditor({
+  category, categories, onClose, onSaved, toast,
+}: {
+  category: Category;
+  categories: Category[];
+  onClose: () => void;
+  onSaved: () => void;
+  toast: ToastFn;
+}) {
+  const isNew = !category.id;
+  const [form, setForm] = useState<Category>({
+    name: category.name ?? "",
+    description: category.description ?? "",
+    icon: category.icon ?? "",
+    color: category.color ?? "",
+    parentCategoryId: category.parentCategoryId ?? "",
+  });
+  const [saving, setSaving] = useState(false);
+
+  const set = (k: keyof Category, v: any) => setForm(prev => ({ ...prev, [k]: v }));
+
+  const handleSave = async () => {
+    if (!form.name?.trim()) { toast("Name is required", "error"); return; }
+    setSaving(true);
+    try {
+      const payload = { ...form, parentCategoryId: form.parentCategoryId || null };
+      if (isNew) {
+        await adminPost("/api/admin/categories", payload);
+        toast("Category created");
+      } else {
+        await adminPut("/api/admin/categories", payload);
+        toast("Category updated");
+      }
+      onSaved();
+    } catch (e: any) {
+      toast(e.message || "Save failed", "error");
+    }
+    setSaving(false);
+  };
+
+  return (
+    <div className="fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm flex items-stretch justify-end">
+      <div className="w-full max-w-lg bg-[#F5F7FA] h-full overflow-y-auto shadow-2xl flex flex-col">
+        <div className="sticky top-0 z-20 bg-teal-gradient text-white px-6 py-4 flex items-center justify-between shadow-md">
+          <div className="flex items-center gap-3">
+            <FolderTree className="w-5 h-5" />
+            <h2 className="font-bold text-lg">{isNew ? "New Category" : "Edit Category"}</h2>
+          </div>
+          <button onClick={onClose} className="p-2 rounded-lg hover:bg-white/15" aria-label="Close">
+            <X size={20} />
+          </button>
+        </div>
+
+        <div className="flex-1 p-6 space-y-4">
+          <Field label="Name"><Input value={form.name || ""} onChange={e => set("name", e.target.value)} placeholder="Category name" /></Field>
+          <Field label="Description" full><Textarea rows={3} value={form.description || ""} onChange={e => set("description", e.target.value)} /></Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Icon" hint="Lucide icon name (e.g. Utensils)">
+              <Input value={form.icon || ""} onChange={e => set("icon", e.target.value)} placeholder="Utensils" />
+            </Field>
+            <Field label="Color" hint="Hex color (e.g. #0d6b6b)">
+              <div className="flex gap-2">
+                <input
+                  type="color"
+                  value={form.color || "#0d6b6b"}
+                  onChange={e => set("color", e.target.value)}
+                  className="w-10 h-10 rounded-lg border border-slate-200 cursor-pointer p-0.5"
+                />
+                <Input value={form.color || ""} onChange={e => set("color", e.target.value)} placeholder="#0d6b6b" />
+              </div>
+            </Field>
+          </div>
+          <Field label="Parent Category" hint="Leave blank for a top-level main category">
+            <Select value={form.parentCategoryId || ""} onChange={e => set("parentCategoryId", e.target.value)}>
+              <option value="">— None (top-level) —</option>
+              {categories.filter(c => !c.parentCategoryId && c.id !== form.id).map(c => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+
+        <div className="sticky bottom-0 z-20 bg-white border-t border-slate-200 px-6 py-3 flex items-center justify-end gap-2">
+          <button onClick={onClose} className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-sm font-medium">Cancel</button>
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#0d6b6b] to-[#0F2B23] text-white text-sm font-semibold flex items-center gap-2 disabled:opacity-60 shadow-md hover:shadow-lg transition-shadow"
+          >
+            {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+            {isNew ? "Create" : "Save"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Content tab — edit SiteContent row
+// ═══════════════════════════════════════════════════════════════
+
+const CONTENT_GROUPS: { title: string; fields: { key: string; label: string; multiline?: boolean }[] }[] = [
+  {
+    title: "Hero Section",
+    fields: [
+      { key: "heroTagline", label: "Hero Tagline" },
+      { key: "heroHeading", label: "Hero Heading", multiline: true },
+      { key: "heroDescription", label: "Hero Description", multiline: true },
+    ],
+  },
+  {
+    title: "Trust Badges",
+    fields: [
+      { key: "trustBadge1Value", label: "Badge 1 Value" },
+      { key: "trustBadge1Label", label: "Badge 1 Label" },
+      { key: "trustBadge2Value", label: "Badge 2 Value" },
+      { key: "trustBadge2Label", label: "Badge 2 Label" },
+      { key: "trustBadge3Value", label: "Badge 3 Value" },
+      { key: "trustBadge3Label", label: "Badge 3 Label" },
+      { key: "trustBadge4Value", label: "Badge 4 Value" },
+      { key: "trustBadge4Label", label: "Badge 4 Label" },
+    ],
+  },
+  {
+    title: "Categories Section",
+    fields: [
+      { key: "categoriesTitle", label: "Title" },
+      { key: "categoriesSubtitle", label: "Subtitle", multiline: true },
+    ],
+  },
+  {
+    title: "Products Section",
+    fields: [
+      { key: "productsTitle", label: "Title" },
+      { key: "productsSubtitle", label: "Subtitle", multiline: true },
+    ],
+  },
+  {
+    title: "Why VTSE",
+    fields: [
+      { key: "whyTitle", label: "Title" },
+      { key: "whySubtitle", label: "Subtitle", multiline: true },
+      { key: "whyCard1Title", label: "Card 1 Title" },
+      { key: "whyCard1Desc", label: "Card 1 Description", multiline: true },
+      { key: "whyCard2Title", label: "Card 2 Title" },
+      { key: "whyCard2Desc", label: "Card 2 Description", multiline: true },
+      { key: "whyCard3Title", label: "Card 3 Title" },
+      { key: "whyCard3Desc", label: "Card 3 Description", multiline: true },
+      { key: "whyCard4Title", label: "Card 4 Title" },
+      { key: "whyCard4Desc", label: "Card 4 Description", multiline: true },
+      { key: "whyCard5Title", label: "Card 5 Title" },
+      { key: "whyCard5Desc", label: "Card 5 Description", multiline: true },
+      { key: "whyCard6Title", label: "Card 6 Title" },
+      { key: "whyCard6Desc", label: "Card 6 Description", multiline: true },
+    ],
+  },
+  {
+    title: "Specs Showcase",
+    fields: [
+      { key: "specsTitle", label: "Title" },
+      { key: "specsSubtitle", label: "Subtitle" },
+      { key: "specCard1Value", label: "Card 1 Value" },
+      { key: "specCard1Label", label: "Card 1 Label" },
+      { key: "specCard1Desc", label: "Card 1 Description", multiline: true },
+      { key: "specCard2Value", label: "Card 2 Value" },
+      { key: "specCard2Label", label: "Card 2 Label" },
+      { key: "specCard2Desc", label: "Card 2 Description", multiline: true },
+      { key: "specCard3Value", label: "Card 3 Value" },
+      { key: "specCard3Label", label: "Card 3 Label" },
+      { key: "specCard3Desc", label: "Card 3 Description", multiline: true },
+      { key: "specCard4Value", label: "Card 4 Value" },
+      { key: "specCard4Label", label: "Card 4 Label" },
+      { key: "specCard4Desc", label: "Card 4 Description", multiline: true },
+    ],
+  },
+  {
+    title: "Certificates Section",
+    fields: [
+      { key: "certificatesTitle", label: "Title" },
+      { key: "certificatesSubtitle", label: "Subtitle" },
+    ],
+  },
+  {
+    title: "About Section",
+    fields: [
+      { key: "aboutTitle", label: "Title" },
+      { key: "aboutDescription", label: "Description", multiline: true },
+      { key: "aboutStat1Value", label: "Stat 1 Value" },
+      { key: "aboutStat1Label", label: "Stat 1 Label" },
+      { key: "aboutStat2Value", label: "Stat 2 Value" },
+      { key: "aboutStat2Label", label: "Stat 2 Label" },
+      { key: "aboutStat3Value", label: "Stat 3 Value" },
+      { key: "aboutStat3Label", label: "Stat 3 Label" },
+      { key: "aboutStat4Value", label: "Stat 4 Value" },
+      { key: "aboutStat4Label", label: "Stat 4 Label" },
+    ],
+  },
+  {
+    title: "Clients Section",
+    fields: [
+      { key: "clientsTitle", label: "Title" },
+      { key: "clientsSubtitle", label: "Subtitle" },
+    ],
+  },
+  {
+    title: "Testimonials Section",
+    fields: [
+      { key: "testimonialsTitle", label: "Title" },
+      { key: "testimonialsSubtitle", label: "Subtitle" },
+    ],
+  },
+  {
+    title: "AI CTA Section",
+    fields: [
+      { key: "aiCtaTitle", label: "Title" },
+      { key: "aiCtaDescription", label: "Description", multiline: true },
+    ],
+  },
+  {
+    title: "Contact Section",
+    fields: [
+      { key: "contactTitle", label: "Title" },
+      { key: "contactSubtitle", label: "Subtitle" },
+    ],
+  },
+  {
+    title: "Blog Section",
+    fields: [
+      { key: "blogTitle", label: "Title" },
+      { key: "blogSubtitle", label: "Subtitle" },
+    ],
+  },
+  {
+    title: "FAQ Section",
+    fields: [
+      { key: "faqTitle", label: "Title" },
+      { key: "faqSubtitle", label: "Subtitle" },
+    ],
+  },
+  {
+    title: "Footer",
+    fields: [
+      { key: "footerTagline", label: "Footer Tagline" },
+    ],
+  },
+];
+
+function ContentTab({ toast }: { toast: ToastFn }) {
+  const [content, setContent] = useState<any>({});
+  const [original, setOriginal] = useState<any>({});
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    adminFetch("/api/admin/content")
+      .then(data => {
+        if (cancelled) return;
+        const c = data || {};
+        setContent(c);
+        setOriginal(c);
+        setError(null);
+      })
+      .catch((e: any) => {
+        if (cancelled) return;
+        setError(e.message || "Failed to load content");
+        toast("Failed to load content", "error");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [reloadKey, toast]);
+
+  const reload = useCallback(() => {
+    setLoading(true);
+    setReloadKey(k => k + 1);
+  }, []);
+
+  const setField = (k: string, v: any) =>
+    setContent((prev: any) => ({ ...prev, [k]: v }));
+
+  const dirty = JSON.stringify(content) !== JSON.stringify(original);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      // Send all editable text fields + preserve id & sectionAlignments
+      const payload: any = { id: "content-1" };
+      for (const g of CONTENT_GROUPS) {
+        for (const f of g.fields) {
+          payload[f.key] = content[f.key] ?? "";
+        }
+      }
+      if (content.sectionAlignments) payload.sectionAlignments = content.sectionAlignments;
+      await adminPost("/api/admin/content", payload);
+      setOriginal(content);
+      toast("Content saved");
+    } catch (e: any) {
+      toast(e.message || "Save failed", "error");
+    }
+    setSaving(false);
+  };
+
+  if (loading) return <Spinner label="Loading content..." />;
+  if (error) return <ErrorState msg={error} onRetry={reload} />;
+
+  return (
+    <div>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 sticky top-[60px] z-20 bg-[#F5F7FA] py-2">
+        <div>
+          <h2 className="text-2xl font-bold text-[#0F2B23]">Website Content</h2>
+          <p className="text-sm text-slate-500">Edit homepage text — changes apply after save.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          {dirty ? (
+            <span className="text-xs text-amber-700 bg-amber-50 px-2 py-1 rounded-md border border-amber-200">
+              Unsaved changes
+            </span>
+          ) : null}
+          <button
+            onClick={handleSave}
+            disabled={saving || !dirty}
+            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-gradient-to-r from-[#0d6b6b] to-[#0F2B23] text-white text-sm font-semibold disabled:opacity-50 shadow-md hover:shadow-lg transition-shadow"
+          >
+            {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+            Save Content
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {CONTENT_GROUPS.map(g => (
+          <div key={g.title} className="glass-card rounded-2xl p-5">
+            <h3 className="text-sm font-bold text-[#0F2B23] uppercase tracking-wide mb-3">{g.title}</h3>
+            <div className="space-y-3">
+              {g.fields.map(f => (
+                <Field
+                  key={f.key}
+                  label={f.label}
+                  full
+                >
+                  {f.multiline ? (
+                    <Textarea
+                      rows={2}
+                      value={content[f.key] ?? ""}
+                      onChange={e => setField(f.key, e.target.value)}
+                    />
+                  ) : (
+                    <Input
+                      value={content[f.key] ?? ""}
+                      onChange={e => setField(f.key, e.target.value)}
+                    />
+                  )}
+                </Field>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Reviews tab — approve / unapprove / delete
+// ═══════════════════════════════════════════════════════════════
+
+function ReviewsTab({ toast }: { toast: ToastFn }) {
+  const [items, setItems] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    adminFetch<any[]>("/api/admin/reviews")
+      .then(data => {
+        if (cancelled) return;
+        setItems(Array.isArray(data) ? data : []);
+        setError(null);
+      })
+      .catch((e: any) => {
+        if (cancelled) return;
+        setError(e.message || "Failed to load");
+        toast("Failed to load reviews", "error");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [reloadKey, toast]);
+
+  const reload = useCallback(() => {
+    setLoading(true);
+    setReloadKey(k => k + 1);
+  }, []);
+
+  const toggleApprove = async (r: any) => {
+    try {
+      await adminPut("/api/admin/reviews", { id: r.id, approved: !r.approved });
+      toast(r.approved ? "Review unapproved" : "Review approved");
+      reload();
+    } catch (e: any) { toast(e.message || "Failed", "error"); }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!window.confirm("Delete this review permanently?")) return;
+    try {
+      await adminDelete(`/api/admin/reviews?id=${encodeURIComponent(id)}`);
+      toast("Review deleted");
+      reload();
+    } catch (e: any) { toast(e.message || "Delete failed", "error"); }
+  };
+
+  if (loading) return <Spinner label="Loading reviews..." />;
+  if (error) return <ErrorState msg={error} onRetry={reload} />;
+
+  return (
+    <div>
+      <div className="mb-4">
+        <h2 className="text-2xl font-bold text-[#0F2B23]">
+          Reviews <span className="text-slate-400 text-base">({items.length})</span>
+        </h2>
+        <p className="text-sm text-slate-500">Approve customer reviews to show them on site.</p>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {items.map(r => (
+          <div key={r.id} className="glass-card rounded-2xl p-4">
+            <div className="flex items-start justify-between gap-3 mb-2">
+              <div className="min-w-0">
+                <h3 className="font-semibold text-slate-800 truncate">
+                  {r.customerName || "Anonymous"}
+                </h3>
+                <div className="flex items-center gap-2 mt-0.5">
+                  <span className="text-xs text-slate-500">
+                    {r.companyName ? `${r.companyName} · ` : ""}{r.city || "—"}
+                  </span>
+                </div>
+              </div>
+              <span className={`px-2 py-0.5 rounded-full text-xs font-medium shrink-0 ${
+                r.approved ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"
+              }`}>
+                {r.approved ? "Approved" : "Pending"}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1 mb-2">
+              {[1, 2, 3, 4, 5].map(n => (
+                <Star
+                  key={n}
+                  size={14}
+                  className={n <= (r.rating || 0) ? "fill-[#E6A23C] text-[#E6A23C]" : "text-slate-200"}
+                />
+              ))}
+              <span className="text-xs text-slate-500 ml-1">{r.rating}/5</span>
+            </div>
+
+            <p className="text-sm text-slate-600 line-clamp-3 mb-3">{r.reviewText || "—"}</p>
+
+            <div className="flex items-center justify-end gap-2">
+              <button
+                onClick={() => toggleApprove(r)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                  r.approved
+                    ? "bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200"
+                    : "bg-green-50 text-green-700 hover:bg-green-100 border border-green-200"
+                }`}
+              >
+                {r.approved ? <X size={12} /> : <Check size={12} />}
+                {r.approved ? "Unapprove" : "Approve"}
+              </button>
+              <button
+                onClick={() => handleDelete(r.id)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-red-600 hover:bg-red-50 border border-red-200"
+              >
+                <Trash2 size={12} /> Delete
+              </button>
+            </div>
+          </div>
+        ))}
+        {items.length === 0 && (
+          <p className="col-span-full text-center py-12 text-slate-400">No reviews yet.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Generic list tab — used for Blog, Clients, Certificates, FAQ,
+// Footer Contacts, Social Links (each: list + add + delete)
+// ═══════════════════════════════════════════════════════════════
+
+interface GenericTabConfig {
+  tableName: string;             // e.g. "blog", "clients"
+  title: string;                 // e.g. "Blog"
+  icon: any;
+  listColumns: { key: string; label: string; multiline?: boolean }[];
+  formFields: { key: string; label: string; type?: "text" | "textarea" | "number"; full?: boolean }[];
+}
+
+function GenericListTab({
+  tableName, title, icon: Icon, listColumns, formFields, toast,
+}: GenericTabConfig & { toast: ToastFn }) {
+  const [items, setItems] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [showAdd, setShowAdd] = useState(false);
+  const [form, setForm] = useState<any>({});
+  const [saving, setSaving] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    adminFetch<any[]>(`/api/admin/${tableName}`)
+      .then(data => {
+        if (cancelled) return;
+        setItems(Array.isArray(data) ? data : []);
+        setError(null);
+      })
+      .catch((e: any) => {
+        if (cancelled) return;
+        setError(e.message || "Failed to load");
+        toast(`Failed to load ${title.toLowerCase()}`, "error");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [tableName, title, reloadKey, toast]);
+
+  const reload = useCallback(() => {
+    setLoading(true);
+    setReloadKey(k => k + 1);
+  }, []);
+
+  const resetForm = () => {
+    const blank: any = {};
+    formFields.forEach(f => { blank[f.key] = ""; });
+    setForm(blank);
+  };
+
+  const handleAdd = async () => {
+    setSaving(true);
+    try {
+      const payload: any = {};
+      formFields.forEach(f => {
+        const v = form[f.key];
+        payload[f.key] = f.type === "number" ? (v ? Number(v) : 0) : (v ?? "");
+      });
+      await adminPost(`/api/admin/${tableName}`, payload);
+      toast(`${title} entry added`);
+      resetForm();
+      setShowAdd(false);
+      reload();
+    } catch (e: any) {
+      toast(e.message || "Add failed", "error");
+    }
+    setSaving(false);
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!window.confirm(`Delete this ${title.toLowerCase()} entry?`)) return;
+    try {
+      await adminDelete(`/api/admin/${tableName}?id=${encodeURIComponent(id)}`);
+      toast(`${title} entry deleted`);
+      reload();
+    } catch (e: any) { toast(e.message || "Delete failed", "error"); }
+  };
+
+  if (loading) return <Spinner label={`Loading ${title.toLowerCase()}...`} />;
+  if (error) return <ErrorState msg={error} onRetry={reload} />;
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-4">
+        <div>
+          <h2 className="text-2xl font-bold text-[#0F2B23] flex items-center gap-2">
+            <Icon className="w-6 h-6 text-[#0d6b6b]" />
+            {title} <span className="text-slate-400 text-base">({items.length})</span>
+          </h2>
+        </div>
+        <button
+          onClick={() => { if (!showAdd) resetForm(); setShowAdd(s => !s); }}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#E6A23C] to-[#F9A825] text-white text-sm font-semibold shadow-md hover:shadow-lg transition-shadow"
+        >
+          <Plus size={14} /> {showAdd ? "Cancel" : "Add"}
+        </button>
+      </div>
+
+      {showAdd ? (
+        <div className="glass-card rounded-2xl p-4 mb-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {formFields.map(f => (
+              <Field key={f.key} label={f.label} full={f.full}>
+                {f.type === "textarea" ? (
+                  <Textarea rows={3} value={form[f.key] ?? ""} onChange={e => setForm({ ...form, [f.key]: e.target.value })} />
+                ) : (
+                  <Input type={f.type === "number" ? "number" : "text"} value={form[f.key] ?? ""} onChange={e => setForm({ ...form, [f.key]: e.target.value })} />
+                )}
+              </Field>
+            ))}
+          </div>
+          <div className="flex justify-end gap-2 mt-3">
+            <button
+              onClick={() => setShowAdd(false)}
+              className="px-3 py-1.5 rounded-lg border border-slate-200 text-sm text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleAdd}
+              disabled={saving}
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#0d6b6b] text-white text-sm font-medium disabled:opacity-60"
+            >
+              {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+              Save
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {items.map(item => (
+          <div key={item.id} className="glass-card rounded-2xl p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex-1 min-w-0">
+                <h3 className="font-semibold text-slate-800 truncate">
+                  {item[listColumns[0].key] || "Untitled"}
+                </h3>
+                <dl className="mt-1.5 space-y-1">
+                  {listColumns.slice(1).map(c => {
+                    const val = item[c.key];
+                    if (val === undefined || val === null || val === "") return null;
+                    return (
+                      <div key={c.key} className="text-xs">
+                        <dt className="inline font-medium text-slate-500">{c.label}: </dt>
+                        <dd className={`inline text-slate-700 ${c.multiline ? "" : "truncate"}`}>
+                          {String(val)}
+                        </dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+              </div>
+              <button
+                onClick={() => handleDelete(item.id)}
+                className="p-2 text-red-500 hover:bg-red-50 rounded-lg shrink-0"
+                aria-label="Delete"
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
+          </div>
+        ))}
+        {items.length === 0 && (
+          <p className="col-span-full text-center py-12 text-slate-400">
+            No {title.toLowerCase()} entries yet. Click &quot;Add&quot; to create one.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Tab config for the 6 generic tabs (toast is injected by the caller)
+const GENERIC_TABS: Record<string, GenericTabConfig> = {
+  certificates: {
+    tableName: "certificates",
+    title: "Certificates",
+    icon: Award,
+    listColumns: [
+      { key: "title", label: "Title" },
+      { key: "issuer", label: "Issuer" },
+      { key: "date", label: "Date" },
+      { key: "description", label: "Description", multiline: true },
+    ],
+    formFields: [
+      { key: "title", label: "Title" },
+      { key: "issuer", label: "Issuer" },
+      { key: "date", label: "Date" },
+      { key: "description", label: "Description", type: "textarea", full: true },
+    ],
+  },
+  blog: {
+    tableName: "blog",
+    title: "Blog",
+    icon: Newspaper,
+    listColumns: [
+      { key: "title", label: "Title" },
+      { key: "author", label: "Author" },
+      { key: "subtitle", label: "Subtitle", multiline: true },
+    ],
+    formFields: [
+      { key: "title", label: "Title" },
+      { key: "subtitle", label: "Subtitle" },
+      { key: "author", label: "Author" },
+      { key: "content", label: "Content", type: "textarea", full: true },
+    ],
+  },
+  clients: {
+    tableName: "clients",
+    title: "Clients",
+    icon: Users,
+    listColumns: [
+      { key: "companyName", label: "Company" },
+      { key: "industry", label: "Industry" },
+      { key: "location", label: "Location" },
+      { key: "shortDesc", label: "Short Description", multiline: true },
+      { key: "testimonial", label: "Testimonial", multiline: true },
+    ],
+    formFields: [
+      { key: "companyName", label: "Company Name" },
+      { key: "industry", label: "Industry" },
+      { key: "location", label: "Location" },
+      { key: "shortDesc", label: "Short Description", type: "textarea", full: true },
+      { key: "testimonial", label: "Testimonial", type: "textarea", full: true },
+    ],
+  },
+  faq: {
+    tableName: "faqs",
+    title: "FAQ",
+    icon: HelpCircle,
+    listColumns: [
+      { key: "question", label: "Question" },
+      { key: "category", label: "Category" },
+      { key: "order", label: "Order" },
+      { key: "answer", label: "Answer", multiline: true },
+    ],
+    formFields: [
+      { key: "question", label: "Question", full: true },
+      { key: "answer", label: "Answer", type: "textarea", full: true },
+      { key: "category", label: "Category" },
+      { key: "order", label: "Order", type: "number" },
+    ],
+  },
+  footer: {
+    tableName: "footerContacts",
+    title: "Footer Contacts",
+    icon: Phone,
+    listColumns: [
+      { key: "name", label: "Name" },
+      { key: "role", label: "Role" },
+      { key: "phone", label: "Phone" },
+      { key: "whatsappNumber", label: "WhatsApp" },
+      { key: "email", label: "Email" },
+    ],
+    formFields: [
+      { key: "name", label: "Name" },
+      { key: "role", label: "Role" },
+      { key: "phone", label: "Phone" },
+      { key: "whatsappNumber", label: "WhatsApp Number" },
+      { key: "email", label: "Email" },
+    ],
+  },
+  social: {
+    tableName: "socialLinks",
+    title: "Social Links",
+    icon: Share2,
+    listColumns: [
+      { key: "platform", label: "Platform" },
+      { key: "url", label: "URL" },
+      { key: "icon", label: "Icon" },
+      { key: "color", label: "Color" },
+      { key: "order", label: "Order" },
+    ],
+    formFields: [
+      { key: "platform", label: "Platform" },
+      { key: "url", label: "URL", full: true },
+      { key: "icon", label: "Icon (Lucide name)" },
+      { key: "color", label: "Color (hex)" },
+      { key: "order", label: "Order", type: "number" },
+    ],
+  },
+};
+
+// ═══════════════════════════════════════════════════════════════
+// Main dashboard component
+// ═══════════════════════════════════════════════════════════════
+
+export default function AdminDashboard() {
+  const [tab, setTab] = useState<TabId>("dashboard");
+  const { toast, node: toastNode } = useToast();
+
+  const logout = () => {
+    try { localStorage.removeItem("vtse_admin_token"); } catch { /* ignore */ }
+    window.location.reload();
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F5F7FA] flex flex-col">
+      {/* Top bar */}
+      <header className="bg-teal-gradient text-white sticky top-0 z-30 shadow-md">
+        <div className="px-4 lg:px-6 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-white/15 backdrop-blur flex items-center justify-center">
+              <Shield className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="font-bold text-base leading-none">VTSE Admin Panel</h1>
+              <p className="text-teal-100 text-[11px] mt-1">Manage website content</p>
+            </div>
+          </div>
+          <button
+            onClick={logout}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/90 hover:bg-red-500 text-sm font-medium transition-colors"
+          >
+            <LogOut size={14} /> Logout
+          </button>
+        </div>
+      </header>
+
+      {/* Mobile top tabs */}
+      <nav
+        className="lg:hidden bg-white border-b border-slate-200 sticky top-[57px] z-20 overflow-x-auto no-scrollbar"
+        aria-label="Admin sections"
+      >
+        <div className="flex gap-1 p-2 min-w-max">
+          {TABS.map(t => {
+            const ActiveIcon = t.icon;
+            const active = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                onClick={() => setTab(t.id)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
+                  active ? "bg-[#0d6b6b] text-white shadow-sm" : "text-slate-700 hover:bg-slate-100"
+                }`}
+                aria-current={active ? "page" : undefined}
+              >
+                <ActiveIcon size={14} /> {t.label}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      <div className="flex flex-1 min-h-0">
+        {/* Desktop sidebar */}
+        <aside
+          className="hidden lg:flex flex-col w-60 bg-white border-r border-slate-200 p-3 gap-1 sticky top-[57px] h-[calc(100vh-57px)] overflow-y-auto"
+          aria-label="Admin sections"
+        >
+          {TABS.map(t => {
+            const ActiveIcon = t.icon;
+            const active = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                onClick={() => setTab(t.id)}
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                  active ? "bg-[#0d6b6b] text-white shadow-md" : "text-slate-700 hover:bg-slate-100"
+                }`}
+                aria-current={active ? "page" : undefined}
+              >
+                <ActiveIcon size={16} /> {t.label}
+              </button>
+            );
+          })}
+          <div className="mt-auto p-3 rounded-xl bg-gradient-to-br from-[#0F2B23]/5 to-[#0d6b6b]/5 border border-[#0d6b6b]/10">
+            <p className="text-[10px] text-slate-500 leading-relaxed">
+              VTSE Admin · v1.0<br />
+              Bearer-token auth via <code className="text-[#0d6b6b]">vtse_admin_token</code>.
+            </p>
+          </div>
+        </aside>
+
+        {/* Main content */}
+        <main className="flex-1 p-4 lg:p-6 max-w-[1400px] mx-auto w-full">
+          {tab === "dashboard" && <DashboardTab toast={toast} />}
+          {tab === "products" && <ProductsTab toast={toast} />}
+          {tab === "categories" && <CategoriesTab toast={toast} />}
+          {tab === "content" && <ContentTab toast={toast} />}
+          {tab === "reviews" && <ReviewsTab toast={toast} />}
+          {tab === "certificates" && (
+            <GenericListTab {...GENERIC_TABS.certificates} toast={toast} />
+          )}
+          {tab === "blog" && (
+            <GenericListTab {...GENERIC_TABS.blog} toast={toast} />
+          )}
+          {tab === "clients" && (
+            <GenericListTab {...GENERIC_TABS.clients} toast={toast} />
+          )}
+          {tab === "faq" && (
+            <GenericListTab {...GENERIC_TABS.faq} toast={toast} />
+          )}
+          {tab === "footer" && (
+            <GenericListTab {...GENERIC_TABS.footer} toast={toast} />
+          )}
+          {tab === "social" && (
+            <GenericListTab {...GENERIC_TABS.social} toast={toast} />
+          )}
+        </main>
+      </div>
+
+      {toastNode}
+    </div>
+  );
+}

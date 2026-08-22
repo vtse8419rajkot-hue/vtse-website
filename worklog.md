@@ -268,3 +268,83 @@ Next Actions for Other Agents:
 - Optionally pre-render real product slugs at build time by changing generateStaticParams to fetch /api/products and return real slugs (improves SEO, requires build env to reach API)
 - Add sitemap.xml + robots.txt
 - Consider replacing framer-motion-heavy Loader with CSS-only animation to reduce JS bundle
+
+---
+Task ID: build-admin-dashboard
+Agent: Z.ai Code (general-purpose sub-agent)
+Task: Create a complete Admin Dashboard component at /home/z/my-project/vtse-static/src/components/admin/AdminDashboard.tsx for the Next.js static-export frontend, with 11 tabs (Dashboard, Products, Categories, Content, Certificates, Blog, Clients, Reviews, FAQ, Footer Contacts, Social Links). All API calls via adminFetch/adminPost/adminPut/adminDelete from "@/lib/admin-api". Deep teal theme (#0F2B23, #0d6b6b, #E6A23C), glass cards, sidebar fixed left on desktop + top horizontal tabs on mobile, lucide-react icons, logout button top-right.
+
+Work Log:
+- Read /home/z/my-project/worklog.md (existing VTSE project context — image-gen + build-static-frontend tasks already done by prior agents)
+- Read /home/z/my-project/vtse-static/src/lib/admin-api.ts — confirmed adminFetch/adminPost/adminPut/adminDelete already existed; fixed fallback URL typo: `vtse-rjt.workers.dev` → `vtserjt-netizen.workers.dev` (the correct Hono Worker API URL per vtse-static/.env)
+- Read /home/z/my-project/vtse-api/src/index.ts (552 lines) — Hono Worker API; existing admin endpoints: GET/POST/PUT/DELETE for /api/admin/products + /api/admin/categories (full CRUD), GET /api/admin/:table (generic GET-only via D1 table aliasing), GET /api/admin/stats
+- Read /home/z/my-project/prisma/schema.sql — verified DB column names for Product (24 fields incl. images/techSpecs/keyFeatures/seoHashtags/additionalCategories as JSON TEXT, featured/active as INTEGER 0/1, rating as REAL), Category (id/name/description/icon/color/parentCategoryId), SiteContent (id="content-1" + many text fields), Blog, Client, SocialLink, Faq, Review (approved INTEGER), Certificate, FooterContact
+- Read /home/z/my-project/src/lib/seed-data.ts — verified all 60+ SiteContent field names (heroTagline, heroHeading, heroDescription, trustBadge1-4Value/Label, categoriesTitle/Subtitle, productsTitle/Subtitle, whyTitle/Subtitle/Card1-6Title/Desc, specsTitle/Subtitle/specCard1-4Value/Label/Desc, certificatesTitle/Subtitle, aboutTitle/Description/aboutStat1-4Value/Label, clientsTitle/Subtitle, testimonialsTitle/Subtitle, aiCtaTitle/Description, contactTitle/Subtitle, blogTitle/Subtitle, faqTitle/Subtitle, footerTagline) used by the Content tab
+
+API extension (vtse-api/src/index.ts, +200 lines):
+- Replaced the existing generic GET handler with a more capable system:
+  - Added `TABLE_ALIASES` map that accepts BOTH singular AND plural URL params: blog/blogs → Blog, client/clients → Client, certificate/certificates → Certificate, socialLink/socialLinks → SocialLink, footerContact/footerContacts → FooterContact, faq/faqs → Faq, review/reviews → Review, cartRequest/cartRequests → CartRequest, socialPost/socialPosts → SocialPost, seoSetting/seoSettings → SeoSetting, customSection/customSections → CustomSection, content → SiteContent, aiTraining/aiTrainings → AITraining
+  - Added `JSON_FIELDS_BY_TABLE` map (Product: images/techSpecs/keyFeatures/seoHashtags/additionalCategories/faqs/videos/arImages; Blog: images/specs/features/tags; CartRequest: items; SiteContent: sectionAlignments) — these get JSON.stringify'd on write and JSON.parse'd on read so the client always sees proper arrays/objects
+  - Added `BOOL_FIELDS_BY_TABLE` map (featured/active/approved — auto-converts true/false ↔ 1/0 on write, and 1/0/"1"/"true" → boolean on read)
+  - Added `serializeRowForDB()` + `deserializeRow()` helpers
+  - Added POST /api/admin/:table — generic INSERT (auto-generates id like `blog-xxxx` if not provided). Special case: SiteContent uses fixed id="content-1" with UPSERT semantics (UPDATE if row exists, INSERT otherwise)
+  - Added PUT /api/admin/:table — generic UPDATE by id (requires id in body)
+  - Added DELETE /api/admin/:table?id=X — generic DELETE by id. SiteContent delete is a no-op (reserved row)
+  - All responses return the deserialized row(s) so the client gets consistent shapes (arrays for JSON fields, booleans for bool fields)
+  - Hono trie-router gives precedence to specific routes (/api/admin/products, /api/admin/categories, /api/admin/stats) over the parametric /api/admin/:table, so existing endpoints continue to work unchanged
+
+AdminDashboard.tsx (vtse-static/src/components/admin/AdminDashboard.tsx, ~1877 lines, single "use client" file):
+- Imports `adminFetch, adminPost, adminPut, adminDelete` from `@/lib/admin-api` and `useState/useEffect/useCallback/useMemo` from React + 21 icons from `lucide-react`
+- Theme: deep teal #0F2B23 / #0d6b6b + gold #E6A23C / #F9A825 — uses `.glass-card` + `.bg-teal-gradient` + `.text-gold-gradient` + `.no-scrollbar` classes from existing globals.css
+- 11-tab sidebar: Dashboard (LayoutDashboard), Products (Package), Categories (FolderTree), Content (FileText), Certificates (Award), Blog (Newspaper), Clients (Users), Reviews (Star), FAQ (HelpCircle), Footer Contacts (Phone), Social Links (Share2)
+- Layout: top bar (bg-teal-gradient, sticky, has Shield logo + "VTSE Admin Panel" + red Logout button top-right that clears `vtse_admin_token` from localStorage and reloads); mobile horizontal scrollable tab strip below top bar (lg:hidden, no-scrollbar); desktop fixed sidebar w-60 sticky below top bar (hidden lg:flex); main content area max-w-1400px mx-auto
+- Built-in `useToast()` hook returns `{ toast, node }` — toast(msg, type) shows a fixed top-right pill (teal for success, red for error) that auto-dismisses after 3.2s; node rendered once at the bottom of the dashboard tree
+- Shared UI primitives: `Spinner`, `ErrorState` (with Retry button), `Field` (label + children + optional hint + `full` for grid-spanning), `Input`/`Textarea`/`Select` wrappers with consistent teal-focused ring styling
+
+Per-tab implementation:
+1. **DashboardTab** — fetches GET /api/admin/stats; renders 6 stat cards (Products/Categories/Blogs/Reviews/Clients/Quotes) in a 2×3 grid with colored icon tiles + bold counts; + Quick Tips card
+2. **ProductsTab** — Promise.all fetches /api/admin/products + /api/admin/categories; table view (Name, Model, Category, Featured check, Active badge, Edit/Delete buttons) with sticky header + max-h-70vh scroll + search input + "Add New Product" gold-gradient button. Clicking Add/Edit opens full-screen ProductEditor drawer
+3. **ProductEditor** (right-docked drawer, max-w-3xl, scrolls vertically) — ALL fields:
+   - Basic Info: name, model, shortDesc (textarea), fullDesc (textarea)
+   - Categories: mainCategoryId dropdown (filter !parentCategoryId), subcategoryId dropdown (filtered by mainCategory OR all subcats), additionalCategories multi-checkbox grid (all categories)
+   - Specifications: capacity, power, weight, dimensions, warranty, rating (number), stockStatus (In Stock/Made to Order/Out of Stock dropdown), badge (None/Best Seller/Premium/New/Heavy Duty dropdown)
+   - SEO Hashtags: free-text input + Add button + Enter-key handler; auto-strips leading `#` and re-displays as `#tag` chips with X remove button
+   - Tech Specs: add/remove label+value pairs (2 inputs per row + trash button)
+   - Key Features: add/remove text inputs
+   - Media: images (comma-separated URLs textarea), youtubeUrl, videoUrl
+   - Toggles row: Featured checkbox (white card), Active checkbox (white card), Generate Blog Post checkbox (PURPLE section per task spec — purple-50 bg, purple-200 border, purple-700 text, Sparkles icon, accent-purple-600 checkbox)
+   - Save → adminPost (new) or adminPut (edit) to /api/admin/products with images re-parsed from comma-string; Cancel button
+4. **CategoriesTab** — fetches /api/admin/categories; grid of cards (color dot + name + description line-clamp-2 + Parent/Icon dl); Add + Edit opens CategoryEditor drawer (name, description, icon, color with native color picker, parentCategoryId dropdown filtered to top-level)
+5. **ContentTab** — fetches /api/admin/content (returns the SiteContent row); renders 15 grouped sections (Hero, Trust Badges, Categories, Products, Why VTSE, Specs, Certificates, About, Clients, Testimonials, AI CTA, Contact, Blog, FAQ, Footer) — ~70 editable text fields total; sticky Save bar at top showing "Unsaved changes" amber badge when dirty (JSON.stringify diff); Save → adminPost /api/admin/content with id="content-1" + all field values (sectionAlignments preserved if present)
+6. **ReviewsTab** — fetches /api/admin/reviews (returns ALL reviews incl. unapproved); grid of cards with customerName + companyName/city + 5-star rating icons (filled gold #E6A23C for rating≤n) + reviewText line-clamp-3 + Approved/Pending badge; Approve/Unapprove button (calls adminPut /api/admin/reviews with {id, approved: !approved}) + Delete button
+7. **GenericListTab** (used by 6 remaining tabs) — config-driven: takes tableName, title, icon, listColumns (display), formFields (add form); fetches /api/admin/{tableName}, renders grid of cards (title + remaining columns as dl) with Add form (collapsible card above grid) + Delete button per item. Per-tab configs:
+   - Certificates: list [title, issuer, date, description] + add form [title, issuer, date, description textarea]
+   - Blog: list [title, author, subtitle] + add form [title, subtitle, author, content textarea]
+   - Clients: list [companyName, industry, location, shortDesc, testimonial] + add form [companyName, industry, location, shortDesc textarea, testimonial textarea]
+   - FAQ: list [question, category, order, answer] + add form [question, answer textarea, category, order number]
+   - Footer Contacts: list [name, role, phone, whatsappNumber, email] + add form with same 5 fields
+   - Social Links: list [platform, url, icon, color, order] + add form with same 5 fields
+
+Lint/Type handling:
+- All 6 useEffects initially failed `react-hooks/set-state-in-effect` rule (synchronous setLoading(true) inside effect via `load()` callback). Refactored each to: (a) effect body contains only the async fetch with setState calls inside .then/.catch/.finally callbacks (not synchronous); (b) `reloadKey` state counter incremented by `reload()` function (which calls setLoading(true) + setReloadKey(k+1) — this setState IS synchronous but it's triggered by user actions like button clicks or post-save/post-delete callbacks, NOT inside the effect body, so the rule doesn't fire); (c) `reload` passed to Refresh/Retry buttons and as the post-save/post-delete callback
+- Fixed TS2783 "specified more than once" warnings by replacing `{ ...product, name: "" }` (which always overwrote with "") with `{ name: product.name ?? "", ... }` pattern — gives defaults for missing fields while preserving provided values
+- Made `Category.id` optional in the interface (was required) to allow constructing a `{}` Category for the "Add new" flow without TS errors
+- Used `c.id || ""` fallbacks when calling `handleDelete(c.id)` and `toggleAdditional(c.id)` (Category.id is now optional)
+
+Verification:
+- `npx eslint src/components/admin/AdminDashboard.tsx --max-warnings=0` → 0 errors, 0 warnings
+- `npx tsc --noEmit` (project-wide, vtse-static) → 0 errors
+- `npm run build` (vtse-static) → ✓ Compiled successfully in 4.0s, TypeScript check passed, 6 static pages generated, out/admin/index.html emitted (9.3 KB), AdminDashboard.tsx bundled into chunk 207qg2yebbl_j.js with all admin endpoints visible (api/admin/products, categories, content, reviews, stats, auth + generic /api/admin/ pattern)
+- Main project dev.log (port 3000) clean — no errors; my changes are isolated to vtse-static + vtse-api, do not affect the running main dev server
+
+Stage Summary:
+- Complete AdminDashboard.tsx (~1877 lines) with all 11 tabs functional, deep teal theme matching the existing VTSE site, glass cards, responsive sidebar (desktop) + horizontal tabs (mobile), logout button top-right
+- All API calls go through adminFetch/adminPost/adminPut/adminDelete with Bearer token from localStorage "vtse_admin_token"
+- Hono Worker API extended with generic POST/PUT/DELETE + plural-form URL aliases + JSON/bool field auto-serialization — so the dashboard's Add/Delete/Approve buttons all work end-to-end (once the updated vtse-api is deployed via `wrangler deploy`)
+- Static export build verified — out/admin/index.html + bundled JS chunks emitted cleanly; ready for Cloudflare Pages deployment
+
+Next Actions for Other Agents:
+- Deploy the updated vtse-api (`cd vtse-api && wrangler deploy`) so the new POST/PUT/DELETE /api/admin/:table endpoints + plural aliases go live on https://vtse-api.vtserjt-netizen.workers.dev — until deployed, the dashboard's list tabs will work (existing GET endpoint) but Add/Delete/Approve buttons will 404
+- Rebuild + redeploy vtse-static to Cloudflare Pages (`npm run build` → deploy `out/`) so the new AdminDashboard becomes live at /admin
+- Consider adding a "Generate Blog Post" server-side hook (when ProductEditor's `generateBlog` checkbox is true) — currently the checkbox is stored in the product payload but no blog is actually generated. The future-scope "auto-blog-generation" task documented in worklog notes (Task ID: future-features-note) covers this
+- The ProductEditor's `images` field is currently comma-separated URLs — could be upgraded to use the ImageUploader component (which exists at /home/z/my-project/src/components/admin/ImageUploader.tsx in the main project) once ported to vtse-static
