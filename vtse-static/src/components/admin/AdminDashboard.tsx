@@ -21,6 +21,7 @@ import {
 import {
   adminFetch, adminPost, adminPut, adminDelete,
 } from "@/lib/admin-api";
+import ImageUploader from "./ImageUploader";
 
 // ═══════════════════════════════════════════════════════════════
 // Types
@@ -550,8 +551,7 @@ function ProductEditor({
   const handleSave = async () => {
     if (!form.name?.trim()) { toast("Name is required", "error"); return; }
     setSaving(true);
-    const images = imagesInput.split(",").map(s => s.trim()).filter(Boolean);
-    const payload: Product = { ...form, images };
+    const payload: Product = { ...form, images: form.images || [] };
     try {
       if (isNew) {
         await adminPost("/api/admin/products", payload);
@@ -770,6 +770,31 @@ function ProductEditor({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
               <Field label="YouTube URL"><Input value={form.youtubeUrl || ""} onChange={e => set("youtubeUrl", e.target.value)} placeholder="https://youtube.com/watch?v=..." /></Field>
               <Field label="Video URL (MP4)"><Input value={form.videoUrl || ""} onChange={e => set("videoUrl", e.target.value)} placeholder="https://.../demo.mp4" /></Field>
+              {/* Auto FAQ Generate */}
+              <div className="p-3 rounded-xl bg-blue-50 border border-blue-200">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!form.name) { alert("Enter product name first"); return; }
+                    const faqs = [
+                      { q: `What is the capacity of ${form.name}?`, a: `The capacity of ${form.name} is ${form.capacity || "as per specification"}.` },
+                      { q: `What power supply does it require?`, a: `This machine requires ${form.power || "standard"} power supply.` },
+                      { q: `What is the warranty period?`, a: `The warranty period is ${form.warranty || "1 Year"}.` },
+                      { q: `What material is used in construction?`, a: `All VTSE machines are built with SS 304 food-grade stainless steel for durability and hygiene.` },
+                      { q: `Do you provide free installation?`, a: `Yes, we provide free installation and demo across India.` },
+                      { q: `Is this machine suitable for commercial use?`, a: `Yes, this machine is designed for commercial/industrial use in restaurants, hotels, factories, and catering businesses.` },
+                      { q: `How can I get a price quote?`, a: `Please contact us at +91 99985 28142 or WhatsApp for a detailed quotation.` },
+                      { q: `Do you offer customization?`, a: `Yes, we can customize capacity, power source, and dimensions based on your requirements.` },
+                    ];
+                    setForm({ ...form, faqs });
+                    alert("8 FAQs generated automatically!");
+                  }}
+                  className="flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition-colors"
+                >
+                  <Sparkles size={14} /> Auto Generate FAQs
+                </button>
+                <p className="text-[10px] text-slate-500 mt-1">Generates 8 standard FAQs based on product info</p>
+              </div>
             </div>
           </section>
 
@@ -1813,7 +1838,7 @@ export default function AdminDashboard() {
         </div>
       </nav>
 
-      <div className="flex flex-1 min-h-0">
+      <div className="flex flex-1 min-h-0 overflow-hidden">
         {/* Desktop sidebar */}
         <aside
           className="hidden lg:flex flex-col w-60 bg-white border-r border-slate-200 p-3 gap-1 sticky top-[57px] h-[calc(100vh-57px)] overflow-y-auto"
@@ -1844,7 +1869,7 @@ export default function AdminDashboard() {
         </aside>
 
         {/* Main content */}
-        <main className="flex-1 p-4 lg:p-6 max-w-[1400px] mx-auto w-full">
+        <main className="flex-1 p-4 lg:p-6 max-w-[1400px] mx-auto w-full overflow-y-auto" style={{ maxHeight: "calc(100vh - 57px)" }}>
           {tab === "dashboard" && <DashboardTab toast={toast} />}
           {tab === "products" && <ProductsTab toast={toast} />}
           {tab === "categories" && <CategoriesTab toast={toast} />}

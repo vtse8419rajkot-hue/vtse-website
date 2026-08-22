@@ -11,6 +11,7 @@ import CategoriesSection, { type MainCategoryData } from "@/components/site/Cate
 import ProductsSection from "@/components/site/ProductsSection";
 import FaqSection from "@/components/site/FaqSection";
 import ContactSection from "@/components/site/ContactSection";
+import AIChat from "@/components/site/AIChat";
 import Footer from "@/components/site/Footer";
 import type { ProductCardData } from "@/components/site/ProductCard";
 import { fetchAPI } from "@/lib/api";
@@ -127,6 +128,7 @@ export default function Home() {
       <ContactSection content={c} />
       <BlogPreview blogs={data.blogs} content={c} />
       <FaqSection faqs={data.faqs} content={c} />
+      <AIChat />
       <Footer socials={data.socials} contacts={data.footerContacts} content={c} />
 
       {error && (
