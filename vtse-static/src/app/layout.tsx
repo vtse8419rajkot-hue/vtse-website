@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Toaster } from "sonner";
 import { Inter, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import Loader from "@/components/site/Loader";
@@ -126,6 +127,7 @@ export default function RootLayout({
         <Loader />
         <ScrollProgress />
         <SmoothScroll />
+        <Toaster />
         {children}
       </body>
     </html>

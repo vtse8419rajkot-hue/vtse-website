@@ -337,6 +337,33 @@ app.post('/api/admin/auth', async (c) => {
 
     if (!pwOk || !codeOk) return c.json({ error: 'Invalid credentials' }, 401);
 
+    // TOTP verification (4th factor) — only if admin has TOTP enabled
+    if (admin.totpEnabled === 1 && admin.totpSecret) {
+      const { totpCode } = body;
+      if (!totpCode) {
+        return c.json({
+          error: 'Hardware token required. Please enter the 6-digit code from your Arduino.',
+          totpRequired: true,
+        }, 401);
+      }
+      // Check backup codes first
+      const backupCodes = admin.totpBackupCodes ? JSON.parse(admin.totpBackupCodes) : [];
+      const backupIdx = backupCodes.indexOf(String(totpCode).toUpperCase().trim());
+      if (backupIdx >= 0) {
+        backupCodes.splice(backupIdx, 1);
+        await c.env.DB.prepare('UPDATE Admin SET totpBackupCodes = ? WHERE id = ?')
+          .bind(JSON.stringify(backupCodes), admin.id).run();
+      } else {
+        const totpOk = await verifyTOTP(admin.totpSecret, String(totpCode));
+        if (!totpOk) {
+          return c.json({
+            error: 'Invalid TOTP code. Please check your Arduino and try again.',
+            totpRequired: true,
+          }, 401);
+        }
+      }
+    }
+
     // Generate JWT
     const { default: jwt } = await import('jsonwebtoken');
     const token = jwt.sign(
@@ -729,3 +756,145 @@ app.get('/api/admin/stats', adminAuth, async (c) => {
 // EXPORT
 // ═══════════════════════════════════════════════════════════════
 export default app;
+
+// ═══════════════════════════════════════════════════════════════
+// TOTP — Hardware Token (Arduino)
+// ═══════════════════════════════════════════════════════════════
+
+// Base32 decode
+function base32Decode(input: string): Uint8Array {
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  const cleaned = input.toUpperCase().replace(/[^A-Z2-7]/g, "");
+  const bytes: number[] = [];
+  let buffer = 0, bitsLeft = 0;
+  for (const c of cleaned) {
+    const val = chars.indexOf(c);
+    if (val === -1) continue;
+    buffer = (buffer << 5) | val;
+    bitsLeft += 5;
+    if (bitsLeft >= 8) {
+      bytes.push((buffer >> (bitsLeft - 8)) & 0xff);
+      bitsLeft -= 8;
+    }
+  }
+  return new Uint8Array(bytes);
+}
+
+// Generate TOTP code using Web Crypto API
+async function generateTOTP(secret: string, timestamp: number = Date.now()): Promise<string> {
+  const timeStep = Math.floor(timestamp / 1000 / 30);
+  const timeBuffer = new ArrayBuffer(8);
+  const timeView = new DataView(timeBuffer);
+  timeView.setUint32(0, Math.floor(timeStep / 0x100000000));
+  timeView.setUint32(4, timeStep & 0xffffffff);
+
+  const keyBytes = base32Decode(secret);
+  const cryptoKey = await crypto.subtle.importKey(
+    "raw", keyBytes, { name: "HMAC", hash: "SHA-1" }, false, ["sign"]
+  );
+  const hmac = await crypto.subtle.sign("HMAC", cryptoKey, timeBuffer);
+  const hmacBytes = new Uint8Array(hmac);
+  const offset = hmacBytes[hmacBytes.length - 1] & 0x0f;
+  const binary = ((hmacBytes[offset] & 0x7f) << 24) | ((hmacBytes[offset + 1] & 0xff) << 16) | ((hmacBytes[offset + 2] & 0xff) << 8) | (hmacBytes[offset + 3] & 0xff);
+  const code = binary % 1000000;
+  return code.toString().padStart(6, "0");
+}
+
+// Verify TOTP with ±2 min window (±4 windows)
+async function verifyTOTP(secret: string, code: string): Promise<boolean> {
+  const now = Date.now();
+  for (let offset = -4; offset <= 4; offset++) {
+    const testTime = now + offset * 30 * 1000;
+    const expected = await generateTOTP(secret, testTime);
+    if (expected === code) return true;
+  }
+  return false;
+}
+
+// Generate random Base32 secret (32 chars)
+function generateSecret(): string {
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let secret = "";
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  for (let i = 0; i < 32; i++) secret += chars[bytes[i] % 32];
+  return secret;
+}
+
+// Generate backup codes
+function generateBackupCodes(): string[] {
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  const codes: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    let code = "";
+    const bytes = new Uint8Array(8);
+    crypto.getRandomValues(bytes);
+    for (let j = 0; j < 8; j++) code += chars[bytes[j] % chars.length];
+    codes.push(code);
+  }
+  return codes;
+}
+
+// TOTP Setup — generate secret, verify, disable
+app.post('/api/admin/totp-setup', adminAuth, async (c) => {
+  try {
+    const body = await c.req.json();
+    const { action, code } = body;
+    const admin = c.get('admin');
+
+    const adminRow = await c.env.DB.prepare('SELECT * FROM Admin WHERE id = ?').bind(admin.id).first();
+
+    if (action === 'generate') {
+      const secret = generateSecret();
+      const backupCodes = generateBackupCodes();
+      await c.env.DB.prepare('UPDATE Admin SET totpSecret = ?, totpBackupCodes = ? WHERE id = ?')
+        .bind(secret, JSON.stringify(backupCodes), admin.id).run();
+      return c.json({ secret, backupCodes, message: 'Secret generated. Program your Arduino with this secret, then verify with a code.' });
+    }
+
+    if (action === 'verify') {
+      if (!adminRow.totpSecret) return c.json({ error: 'Generate a secret first' }, 400);
+      if (!code) return c.json({ error: 'Code required' }, 400);
+      const valid = await verifyTOTP(adminRow.totpSecret, String(code));
+      if (!valid) return c.json({ error: 'Invalid code' }, 401);
+      await c.env.DB.prepare('UPDATE Admin SET totpEnabled = 1 WHERE id = ?').bind(admin.id).run();
+      return c.json({ ok: true, message: 'TOTP enabled!' });
+    }
+
+    if (action === 'disable') {
+      if (!adminRow.totpEnabled) return c.json({ error: 'TOTP not enabled' }, 400);
+      if (!code) return c.json({ error: 'Current code required' }, 400);
+      const valid = await verifyTOTP(adminRow.totpSecret, String(code));
+      if (!valid) return c.json({ error: 'Invalid code' }, 401);
+      await c.env.DB.prepare('UPDATE Admin SET totpEnabled = 0, totpSecret = NULL, totpBackupCodes = NULL WHERE id = ?').bind(admin.id).run();
+      return c.json({ ok: true, message: 'TOTP disabled' });
+    }
+
+    if (action === 'status') {
+      return c.json({
+        enabled: adminRow.totpEnabled === 1,
+        hasSecret: !!adminRow.totpSecret,
+        backupCodes: adminRow.totpBackupCodes ? JSON.parse(adminRow.totpBackupCodes).length : 0,
+      });
+    }
+
+    return c.json({ error: 'Invalid action' }, 400);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// TOTP status
+app.get('/api/admin/totp-status', adminAuth, async (c) => {
+  try {
+    const admin = c.get('admin');
+    const adminRow = await c.env.DB.prepare('SELECT totpEnabled, totpSecret, totpBackupCodes FROM Admin WHERE id = ?').bind(admin.id).first();
+    return c.json({
+      enabled: adminRow?.totpEnabled === 1,
+      hasSecret: !!adminRow?.totpSecret,
+      backupCodes: adminRow?.totpBackupCodes ? JSON.parse(adminRow.totpBackupCodes).length : 0,
+    });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
