@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { usePathname } from "next/navigation";
+
 import Link from "next/link";
 import Navbar from "@/components/site/Navbar";
 import Footer from "@/components/site/Footer";
@@ -9,8 +9,8 @@ import { DynamicIcon, PlaceholderImage } from "@/components/site/helpers";
 import { ArrowRight, Loader2 } from "lucide-react";
 
 export default function SubCategoryClient() {
-  const pathname = usePathname();
-  const parts = pathname?.split("/").filter(Boolean) || [];
+  
+  const parts = typeof window !== "undefined" ? window.location.pathname.split("/").filter(Boolean) : [];
   const mainId = parts[1] || "";
   const subId = parts[2] || "";
 

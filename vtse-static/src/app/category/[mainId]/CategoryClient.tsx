@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { usePathname } from "next/navigation";
+
 import Link from "next/link";
 import Navbar from "@/components/site/Navbar";
 import Footer from "@/components/site/Footer";
@@ -9,8 +9,8 @@ import { DynamicIcon, PlaceholderImage } from "@/components/site/helpers";
 import { ArrowRight, Loader2, Package } from "lucide-react";
 
 export default function CategoryClient() {
-  const pathname = usePathname();
-  const mainId = pathname?.split("/").filter(Boolean)[1] || "";
+  
+  const mainId = typeof window !== "undefined" ? window.location.pathname.split("/").filter(Boolean)[1] || "" : "";
   const [mainCat, setMainCat] = useState<any>(null);
   const [subs, setSubs] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
@@ -18,7 +18,8 @@ export default function CategoryClient() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!mainId) return;
+    const mainId = typeof window !== "undefined" ? window.location.pathname.split("/").filter(Boolean)[1] || "" : "";
+  if (!mainId) return;
     Promise.all([
       fetchAPI<any[]>("/api/categories").catch(() => []),
       fetchAPI<any[]>("/api/products").catch(() => []),
