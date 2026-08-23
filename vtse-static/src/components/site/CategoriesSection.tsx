@@ -71,7 +71,7 @@ export default function CategoriesSection({
                   transition={{ duration: 0.5, delay: i * 0.15 }}
                 >
                   <Link
-                    href={`/machines/?category=${encodeURIComponent(cat.name)}`}
+                    href={`/category/${cat.id}/`}
                     className="group block bg-white rounded-2xl shadow-sm hover:shadow-xl border border-slate-100 p-6 sm:p-8 transition-all duration-300 h-full"
                   >
                     {cat.image ? (
@@ -108,7 +108,7 @@ export default function CategoriesSection({
                     </p>
 
                     <span className="inline-flex items-center gap-1.5 text-teal-600 font-semibold text-sm group-hover:gap-2.5 transition-all">
-                      View Machines <ArrowRight size={16} />
+                      View Sub-Categories <ArrowRight size={16} />
                     </span>
                   </Link>
                 </motion.div>
