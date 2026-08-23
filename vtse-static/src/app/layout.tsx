@@ -5,6 +5,7 @@ import "./globals.css";
 import Loader from "@/components/site/Loader";
 import ScrollProgress from "@/components/site/ScrollProgress";
 import SmoothScroll from "@/components/site/SmoothScroll";
+ import ReviewPopup from "@/components/site/ReviewPopup";
 import SourceProtection from "@/components/site/SourceProtection";
 import { VTSE } from "@/lib/constants";
 
@@ -119,6 +120,9 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        {/* GA4 Tracking */}
+        <script async src="https://www.googletagmanager.com/gtag/js?id=G-548069783"></script>
+        <script dangerouslySetInnerHTML={{ __html: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-548069783');` }} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -130,6 +134,7 @@ export default function RootLayout({
         <SmoothScroll />
         <SourceProtection />
         <Toaster />
+        <ReviewPopup />
         {children}
       </body>
     </html>

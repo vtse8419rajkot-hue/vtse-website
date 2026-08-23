@@ -933,3 +933,18 @@ function generateBackupCodes(): string[] {
 
 // TOTP status
 
+
+// Submit feedback/review from popup
+app.post("/api/feedback", async (c) => {
+  try {
+    const body = await c.req.json();
+    const id = "rev-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    await c.env.DB.prepare(
+      "INSERT INTO Review (id, customerName, companyName, rating, displayRating, reviewText, email, mobile, city, approved, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    ).bind(id, body.name || "", body.company || "", body.rating || 5, body.rating || 5, body.reviewText || "", "", "", "", 0, body.source || "popup").run();
+    return c.json({ ok: true, id });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
