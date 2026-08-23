@@ -761,13 +761,12 @@ function ProductEditor({
           {/* Media */}
           <section>
             <h3 className="text-xs font-bold text-[#0F2B23] uppercase tracking-wide mb-3">Media</h3>
-            <Field label="Images (comma-separated URLs)" hint="For now, enter one or more image URLs separated by commas">
-              <Input
-                value={imagesInput}
-                onChange={e => setImagesInput(e.target.value)}
-                placeholder="https://example.com/image1.jpg, https://example.com/image2.jpg"
-              />
-            </Field>
+            <ImageUploader
+              images={Array.isArray(form.images) ? form.images : []}
+              onChange={(imgs) => setForm({...form, images: imgs})}
+              label="Product Images (Upload from device or paste URL)"
+              maxImages={15}
+            />
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
               <Field label="YouTube URL (Video 1)"><Input value={form.youtubeUrl || ""} onChange={e => set("youtubeUrl", e.target.value)} placeholder="https://youtube.com/watch?v=..." /></Field>
               <Field label="Video URL (MP4)"><Input value={form.videoUrl || ""} onChange={e => set("videoUrl", e.target.value)} placeholder="https://.../demo.mp4" /></Field>
