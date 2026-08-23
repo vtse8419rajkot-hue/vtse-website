@@ -421,3 +421,39 @@ User reported two issues:
 - **Tech Specs**: Display correctly for both old (array) and new (object) formats.
 - **YouTube URLs**: Video 2-10 stored in `videos` JSON array, displayed as multiple embeds on product page.
 - All test data cleaned up (test product deleted, test video removed from Ribbon Blender).
+
+---
+## Task: Fix "Generate Blog Post" checkbox — blog was never generated
+**Date:** 2026-08-23
+**Agent:** main (z.ai code)
+
+### Task
+User reported: admin checks "Generate Blog Post" checkbox when creating/editing a product, but no blog is actually generated. "blog nathi banto jo an e fix kari de".
+
+### Root Cause
+The `generateBlog` field was being stripped from the API payload (`const { id, generateBlog, ...data } = body;`) but NOTHING actually generated a blog post. The checkbox existed in the UI but had no backend implementation. The old project had a `generateAndSaveBlogFromProduct` function (using ZAI SDK / GLM-4), but this was never ported to the new Hono Worker API architecture.
+
+### Work Log:
+- **Installed z-ai-web-dev-sdk** in `vtse-api/package.json` for AI-powered blog generation (GLM-4-flash).
+- **Added blog generator to `vtse-api/src/index.ts`** (3 helper functions):
+  1. `buildProductContext(p)` — builds a rich text context from product data (name, model, specs, features, etc.)
+  2. `generateLocalBlog(p)` — template-based fallback that generates a professional multi-section blog post (intro, key features, specs, why choose VTSE, applications, warranty, CTA)
+  3. `generateBlogFromProduct(p)` — tries AI (GLM-4-flash with 30s timeout) first, falls back to local template if AI fails or times out. Returns `{ blog, source: 'ai' | 'local' }`
+  4. `generateAndSaveBlog(c, product)` — generates blog content, inserts into Blog table (auto-published, active: 1), returns blog ID
+- **Wired into POST + PUT product handlers**: after product is saved, if `generateBlog === true`, calls `generateAndSaveBlog()`. Returns `_blogGenerated: blogId` in the response so frontend can show a confirmation toast.
+- **Updated frontend `handleSave`** (`AdminDashboard.tsx`): now passes `generateBlog: !!form.generateBlog` in the payload, and shows "Product created + blog generated!" or "Product updated + blog generated!" toast when blog is created.
+
+### Verification (curl + Agent Browser):
+- POST product with `generateBlog: true` → returns `_blogGenerated: "blog-mt5rwaqa"` ✓
+- Blog count increased from 39 → 40 ✓
+- Blog accessible at `/api/blogs/blog-mt5rwaqa` → title, content, tags all populated ✓
+- Blog appears on live `/blog` page listing ✓
+- Blog detail page at `/blog/blog-mt5rwaqa/` renders content correctly ✓
+- Test data cleaned up (product + blog deleted) ✓
+
+### Stage Summary:
+- "Generate Blog Post" checkbox now actually generates a blog when checked.
+- Blog uses AI (GLM-4) when available, falls back to a rich template if AI fails.
+- Blog is auto-published (active: 1) so it appears on `/blog` immediately.
+- Frontend shows a toast confirming blog generation ("Product created + blog generated!").
+- All blog fields populated: title, subtitle, excerpt, content, images (from product), machineName, machineModel, specs, features, tags.

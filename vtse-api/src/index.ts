@@ -95,6 +95,275 @@ function deserializeProduct(row: any): any {
 }
 
 // ═══════════════════════════════════════════════════════════════
+// BLOG GENERATOR — generates a professional blog post from product
+// data. Tries AI (GLM-4 via ZAI SDK) first; falls back to a rich
+// template if AI is unavailable or fails.
+// ═══════════════════════════════════════════════════════════════
+
+interface BlogInput {
+  id?: string;
+  name: string;
+  model?: string;
+  shortDesc?: string;
+  fullDesc?: string;
+  capacity?: string;
+  power?: string;
+  weight?: string;
+  dimensions?: string;
+  warranty?: string;
+  images?: string[];
+  techSpecs?: any[];
+  keyFeatures?: string[];
+  badge?: string;
+}
+
+function buildProductContext(p: BlogInput): string {
+  const lines: string[] = [];
+  lines.push(`Product Name: ${p.name}`);
+  if (p.model) lines.push(`Model: ${p.model}`);
+  if (p.shortDesc) lines.push(`Short Description: ${p.shortDesc}`);
+  if (p.fullDesc) lines.push(`Full Description: ${p.fullDesc.slice(0, 1000)}`);
+  if (p.capacity) lines.push(`Capacity: ${p.capacity}`);
+  if (p.power) lines.push(`Power: ${p.power}`);
+  if (p.weight) lines.push(`Weight: ${p.weight}`);
+  if (p.dimensions) lines.push(`Dimensions: ${p.dimensions}`);
+  if (p.warranty) lines.push(`Warranty: ${p.warranty}`);
+  if (p.badge) lines.push(`Badge: ${p.badge}`);
+  if (Array.isArray(p.keyFeatures) && p.keyFeatures.length > 0) {
+    lines.push(`Key Features: ${p.keyFeatures.filter(Boolean).join(', ')}`);
+  }
+  if (Array.isArray(p.techSpecs) && p.techSpecs.length > 0) {
+    const specLines = p.techSpecs
+      .filter((s) => {
+        if (Array.isArray(s)) return s[0] && s[1];
+        if (s && typeof s === 'object') return s.label && s.value;
+        return false;
+      })
+      .map((s) => {
+        const label = Array.isArray(s) ? s[0] : s.label;
+        const value = Array.isArray(s) ? s[1] : s.value;
+        return `  - ${label}: ${value}`;
+      });
+    if (specLines.length > 0) {
+      lines.push(`Technical Specifications:\n${specLines.join('\n')}`);
+    }
+  }
+  return lines.join('\n');
+}
+
+function generateLocalBlog(p: BlogInput) {
+  const productName = p.name || 'this machine';
+  const model = p.model || '';
+  const capacity = p.capacity || 'varies by configuration';
+  const power = p.power || 'as per specification';
+  const warranty = p.warranty || '1 Year';
+  const features = Array.isArray(p.keyFeatures) ? p.keyFeatures.filter(Boolean) : [];
+
+  const title = `${productName} — The Complete Commercial Solution by VTSE`;
+  const subtitle = model
+    ? `An in-depth look at Model ${model}: features, specifications, and why businesses choose VTSE.`
+    : `An in-depth look at features, specifications, and why businesses choose VTSE.`;
+
+  const excerpt = `Discover the ${productName}${
+    model ? ` (Model ${model})` : ''
+  } — engineered for commercial kitchens and food processing units. ${p.shortDesc || ''}`.trim();
+
+  const sections: string[] = [];
+
+  sections.push(
+    `The ${productName} is a premium commercial-grade machine designed and manufactured by Vishvakarma Techno Steel Equipments (VTSE). Built to meet the demanding needs of restaurants, hotels, catering businesses, and food processing units across India, this machine combines robust engineering with hygienic, food-grade construction.`
+  );
+
+  if (p.shortDesc) sections.push(p.shortDesc);
+
+  if (features.length > 0) {
+    sections.push(`Key Features:\n\n${features.map((f) => `• ${f}`).join('\n')}`);
+  }
+
+  const specs: string[] = [];
+  if (capacity) specs.push(`Capacity: ${capacity}`);
+  if (power) specs.push(`Power: ${power}`);
+  if (p.weight) specs.push(`Weight: ${p.weight}`);
+  if (p.dimensions) specs.push(`Dimensions: ${p.dimensions}`);
+  if (warranty) specs.push(`Warranty: ${warranty}`);
+  if (specs.length > 0) sections.push(`Technical Specifications:\n\n${specs.join('\n')}`);
+
+  if (Array.isArray(p.techSpecs) && p.techSpecs.length > 0) {
+    const validSpecs = p.techSpecs.filter((s) => {
+      if (Array.isArray(s)) return s[0] && s[1];
+      if (s && typeof s === 'object') return s.label && s.value;
+      return false;
+    });
+    if (validSpecs.length > 0) {
+      sections.push(
+        `Additional Specifications:\n\n${validSpecs
+          .map((s) => `• ${Array.isArray(s) ? s[0] : s.label}: ${Array.isArray(s) ? s[1] : s.value}`)
+          .join('\n')}`
+      );
+    }
+  }
+
+  sections.push(
+    `Why Choose VTSE?\n\nWith over 25 years of manufacturing excellence, VTSE has established itself as a trusted name in commercial kitchen and food processing equipment. Every machine is built with SS 304 food-grade stainless steel, ensuring durability, hygiene, and compliance with international safety standards. Our ${productName} is no exception — it is engineered to deliver consistent performance even under heavy daily use.`
+  );
+
+  sections.push(
+    `Ideal Applications:\n\nThe ${productName} is suitable for a wide range of commercial settings, including restaurants, hotels, canteens, bakeries, sweet shops, namkeen factories, and industrial food processing units. Its versatile design accommodates both small-scale and large-scale production needs.`
+  );
+
+  sections.push(
+    `Warranty & After-Sales Support:\n\nEvery ${productName} comes with a ${warranty} manufacturer warranty. VTSE also provides free installation, on-site demo, and lifetime service support across India. Our dedicated service network ensures minimal downtime and maximum productivity for your business.`
+  );
+
+  sections.push(
+    `Get in Touch:\n\nFor pricing, customization requests, or to place an order, contact VTSE at +91 99985 28142 or visit our website. Our team will help you select the right configuration for your business needs.`
+  );
+
+  const content = sections.join('\n\n');
+
+  const tags = [
+    'VTSE',
+    'Commercial Kitchen',
+    productName.split(' ')[0],
+    model || 'Industrial Equipment',
+  ].filter((t, i, arr) => t && arr.indexOf(t) === i).slice(0, 5);
+
+  return {
+    title,
+    subtitle,
+    excerpt,
+    content,
+    tags,
+    features: features.length > 0 ? features : [
+      'SS 304 food-grade stainless steel construction',
+      'Energy-efficient design',
+      'Free installation and demo',
+      `${warranty} manufacturer warranty`,
+      'Lifetime service support',
+    ],
+  };
+}
+
+async function generateBlogFromProduct(p: BlogInput): Promise<{ blog: any; source: 'ai' | 'local' }> {
+  const localBlog = generateLocalBlog(p);
+
+  try {
+    const { default: ZAI } = await import('z-ai-web-dev-sdk');
+    const zai = await ZAI.create();
+
+    const productContext = buildProductContext(p);
+
+    const prompt = `You are a professional blog writer for a commercial kitchen equipment manufacturer named VTSE (Vishvakarma Techno Steel Equipments). Write a high-quality, SEO-optimized blog post about the product below.
+
+Return ONLY a valid JSON object (no markdown, no code fences) with this exact shape:
+{
+  "title": "string — compelling, SEO-friendly, 60-80 chars",
+  "subtitle": "string — one-line summary, 100-150 chars",
+  "excerpt": "string — 2-3 sentence intro for blog listing, 200-300 chars",
+  "content": "string — full blog post, 600-900 words, multiple paragraphs separated by \\n\\n, use 'Section Title:\\n\\n' format for sections",
+  "tags": ["string", "string", "string"],
+  "features": ["string", "string", "string"]
+}
+
+Guidelines:
+- Professional, informative tone (not salesy)
+- Mention VTSE brand naturally
+- Include the product name in title and first paragraph
+- Use the product's real specs (capacity, power, features)
+- End with a soft call-to-action to contact VTSE
+
+Product details:
+${productContext}`;
+
+    const completion: any = await Promise.race([
+      zai.chat.completions.create({
+        model: 'glm-4-flash',
+        messages: [
+          { role: 'system', content: 'Return only valid JSON. No markdown. No code fences.' },
+          { role: 'user', content: prompt },
+        ],
+        temperature: 0.6,
+        max_tokens: 2000,
+        thinking: { type: 'disabled' },
+      } as any),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 30000)),
+    ]);
+
+    const content = completion?.choices?.[0]?.message?.content || '';
+    const jsonMatch = content.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      const parsed = JSON.parse(jsonMatch[0]);
+      if (parsed.title && parsed.content && typeof parsed.title === 'string' && typeof parsed.content === 'string') {
+        return {
+          blog: {
+            title: String(parsed.title).slice(0, 200),
+            subtitle: parsed.subtitle ? String(parsed.subtitle).slice(0, 300) : localBlog.subtitle,
+            excerpt: parsed.excerpt ? String(parsed.excerpt).slice(0, 500) : localBlog.excerpt,
+            content: String(parsed.content),
+            tags: Array.isArray(parsed.tags) ? parsed.tags.filter((t: any) => typeof t === 'string').slice(0, 6) : localBlog.tags,
+            features: Array.isArray(parsed.features) ? parsed.features.filter((f: any) => typeof f === 'string').slice(0, 8) : localBlog.features,
+          },
+          source: 'ai',
+        };
+      }
+    }
+    return { blog: localBlog, source: 'local' };
+  } catch (err) {
+    console.error('AI blog generation failed, using local fallback:', err);
+    return { blog: localBlog, source: 'local' };
+  }
+}
+
+/**
+ * Generate a blog from a product and insert it into the Blog table.
+ * Auto-publishes (active: 1) so it appears on /blog immediately.
+ * Returns the blog ID, or null on failure.
+ */
+async function generateAndSaveBlog(c: any, product: BlogInput): Promise<string | null> {
+  try {
+    const { blog, source } = await generateBlogFromProduct(product);
+
+    const blogId = 'blog-' + Date.now().toString(36);
+    const images = Array.isArray(product.images) ? product.images.filter(Boolean).slice(0, 5) : [];
+    const specs = Array.isArray(product.techSpecs)
+      ? product.techSpecs
+          .filter((s) => {
+            if (Array.isArray(s)) return s[0] && s[1];
+            if (s && typeof s === 'object') return s.label && s.value;
+            return false;
+          })
+          .slice(0, 10)
+      : [];
+
+    await c.env.DB.prepare(
+      `INSERT INTO Blog (id, title, subtitle, excerpt, content, images, machineName, machineModel, specs, features, author, tags, featured, active, viewCount) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      blogId,
+      blog.title,
+      blog.subtitle || '',
+      blog.excerpt || '',
+      blog.content,
+      JSON.stringify(images),
+      product.name || '',
+      product.model || '',
+      JSON.stringify(specs),
+      JSON.stringify(blog.features || []),
+      'VTSE Team',
+      JSON.stringify(blog.tags || []),
+      0,
+      1,
+      0
+    ).run();
+
+    console.log(`Blog generated (${source}): ${blogId} for product ${product.id}`);
+    return blogId;
+  } catch (err) {
+    console.error('generateAndSaveBlog error:', err);
+    return null;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
 // PUBLIC API ROUTES
 // ═══════════════════════════════════════════════════════════════
 
@@ -480,6 +749,15 @@ app.post('/api/admin/products', adminAuth, async (c) => {
     ).bind(...vals).run();
 
     const product = await c.env.DB.prepare('SELECT * FROM Product WHERE id = ?').bind(newId).first();
+
+    // Auto-generate blog if admin checked "Generate Blog Post"
+    if (generateBlog === true) {
+      const blogId = await generateAndSaveBlog(c, deserializeProduct(product));
+      const result = deserializeProduct(product);
+      if (blogId) result._blogGenerated = blogId;
+      return c.json(result);
+    }
+
     return c.json(deserializeProduct(product));
   } catch (e) {
     return c.json({ error: (e as Error).message }, 500);
@@ -529,6 +807,15 @@ app.put('/api/admin/products', adminAuth, async (c) => {
     ).bind(...vals, id).run();
 
     const product = await c.env.DB.prepare('SELECT * FROM Product WHERE id = ?').bind(id).first();
+
+    // Auto-generate blog if admin checked "Generate Blog Post"
+    if (generateBlog === true) {
+      const blogId = await generateAndSaveBlog(c, deserializeProduct(product));
+      const result = deserializeProduct(product);
+      if (blogId) result._blogGenerated = blogId;
+      return c.json(result);
+    }
+
     return c.json(deserializeProduct(product));
   } catch (e) {
     return c.json({ error: (e as Error).message }, 500);

@@ -576,10 +576,10 @@ function ProductEditor({
   const handleSave = async () => {
     if (!form.name?.trim()) { toast("Name is required", "error"); return; }
     setSaving(true);
-    // Strip generateBlog (not a DB column) and build the API payload.
-    // Convert youtubeUrl2..youtubeUrl10 into a single `videos` JSON array
-    // because D1 only has `youtubeUrl` (Video 1) + `videos` (array) columns.
-    const { generateBlog, youtubeUrl2, youtubeUrl3, youtubeUrl4, youtubeUrl5,
+    // Strip youtubeUrl2..10 (frontend-only fields) and convert them into a
+    // single `videos` JSON array (D1 only has `youtubeUrl` + `videos` columns).
+    // Keep `generateBlog` in the payload so the backend can auto-generate a blog.
+    const { youtubeUrl2, youtubeUrl3, youtubeUrl4, youtubeUrl5,
             youtubeUrl6, youtubeUrl7, youtubeUrl8, youtubeUrl9, youtubeUrl10,
             ...formData } = form;
     const extraYouTube = [
@@ -590,14 +590,16 @@ function ProductEditor({
       ...formData,
       images: formData.images || [],
       videos: extraYouTube,
+      generateBlog: !!form.generateBlog,
     };
     try {
+      let result: any;
       if (isNew) {
-        await adminPost("/api/admin/products", payload);
-        toast("Product created");
+        result = await adminPost<any>("/api/admin/products", payload);
+        toast(result?._blogGenerated ? "Product created + blog generated!" : "Product created");
       } else {
-        await adminPut("/api/admin/products", payload);
-        toast("Product updated");
+        result = await adminPut<any>("/api/admin/products", payload);
+        toast(result?._blogGenerated ? "Product updated + blog generated!" : "Product updated");
       }
       onSaved();
     } catch (e: any) {
