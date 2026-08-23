@@ -15,8 +15,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard, Package, FolderTree, FileText, Award, Newspaper,
-  Users, Star, HelpCircle, Phone, Share2, LogOut, Plus, Trash2, Edit,
-  Save, X, Loader2, RefreshCw, Check, Shield, Sparkles, Search, Cpu,
+  Users, Star, HelpCircle, Phone, Share2, LogOut, Plus, Trash2, Edit, Save, X, Loader2, RefreshCw, Check, Shield, Sparkles, Search, Cpu, Calendar
 } from "lucide-react";
 import {
   adminFetch, adminPost, adminPut, adminDelete,
@@ -70,6 +69,7 @@ interface Product {
   featured?: boolean;
   active?: boolean;
   generateBlog?: boolean;
+  relatedIds?: string[];
   [k: string]: any;
 }
 
@@ -352,6 +352,7 @@ function ProductsTab({ toast }: { toast: ToastFn }) {
       <ProductEditor
         product={editing}
         categories={categories}
+        products={products}
         onClose={() => setEditing(null)}
         onSaved={() => { setEditing(null); reload(); }}
         toast={toast}
@@ -468,10 +469,11 @@ function ProductsTab({ toast }: { toast: ToastFn }) {
 // ───────────────────────────────────────────────────────────────
 
 function ProductEditor({
-  product, categories, onClose, onSaved, toast,
+  product, categories, products, onClose, onSaved, toast,
 }: {
   product: Product;
   categories: Category[];
+  products: Product[];
   onClose: () => void;
   onSaved: () => void;
   toast: ToastFn;
@@ -497,6 +499,7 @@ function ProductEditor({
     featured: product.featured ?? false,
     active: product.active ?? true,
     generateBlog: product.generateBlog ?? false,
+    relatedIds: product.relatedIds ?? [],
     techSpecs: product.techSpecs ?? [],
     keyFeatures: product.keyFeatures ?? [],
     images: product.images ?? [],
@@ -506,6 +509,7 @@ function ProductEditor({
   const [hashtagInput, setHashtagInput] = useState("");
   const [imagesInput, setImagesInput] = useState((form.images || []).join(", "));
   const [saving, setSaving] = useState(false);
+  const [relatedSearch, setRelatedSearch] = useState("");
 
   const mainCats = useMemo(() => categories.filter(c => !c.parentCategoryId), [categories]);
   const subCats = useMemo(
@@ -807,6 +811,59 @@ function ProductEditor({
                 <p className="text-[10px] text-slate-500 mt-1">Generates 8 standard FAQs based on product info</p>
               </div>
             </div>
+          </section>
+
+          {/* Related Machines */}
+          <section>
+            <h3 className="text-xs font-bold text-[#0F2B23] uppercase tracking-wide mb-3">Related Machines</h3>
+            {/* Selected related */}
+            {(form.relatedIds || []).length > 0 && (
+              <div className="flex flex-wrap gap-2 mb-3">
+                {(form.relatedIds || []).map(rid => {
+                  const rp = products.find(p => p.id === rid);
+                  if (!rp) return null;
+                  return (
+                    <div key={rid} className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-teal-50 border border-teal-200 text-xs">
+                      <span className="font-medium text-teal-700">{rp.name}</span>
+                      <button type="button" onClick={() => set("relatedIds", (form.relatedIds || []).filter(id => id !== rid))} className="text-red-500 hover:text-red-700"><X size={12} /></button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {/* Search + add */}
+            <div className="flex gap-2">
+              <Input
+                value={relatedSearch}
+                onChange={e => setRelatedSearch(e.target.value)}
+                placeholder="Search machines by name or model..."
+                className="flex-1"
+              />
+            </div>
+            {/* Search results */}
+            {relatedSearch && (
+              <div className="mt-2 max-h-48 overflow-y-auto rounded-lg border border-slate-200 bg-white">
+                {products
+                  .filter(p => p.id !== form.id)
+                  .filter(p => !((form.relatedIds || []).includes(p.id)))
+                  .filter(p => !relatedSearch || (p.name && p.name.toLowerCase().includes(relatedSearch.toLowerCase())) || (p.model && p.model.toLowerCase().includes(relatedSearch.toLowerCase())))
+                  .slice(0, 10)
+                  .map(p => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => { set("relatedIds", [...(form.relatedIds || []), p.id]); setRelatedSearch(""); }}
+                      className="w-full flex items-center justify-between px-3 py-2 hover:bg-teal-50 border-b border-slate-100 text-left"
+                    >
+                      <div>
+                        <div className="text-sm font-medium text-slate-700">{p.name}</div>
+                        <div className="text-[10px] text-slate-400">{p.model}</div>
+                      </div>
+                      <Plus size={14} className="text-teal-600" />
+                    </button>
+                  ))}
+              </div>
+            )}
           </section>
 
           {/* Toggles */}
