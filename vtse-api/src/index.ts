@@ -24,7 +24,36 @@ app.use('*', async (c, next) => {
   c.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
   c.header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   c.header('Access-Control-Allow-Credentials', 'true');
+  c.header('X-Content-Type-Options', 'nosniff');
+  c.header('X-Frame-Options', 'DENY');
+  c.header('X-XSS-Protection', '1; mode=block');
+  c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+  c.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  c.header('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
   if (c.req.method === 'OPTIONS') return c.text('', 204);
+  await next();
+});
+
+// Rate Limiting: 60 req/min
+const rlMap = new Map<string, {c:number; t:number}>();
+app.use('*', async (c, next) => {
+  const ip = c.req.header('cf-connecting-ip') || 'x';
+  const now = Date.now();
+  let e = rlMap.get(ip);
+  if (!e || now > e.t) { e = {c:1, t:now+60000}; rlMap.set(ip, e); } else { e.c++; }
+  if (e.c > 60) return c.json({error:'Too many requests'}, 429);
+  await next();
+});
+
+// Admin login: 5 per 15 min
+const alMap = new Map<string, {c:number; f:number}>();
+app.use('/api/admin/auth', async (c, next) => {
+  if (c.req.method !== 'POST') return next();
+  const ip = c.req.header('cf-connecting-ip') || 'x';
+  const now = Date.now();
+  let e = alMap.get(ip);
+  if (!e || now - e.f > 900000) { e = {c:1, f:now}; alMap.set(ip, e); } else { e.c++; }
+  if (e.c > 5) return c.json({error:'Too many login attempts. Try in 15 minutes.'}, 429);
   await next();
 });
 
