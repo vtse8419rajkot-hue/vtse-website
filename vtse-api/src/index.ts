@@ -437,7 +437,7 @@ app.get('/api/admin/products', adminAuth, async (c) => {
 app.post('/api/admin/products', adminAuth, async (c) => {
   try {
     const body = await c.req.json();
-    const { id, ...data } = body;
+    const { id, generateBlog, ...data } = body;
     const newId = id || 'prod-' + Date.now().toString(36);
     
     // Serialize JSON fields
@@ -469,7 +469,7 @@ app.post('/api/admin/products', adminAuth, async (c) => {
 app.put('/api/admin/products', adminAuth, async (c) => {
   try {
     const body = await c.req.json();
-    const { id, ...data } = body;
+    const { id, generateBlog, ...data } = body;
     if (!id) return c.json({ error: 'ID required' }, 400);
 
     // Serialize JSON fields
@@ -537,7 +537,7 @@ app.post('/api/admin/categories', adminAuth, async (c) => {
 app.put('/api/admin/categories', adminAuth, async (c) => {
   try {
     const body = await c.req.json();
-    const { id, ...data } = body;
+    const { id, generateBlog, ...data } = body;
     if (!id) return c.json({ error: 'ID required' }, 400);
     const setClauses = Object.keys(data).map(k => `"${k}" = ?`).join(', ');
     const vals = Object.values(data);
