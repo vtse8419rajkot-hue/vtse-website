@@ -45,10 +45,21 @@ export default function ProductDetailClient() {
           setProduct(null);
         } else {
           setProduct(p);
-          // Related = same subcategory, excluding self, top 4
-          const rels = (allProducts || [])
-            .filter((rp) => rp.subcategoryId === p.subcategoryId && rp.id !== p.id)
-            .slice(0, 4);
+          // Related = admin-selected relatedIds if present, otherwise fallback to same subcategory
+          const adminRelated = Array.isArray(p.relatedIds) ? p.relatedIds : [];
+          let rels: any[] = [];
+          if (adminRelated.length > 0) {
+            // Preserve the admin's chosen order
+            rels = adminRelated
+              .map((rid: string) => (allProducts || []).find((rp) => rp.id === rid))
+              .filter((rp: any) => rp && rp.id !== p.id)
+              .slice(0, 4);
+          }
+          if (rels.length === 0) {
+            rels = (allProducts || [])
+              .filter((rp) => rp.subcategoryId === p.subcategoryId && rp.id !== p.id)
+              .slice(0, 4);
+          }
           setRelated(rels);
         }
       })

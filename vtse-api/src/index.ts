@@ -72,6 +72,10 @@ function parseBool(val: any): boolean {
 }
 
 function deserializeProduct(row: any): any {
+  // relatedFrom stores comma-separated related product IDs
+  const relatedIds: string[] = row.relatedFrom
+    ? String(row.relatedFrom).split(',').map((s: string) => s.trim()).filter(Boolean)
+    : [];
   return {
     ...row,
     images: parseJSON('images', row.images),
@@ -83,6 +87,10 @@ function deserializeProduct(row: any): any {
     videos: parseJSON('videos', row.videos),
     featured: parseBool(row.featured),
     active: parseBool(row.active),
+    relatedIds,
+    // Never leak raw comma-string fields to the client
+    relatedFrom: undefined,
+    relatedTo: undefined,
   };
 }
 
@@ -437,15 +445,21 @@ app.get('/api/admin/products', adminAuth, async (c) => {
 app.post('/api/admin/products', adminAuth, async (c) => {
   try {
     const body = await c.req.json();
-    const { id, generateBlog, ...data } = body;
+    // Strip non-DB fields and extract relatedIds for separate handling
+    const { id, generateBlog, relatedIds, ...data } = body;
     const newId = id || 'prod-' + Date.now().toString(36);
     
-    // Serialize JSON fields
+    // Serialize JSON fields (D1 only supports primitives)
     const jsonFields = ['images', 'techSpecs', 'keyFeatures', 'seoHashtags', 'additionalCategories', 'faqs', 'videos', 'arImages'];
     jsonFields.forEach(f => {
       if (Array.isArray(data[f])) data[f] = JSON.stringify(data[f]);
     });
-    
+
+    // Store relatedIds as comma-separated string in relatedFrom column
+    if (Array.isArray(relatedIds)) {
+      data.relatedFrom = relatedIds.filter(Boolean).join(',');
+    }
+
     // Convert booleans
     if (typeof data.featured === 'boolean') data.featured = data.featured ? 1 : 0;
     if (typeof data.active === 'boolean') data.active = data.active ? 1 : 0;
@@ -469,18 +483,33 @@ app.post('/api/admin/products', adminAuth, async (c) => {
 app.put('/api/admin/products', adminAuth, async (c) => {
   try {
     const body = await c.req.json();
-    const { id, generateBlog, ...data } = body;
+    // Strip non-DB fields and extract relatedIds for separate handling
+    const { id, generateBlog, relatedIds, ...data } = body;
     if (!id) return c.json({ error: 'ID required' }, 400);
 
-    // Serialize JSON fields
+    // Serialize JSON fields (D1 only supports primitives)
     const jsonFields = ['images', 'techSpecs', 'keyFeatures', 'seoHashtags', 'additionalCategories', 'faqs', 'videos', 'arImages'];
     jsonFields.forEach(f => {
       if (Array.isArray(data[f])) data[f] = JSON.stringify(data[f]);
     });
+
+    // Store relatedIds as comma-separated string in relatedFrom column.
+    // Only touch relatedFrom when relatedIds is an array (allows clearing with []).
+    if (Array.isArray(relatedIds)) {
+      data.relatedFrom = relatedIds.filter(Boolean).join(',');
+    }
+
     if (typeof data.featured === 'boolean') data.featured = data.featured ? 1 : 0;
     if (typeof data.active === 'boolean') data.active = data.active ? 1 : 0;
 
-    const setClauses = Object.keys(data).map(k => `"${k}" = ?`).join(', ');
+    const dataKeys = Object.keys(data);
+    if (dataKeys.length === 0) {
+      // Nothing to update (only relatedIds sent but it was undefined)
+      const product = await c.env.DB.prepare('SELECT * FROM Product WHERE id = ?').bind(id).first();
+      return c.json(deserializeProduct(product));
+    }
+
+    const setClauses = dataKeys.map(k => `"${k}" = ?`).join(', ');
     const vals = Object.values(data);
 
     await c.env.DB.prepare(

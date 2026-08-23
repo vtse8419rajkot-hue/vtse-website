@@ -348,3 +348,36 @@ Next Actions for Other Agents:
 - Rebuild + redeploy vtse-static to Cloudflare Pages (`npm run build` → deploy `out/`) so the new AdminDashboard becomes live at /admin
 - Consider adding a "Generate Blog Post" server-side hook (when ProductEditor's `generateBlog` checkbox is true) — currently the checkbox is stored in the product payload but no blog is actually generated. The future-scope "auto-blog-generation" task documented in worklog notes (Task ID: future-features-note) covers this
 - The ProductEditor's `images` field is currently comma-separated URLs — could be upgraded to use the ImageUploader component (which exists at /home/z/my-project/src/components/admin/ImageUploader.tsx in the main project) once ported to vtse-static
+
+---
+## Task: Fix "Related Machines" D1_TYPE_ERROR + admin search functionality
+**Date:** 2026-08-23
+**Agent:** main (z.ai code)
+
+### Task
+User reported `D1_TYPE_ERROR: Type 'object' not supported for value 'mswyc4ly3rtsk6qu,mswu15cphqqkll0s,mswvmj6ehlnmk0ho'` when saving a product with related machines in the admin ProductEditor. The "Related Machines" search UI existed but saving failed because `relatedIds` (an array) was passed directly to D1 which only supports primitives.
+
+### Work Log:
+- **Backend fix (`vtse-api/src/index.ts`)**:
+  - `deserializeProduct()`: parse `relatedFrom` (comma-separated TEXT column) into `relatedIds` array; strip raw `relatedFrom`/`relatedTo` from API responses
+  - POST `/api/admin/products`: destructure `relatedIds` out of payload, store as comma-string in `relatedFrom` column
+  - PUT `/api/admin/products`: same; only touches `relatedFrom` when `relatedIds` is an array (allows clearing with `[]`)
+- **Critical bug fix (`vtse-static/src/lib/admin-api.ts`)**: `API_URL` was pointing to old/wrong worker `vtserjt-netizen.workers.dev` instead of the live `vtse-rjt.workers.dev` — admin panel had been hitting a stale API. Fixed URL + improved error messages on PUT/DELETE.
+- **Frontend fix (`ProductDetailClient.tsx`)**: Related products now use admin-selected `relatedIds` (preserving order), falling back to same-subcategory when none selected.
+- **`_worker.js` rebuild**: Previous worker was lost (manually created after each build, not in git). Recreated in `public/_worker.js` so it persists across builds. Fixed clean-URL leak — `env.ASSETS.fetch()` returns 308 redirects that exposed the internal `__any__` path. New worker follows internal redirects and strips Location headers so the browser keeps the original URL.
+- Deployed API (`vtse-api`) and static site (`vtse-static`) to Cloudflare.
+
+### Verification (Agent Browser + curl):
+- Admin GET `/api/admin/products` → 143 products, each with `relatedIds: []` array, no raw `relatedFrom`/`relatedTo` leaked ✓
+- Admin PUT with `relatedIds: ["id1","id2"]` → 200 OK (no D1_TYPE_ERROR), data persists ✓
+- Admin PUT with `relatedIds: []` → clears related machines ✓
+- Public `/product/<slug>/` → URL preserved (no `__any__`), "Related Machines" section shows the 2 admin-selected products ✓
+- Admin ProductEditor → "RELATED MACHINES" section visible with green pills + search input + no errors ✓
+- `/admin` without cookie → 302 redirect (protection works) ✓
+
+### Stage Summary:
+- D1_TYPE_ERROR completely resolved — `relatedIds` array is now serialized to comma-string in `relatedFrom` column and deserialized back to array on read.
+- Admin panel now talks to the CORRECT API URL (was hitting a dead worker before).
+- Product detail pages display admin-selected related machines instead of auto-derived same-subcategory products.
+- `_worker.js` now lives in `public/` so it survives rebuilds; clean-URL enforcement no longer leaks `__any__` paths.
+- All 143 existing products load with `relatedIds: []`; admins can now search + add related machines per product without errors.

@@ -1,4 +1,4 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://vtse-api.vtserjt-netizen.workers.dev";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://vtse-api.vtse-rjt.workers.dev";
 
 export function getToken() {
   return typeof window !== "undefined" ? localStorage.getItem("vtse_admin_token") : null;
@@ -34,7 +34,10 @@ export async function adminPut<T>(path: string, body: any): Promise<T> {
     headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`Failed`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || `Failed`);
+  }
   return res.json();
 }
 
@@ -44,7 +47,10 @@ export async function adminDelete<T>(path: string): Promise<T> {
     method: "DELETE",
     headers: { "Authorization": `Bearer ${token}` },
   });
-  if (!res.ok) throw new Error(`Failed`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || `Failed`);
+  }
   return res.json();
 }
 
