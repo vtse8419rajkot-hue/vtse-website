@@ -56,6 +56,8 @@ export default function AdminLoginModal({ open, onClose }: { open: boolean; onCl
         return;
       }
       localStorage.setItem("vtse_admin_token", data.token);
+      // Set access cookie so _worker.js allows /admin/ access
+      document.cookie = "vtse_admin_access=1; path=/; max-age=86400; SameSite=Strict";
       toast.success("Welcome to VTSE Admin Dashboard!");
       onClose();
       window.location.href = "/admin/";
@@ -84,6 +86,8 @@ export default function AdminLoginModal({ open, onClose }: { open: boolean; onCl
         return;
       }
       localStorage.setItem("vtse_admin_token", data.token);
+      // Set access cookie so _worker.js allows /admin/ access
+      document.cookie = "vtse_admin_access=1; path=/; max-age=86400; SameSite=Strict";
       toast.success("Welcome to VTSE Admin Dashboard!");
       onClose();
       window.location.href = "/admin/";
