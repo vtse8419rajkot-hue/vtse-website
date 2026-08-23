@@ -381,3 +381,43 @@ User reported `D1_TYPE_ERROR: Type 'object' not supported for value 'mswyc4ly3rt
 - Product detail pages display admin-selected related machines instead of auto-derived same-subcategory products.
 - `_worker.js` now lives in `public/` so it survives rebuilds; clean-URL enforcement no longer leaks `__any__` paths.
 - All 143 existing products load with `relatedIds: []`; admins can now search + add related machines per product without errors.
+
+---
+## Task: Fix "Edit not saving" + "Tech Specs not showing on product page"
+**Date:** 2026-08-23
+**Agent:** main (z.ai code)
+
+### Task
+User reported two issues:
+1. Editing a product in admin doesn't save ("edit nathi thatu")
+2. Tech Specs added from admin don't show on the product page ("Tech Specs show nathi kartu")
+
+### Root Causes Found (3 bugs):
+1. **`id` missing from form state** → PUT returns 400 "ID required". The ProductEditor's `useState` didn't include `id: product.id`, so the PUT payload had no `id` field. THIS was the real "edit not working" bug.
+2. **`youtubeUrl2`-`youtubeUrl10` not D1 columns** → When admin fills multiple YouTube URLs and saves, PUT returns 500 "D1_ERROR: no such column: youtubeUrl2". The admin form had 10 separate YouTube fields but D1 only has `youtubeUrl` (Video 1) + `videos` (JSON array).
+3. **Tech Specs format mismatch** → 142 existing products use `[label, value]` arrays (old seed format). Admin form creates `{label, value}` objects. Product page rendered with `s[0]`/`s[1]` (array-only), so object-format specs didn't display.
+
+### Work Log:
+- **Fix 1: `id` in form state** (`AdminDashboard.tsx`): Added `id: product.id` to the `useState` initialization so the PUT payload includes the product ID.
+- **Fix 2: YouTube URL conversion** (`AdminDashboard.tsx`):
+  - `handleSave`: destructures `youtubeUrl2`-`youtubeUrl10` out of the form, combines them into a `videos: string[]` array, sends only `videos` to the API.
+  - `useState`: splits `product.videos` array back into `youtubeUrl2`-`youtubeUrl10` for editing.
+- **Fix 2b: Backend safety net** (`vtse-api/src/index.ts`): POST + PUT handlers now strip `youtubeUrl2`-`youtubeUrl10` from the body (defense-in-depth for cached old JS).
+- **Fix 3: Tech Specs normalization**:
+  - `ProductDetailClient.tsx`: `techSpecs` now normalized to `{label, value}` objects regardless of input format (array `[label, value]` or object `{label, value}`). Rendering uses `s.label`/`s.value`.
+  - `AdminDashboard.tsx`: When loading a product for editing, `techSpecs` arrays are converted to objects for the form.
+- Also added `faqs: product.faqs ?? []` to the form state (was missing — FAQs would be lost on edit if not auto-generated).
+
+### Verification (Agent Browser + curl):
+- Admin edit with YouTube URL Video 2 filled → modal closed, `videos: ['https://youtu.be/editVerify2']` persisted ✓
+- PUT no longer returns 400 "ID required" ✓
+- PUT no longer returns 500 "no such column: youtubeUrl2" ✓
+- Test product with `{label, value}` techSpecs → 3 specs displayed on product page ✓
+- Old product with `[label, value]` techSpecs → 7 specs still display correctly ✓
+- Admin form correctly shows old product's array-format techSpecs as editable label/value pairs ✓
+
+### Stage Summary:
+- **Edit save**: 100% working now (was broken by missing `id` + youtubeUrl2-10 columns).
+- **Tech Specs**: Display correctly for both old (array) and new (object) formats.
+- **YouTube URLs**: Video 2-10 stored in `videos` JSON array, displayed as multiple embeds on product page.
+- All test data cleaned up (test product deleted, test video removed from Ribbon Blender).

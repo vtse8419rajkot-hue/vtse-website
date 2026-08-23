@@ -113,10 +113,22 @@ export default function ProductDetailClient() {
 
   // Quote form state — local component below
   const images = Array.isArray(product.images) ? product.images : [];
-  const techSpecs = Array.isArray(product.techSpecs) ? product.techSpecs : [];
-  const keyFeatures = Array.isArray(product.keyFeatures) ? product.keyFeatures : [];
+  // Normalize techSpecs: accept both [label, value] arrays (old seed format)
+  // and {label, value} objects (admin form format). Always render as {label, value}.
+  const techSpecs = (Array.isArray(product.techSpecs) ? product.techSpecs : [])
+    .map((s: any) => {
+      if (Array.isArray(s)) return { label: s[0], value: s[1] };
+      if (s && typeof s === "object") return { label: s.label, value: s.value };
+      return null;
+    })
+    .filter((s: any) => s && s.label && s.value);
+  const keyFeatures = Array.isArray(product.keyFeatures)
+    ? product.keyFeatures.filter((f: any) => typeof f === "string" && f.trim())
+    : [];
   const seoHashtags = Array.isArray(product.seoHashtags) ? product.seoHashtags : [];
-  const faqs = Array.isArray(product.faqs) ? product.faqs : [];
+  const faqs = Array.isArray(product.faqs)
+    ? product.faqs.filter((f: any) => f && f.q && f.a)
+    : [];
 
   // Videos
   const videoList: string[] = Array.isArray(product.videos)
@@ -212,10 +224,10 @@ export default function ProductDetailClient() {
             <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-sm">
               <h2 className="font-bold text-slate-900 mb-3 text-sm uppercase tracking-wide text-teal-600">Technical Specifications</h2>
               <div className="rounded-xl border border-slate-200 overflow-hidden">
-                {techSpecs.filter((s: any) => Array.isArray(s) && s[0] && s[1]).map((s: any, i: number) => (
+                {techSpecs.map((s: any, i: number) => (
                   <div key={i} className={`flex ${i % 2 === 0 ? "bg-slate-50" : "bg-white"}`}>
-                    <div className="w-1/2 px-4 py-2.5 text-sm font-medium text-slate-700">{s[0]}</div>
-                    <div className="w-1/2 px-4 py-2.5 text-sm text-slate-600">{s[1]}</div>
+                    <div className="w-1/2 px-4 py-2.5 text-sm font-medium text-slate-700">{s.label}</div>
+                    <div className="w-1/2 px-4 py-2.5 text-sm text-slate-600">{s.value}</div>
                   </div>
                 ))}
               </div>

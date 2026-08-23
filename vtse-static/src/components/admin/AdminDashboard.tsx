@@ -479,7 +479,11 @@ function ProductEditor({
   toast: ToastFn;
 }) {
   const isNew = !product.id;
+  // Split the saved `videos` array back into youtubeUrl2..youtubeUrl10 fields
+  // for the form (they're recombined into `videos` on save).
+  const savedVideos: string[] = Array.isArray(product.videos) ? product.videos : [];
   const [form, setForm] = useState<Product>({
+    id: product.id,  // CRITICAL: must be in form state so PUT payload includes it
     name: product.name ?? "",
     model: product.model ?? "",
     shortDesc: product.shortDesc ?? "",
@@ -500,11 +504,26 @@ function ProductEditor({
     active: product.active ?? true,
     generateBlog: product.generateBlog ?? false,
     relatedIds: product.relatedIds ?? [],
-    techSpecs: product.techSpecs ?? [],
+    // Normalize techSpecs: old products use [label, value] arrays, admin form
+    // uses {label, value} objects. Convert arrays → objects for editing.
+    techSpecs: (product.techSpecs || []).map((s: any) =>
+      Array.isArray(s) ? { label: s[0] ?? "", value: s[1] ?? "" } : s
+    ),
     keyFeatures: product.keyFeatures ?? [],
+    faqs: product.faqs ?? [],
     images: product.images ?? [],
     youtubeUrl: product.youtubeUrl ?? "",
     videoUrl: product.videoUrl ?? "",
+    // Restore youtubeUrl2..10 from the saved `videos` array
+    youtubeUrl2: savedVideos[0] ?? "",
+    youtubeUrl3: savedVideos[1] ?? "",
+    youtubeUrl4: savedVideos[2] ?? "",
+    youtubeUrl5: savedVideos[3] ?? "",
+    youtubeUrl6: savedVideos[4] ?? "",
+    youtubeUrl7: savedVideos[5] ?? "",
+    youtubeUrl8: savedVideos[6] ?? "",
+    youtubeUrl9: savedVideos[7] ?? "",
+    youtubeUrl10: savedVideos[8] ?? "",
   });
   const [hashtagInput, setHashtagInput] = useState("");
   const [imagesInput, setImagesInput] = useState((form.images || []).join(", "));
@@ -557,8 +576,21 @@ function ProductEditor({
   const handleSave = async () => {
     if (!form.name?.trim()) { toast("Name is required", "error"); return; }
     setSaving(true);
-    const { generateBlog, ...formData } = form;
-    const payload: Product = { ...formData, images: formData.images || [] };
+    // Strip generateBlog (not a DB column) and build the API payload.
+    // Convert youtubeUrl2..youtubeUrl10 into a single `videos` JSON array
+    // because D1 only has `youtubeUrl` (Video 1) + `videos` (array) columns.
+    const { generateBlog, youtubeUrl2, youtubeUrl3, youtubeUrl4, youtubeUrl5,
+            youtubeUrl6, youtubeUrl7, youtubeUrl8, youtubeUrl9, youtubeUrl10,
+            ...formData } = form;
+    const extraYouTube = [
+      youtubeUrl2, youtubeUrl3, youtubeUrl4, youtubeUrl5,
+      youtubeUrl6, youtubeUrl7, youtubeUrl8, youtubeUrl9, youtubeUrl10,
+    ].filter((u): u is string => typeof u === "string" && u.trim());
+    const payload: Product = {
+      ...formData,
+      images: formData.images || [],
+      videos: extraYouTube,
+    };
     try {
       if (isNew) {
         await adminPost("/api/admin/products", payload);

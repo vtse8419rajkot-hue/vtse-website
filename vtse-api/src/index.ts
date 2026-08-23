@@ -445,8 +445,14 @@ app.get('/api/admin/products', adminAuth, async (c) => {
 app.post('/api/admin/products', adminAuth, async (c) => {
   try {
     const body = await c.req.json();
-    // Strip non-DB fields and extract relatedIds for separate handling
-    const { id, generateBlog, relatedIds, ...data } = body;
+    // Strip non-DB fields: generateBlog (UI-only), relatedIds (stored in relatedFrom),
+    // youtubeUrl2..10 (frontend-only fields; the `videos` JSON array is used instead)
+    const {
+      id, generateBlog, relatedIds,
+      youtubeUrl2, youtubeUrl3, youtubeUrl4, youtubeUrl5,
+      youtubeUrl6, youtubeUrl7, youtubeUrl8, youtubeUrl9, youtubeUrl10,
+      ...data
+    } = body;
     const newId = id || 'prod-' + Date.now().toString(36);
     
     // Serialize JSON fields (D1 only supports primitives)
@@ -483,8 +489,14 @@ app.post('/api/admin/products', adminAuth, async (c) => {
 app.put('/api/admin/products', adminAuth, async (c) => {
   try {
     const body = await c.req.json();
-    // Strip non-DB fields and extract relatedIds for separate handling
-    const { id, generateBlog, relatedIds, ...data } = body;
+    // Strip non-DB fields: generateBlog (UI-only), relatedIds (stored in relatedFrom),
+    // youtubeUrl2..10 (frontend-only fields; the `videos` JSON array is used instead)
+    const {
+      id, generateBlog, relatedIds,
+      youtubeUrl2, youtubeUrl3, youtubeUrl4, youtubeUrl5,
+      youtubeUrl6, youtubeUrl7, youtubeUrl8, youtubeUrl9, youtubeUrl10,
+      ...data
+    } = body;
     if (!id) return c.json({ error: 'ID required' }, 400);
 
     // Serialize JSON fields (D1 only supports primitives)
