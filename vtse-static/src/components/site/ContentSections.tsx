@@ -1,9 +1,9 @@
 "use client";
+import Link from "next/link";
 
 import { motion } from "framer-motion";
 import { ShieldCheck, Truck, Wrench, Zap, Award, Heart, Leaf, Factory, Settings, Star, MessageCircle, Cpu, ArrowRight } from "lucide-react";
 import { Stars } from "./helpers";
-import Link from "next/link";
 
 export function TrustBadges({ content = {} as any }) {
   const TRUST_BADGES = [
@@ -289,6 +289,13 @@ export function ClientsSection({ clients, content = {} as any }: { clients: any[
             </motion.div>
           ))}
         </div>
+        {clients.length > 0 && (
+          <div className="text-center mt-8">
+            <Link href="/clients/" className="inline-flex items-center gap-1.5 text-teal-700 font-semibold text-sm hover:gap-2.5 transition-all">
+              View all clients →
+            </Link>
+          </div>
+        )}
       </div>
     </section>
   );
@@ -341,6 +348,13 @@ export function TestimonialsSection({ reviews, content = {} as any }: { reviews:
             );
           })}
         </div>
+        {(reviews || []).length > 0 && (
+          <div className="text-center mt-8">
+            <Link href="/reviews/" className="inline-flex items-center gap-1.5 text-teal-700 font-semibold text-sm hover:gap-2.5 transition-all">
+              View all reviews →
+            </Link>
+          </div>
+        )}
       </div>
     </section>
   );
