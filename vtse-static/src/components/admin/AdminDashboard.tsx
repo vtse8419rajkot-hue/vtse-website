@@ -520,11 +520,12 @@ function ProductEditor({
 
   // SEO hashtags (auto-add #)
   const addHashtag = () => {
-    const t = hashtagInput.trim().replace(/^#/, "");
-    if (!t) return;
-    if (!(form.seoHashtags || []).includes(t)) {
-      set("seoHashtags", [...(form.seoHashtags || []), t]);
-    }
+    // Split by spaces or commas, handle multiple tags at once
+    const tags = hashtagInput.trim().split(/[\s,]+/).filter(Boolean).map(t => t.replace(/^#/, ""));
+    if (tags.length === 0) return;
+    const existing = form.seoHashtags || [];
+    const newTags = tags.filter(t => !existing.includes(t));
+    set("seoHashtags", [...existing, ...newTags]);
     setHashtagInput("");
   };
   const removeHashtag = (t: string) =>
@@ -552,7 +553,8 @@ function ProductEditor({
   const handleSave = async () => {
     if (!form.name?.trim()) { toast("Name is required", "error"); return; }
     setSaving(true);
-    const payload: Product = { ...form, images: form.images || [] };
+    const { generateBlog, ...formData } = form;
+    const payload: Product = { ...formData, images: formData.images || [] };
     try {
       if (isNew) {
         await adminPost("/api/admin/products", payload);
