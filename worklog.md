@@ -457,3 +457,96 @@ The `generateBlog` field was being stripped from the API payload (`const { id, g
 - Blog is auto-published (active: 1) so it appears on `/blog` immediately.
 - Frontend shows a toast confirming blog generation ("Product created + blog generated!").
 - All blog fields populated: title, subtitle, excerpt, content, images (from product), machineName, machineModel, specs, features, tags.
+
+---
+## Task restore-final-3: Restore ALL VTSE features (3rd re-implementation)
+**Date:** 2026-09-12
+**Agent:** main
+**Task ID:** restore-final-3
+
+### Context
+External git commits had reverted all uncommitted changes AGAIN. Only the GA4 ID `G-PDBC44T9ZP` (in `layout.tsx`) survived. This was the third pass at re-implementing the full feature set, with an emphasis on committing the actual `.tsx` files (previous attempts had only committed screenshots).
+
+### Changes Made (13 features, 10 files committed)
+
+1. **Navbar company name** (`src/components/site/Navbar.tsx`): "Vishvakarma Techno Steel" → "Vishvakarma Techno Steel Equipments".
+2. **Footer rewrite** (`src/components/site/Footer.tsx`):
+   - Added `API_URL` constant pointing at the Cloudflare Worker API.
+   - 3 independent states: `footerContacts`, `socialLinksState`, `siteContent`.
+   - 3 `useEffect` hooks with `cancelled` flags that auto-fetch `/api/footer-contacts`, `/api/social-links`, `/api/content` when the respective prop is empty.
+   - Aliased `siteContent` as `c`; uses `c.footerEmail`, `c.footerPhone`, `c.footerAddress`, `c.footerHours`, `c.footerDescription`.
+   - Replaced hardcoded `Vishvakarma Techno Steel` with `{VTSE.name}` (full name).
+3. **`helpers.tsx`** — added `getBadgeClass(badge?)` returning Tailwind class strings per badge variant (purple→indigo gradient for Upcoming, green for New, amber gradient for Premium, slate for Heavy Duty, etc.) plus a `getProductImageUrl(p)` helper.
+4. **ProductCard** (`src/components/site/ProductCard.tsx`): imports `getBadgeClass`; badge now uses `getBadgeClass(p.badge)` and is suppressed when `p.badge === "None"`.
+5. **AdminDashboard — 3-level category select** (`src/components/admin/AdminDashboard.tsx`): added `subSubCategoryId?: string` to the `Product` interface, initialized it in the form state, changed the Categories section grid from 2→3 columns and added a "Sub-Sub Category" select that filters `categories.filter(c => c.parentCategoryId === form.subcategoryId)`.
+6. **AdminDashboard — Bulk paste**:
+   - Imported `ClipboardPaste` from lucide-react.
+   - Added states: `showBulkSpecs`, `bulkSpecsText`, `showBulkFeatures`, `bulkFeaturesText`.
+   - `applyBulkSpecs()`: parses multi-line input, splits on `:`, `–`, `—`, `-`, or tab via regex `^(.+?)\s*[:\u2013\u2014\-\t]\s*(.+)$`, merges with existing (dedupe by label, case-insensitive), shows toast with count.
+   - `applyBulkFeatures()`: one feature per line, dedupe case-insensitively.
+   - Added amber "Bulk Paste" buttons next to "Add Spec" / "Add Feature"; when toggled, shows a textarea with format hint and "Add All Specs"/"Add All Features" + "Cancel" buttons.
+7. **AdminDashboard — BADGES**: added `"Upcoming"` to the `BADGES` constant.
+8. **AdminDashboard — CategoryEditor hierarchical parent dropdown**: replaced the flat main-categories-only dropdown with a 3-level tree using an IIFE that walks `mainCats → subs → subsubs`, rendering options with `↳` / `    ↳` indentation prefixes.
+9. **AdminDashboard — CategoriesTab 3-level tree view**: removed the flat grid + unused `parentName` helper; replaced with a hierarchical tree using a `getChildren(parentId)` filter and a new `CategoryRow` component (teal bg for MAIN, slate for SUB, amber for SUB-SUB, indented per level). Includes an orphaned-categories fallback at the end.
+10. **AdminDashboard — GenericListTab edit + image support**:
+    - `GenericTabConfig.listColumns` now supports `isImage?: boolean`.
+    - `GenericTabConfig.formFields` now supports `type?: "image"`.
+    - Added `editingId` state + `startEdit(item)` + `cancelForm()` + `handleSave()` that uses `adminPut` for edits and `adminPost` for new entries.
+    - Form renders `<ImageUploader maxImages={1}>` for `type:"image"` fields.
+    - List cards render a logo thumbnail (first `isImage` column) and an Edit button next to Delete.
+    - Title uses the first non-image list column (so clients cards show `companyName`, not the logo URL).
+11. **AdminDashboard — clients config**: added `logo` column to `listColumns` (with `isImage: true`) and `logo` to `formFields` (with `type: "image"`).
+12. **ProductDetailClient** (`src/app/product/[slug]/ProductDetailClient.tsx`): both `.slice(0, 4)` calls for related products changed to `.slice(0, 8)`.
+13. **SubSubCategoryClient page (3rd-level route)** — NEW files:
+    - `src/app/category/[mainId]/[subId]/[subSubId]/page.tsx` (with `generateStaticParams` returning `__any__` placeholders).
+    - `src/app/category/[mainId]/[subId]/[subSubId]/SubSubCategoryClient.tsx`: extracts `mainId`/`subId`/`subSubId` from `window.location.pathname`, fetches `/api/categories` and `/api/products/list` (with `.catch()` fallback to `/api/products`), shows breadcrumb + sibling sub-sub tabs + products filtered by `subSubCategoryId` OR `additionalCategories`. Uses `getProductImageUrl(p)` + `getBadgeClass(p.badge)`.
+14. **SubCategoryClient** (`src/app/category/[mainId]/[subId]/SubCategoryClient.tsx`): added `subSubs` state (categories whose `parentCategoryId === subId`), renders sub-sub category cards with machine counts above the products grid; uses `/api/products/list` with fallback; uses `getProductImageUrl` + `getBadgeClass`; product filter now includes `additionalCategories`.
+15. **`public/_worker.js`**: extended the category rewrite branch from 2 levels to 3 — `parts.length === 1` → main, `=== 2` → sub, `>= 3` → `/category/__any__/__any__/__any__/`.
+
+### Build
+`npm run build` succeeded:
+```
+✓ Compiled successfully in 9.1s
+✓ Generating static pages using 1 worker (13/13) in 369.6ms
+Route (app):
+  ● /category/[mainId]
+  ● /category/[mainId]/[subId]
+  ● /category/[mainId]/[subId]/[subSubId]   ← new 3rd-level route
+  ● /product/[slug]
+  ● /blog/[id]
+  ○ /, /admin, /blog, /clients, /machines, /reviews
+```
+
+### Verification Grep Counts
+| Check | Count | File |
+|-------|-------|------|
+| `siteContent` | 3 | Footer.tsx |
+| `Vishvakarma Techno Steel Equipments` | 1 | Navbar.tsx |
+| `subSubCategoryId` | 3 | AdminDashboard.tsx |
+| `ClipboardPaste` | 3 | AdminDashboard.tsx |
+| `editingId` | 7 | AdminDashboard.tsx |
+| `isImage` | 6 | AdminDashboard.tsx |
+| `Upcoming` | 1 | AdminDashboard.tsx |
+| `getBadgeClass` | 1 | helpers.tsx |
+| `slice(0, 8)` | 2 | ProductDetailClient.tsx |
+| SubSubCategoryClient.tsx | EXISTS | category/[mainId]/[subId]/[subSubId]/ |
+
+### Commit
+`git commit b5d59e9` — 10 files changed, 1077 insertions(+), 187 deletions(-).
+
+`git show HEAD --stat` confirms the commit contains the actual `.tsx` / `.ts` / `_worker.js` source files (not just screenshots):
+- `vtse-static/public/_worker.js`
+- `vtse-static/src/components/site/Footer.tsx`
+- `vtse-static/src/components/site/Navbar.tsx`
+- `vtse-static/src/components/site/ProductCard.tsx`
+- `vtse-static/src/components/site/helpers.tsx`
+- `vtse-static/src/components/admin/AdminDashboard.tsx` (570 line diff)
+- `vtse-static/src/app/product/[slug]/ProductDetailClient.tsx`
+- `vtse-static/src/app/category/[mainId]/[subId]/SubCategoryClient.tsx`
+- `vtse-static/src/app/category/[mainId]/[subId]/[subSubId]/page.tsx` (NEW)
+- `vtse-static/src/app/category/[mainId]/[subId]/[subSubId]/SubSubCategoryClient.tsx` (NEW)
+
+### Notes
+- Files that were listed in the spec's `git add` block but had no changes (`layout.tsx`, `Hero.tsx`, `ProductsSection.tsx`, `app/page.tsx`, `machines/page.tsx`, `lib/api.ts`, `ProductGallery.tsx`, `CategoryClient.tsx`) were `git add`-ed without error but produced no diff — the GA4 ID change in `layout.tsx` from the previous external commit `f86803b` was already preserved in `HEAD`.
+- Used `fetchAPI("/api/products/list").catch(() => fetchAPI("/api/products"))` pattern in the new sub-sub and updated sub clients so the page works whether or not the `/list` endpoint exists on the Worker.
+- ImageUploader is reused (1-image limit) for the new client-logo form field; the collapsed URL string is sent to the backend (matching the existing single-URL storage shape).
