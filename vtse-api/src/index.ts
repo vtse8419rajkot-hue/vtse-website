@@ -34,14 +34,16 @@ app.use('*', async (c, next) => {
   await next();
 });
 
-// Rate Limiting: 60 req/min
+// Rate Limiting: 500 req/min (generous — frontend pages make multiple parallel
+// API calls: products list, categories, content, footer-contacts, social-links,
+// product detail, product images, etc.)
 const rlMap = new Map<string, {c:number; t:number}>();
 app.use('*', async (c, next) => {
   const ip = c.req.header('cf-connecting-ip') || 'x';
   const now = Date.now();
   let e = rlMap.get(ip);
   if (!e || now > e.t) { e = {c:1, t:now+60000}; rlMap.set(ip, e); } else { e.c++; }
-  if (e.c > 60) return c.json({error:'Too many requests'}, 429);
+  if (e.c > 500) return c.json({error:'Too many requests'}, 429);
   await next();
 });
 
