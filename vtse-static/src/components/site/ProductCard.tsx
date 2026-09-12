@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ShoppingCart, Eye, CheckCircle2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { VTSE } from "@/lib/constants";
-import { PlaceholderImage, Stars } from "./helpers";
+import { PlaceholderImage, Stars, getBadgeClass } from "./helpers";
 import { createSlug } from "@/lib/api";
 
 export interface ProductCardData {
@@ -51,8 +51,8 @@ export default function ProductCard({ p, index = 0 }: { p: ProductCardData; inde
             <PlaceholderImage color={p.color || "teal"} model={p.model} name={p.name} icon={p.icon} />
           )}
         </div>
-        {p.badge && (
-          <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-amber-500 text-white text-[10px] font-bold uppercase tracking-wide shadow-md">
+        {p.badge && p.badge !== "None" && (
+          <span className={`absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide shadow-md ${getBadgeClass(p.badge)}`}>
             {p.badge}
           </span>
         )}

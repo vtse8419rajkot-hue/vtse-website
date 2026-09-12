@@ -64,7 +64,7 @@ export default function Navbar() {
                 VTSE
               </span>
               <span className={`text-[9px] sm:text-[10px] font-medium ${scrolled ? "text-teal-600" : "text-teal-100"}`}>
-                Vishvakarma Techno Steel
+                Vishvakarma Techno Steel Equipments
               </span>
             </div>
           </div>

@@ -44,9 +44,14 @@ export default {
       const rest = path.slice('/category/'.length).replace(/\/+$/, '');
       const parts = rest.split('/').filter(Boolean);
       if (parts.length === 1) {
+        // Main category:  /category/<mainId>
         target = '/category/__any__/';
-      } else if (parts.length >= 2) {
+      } else if (parts.length === 2) {
+        // Sub category:   /category/<mainId>/<subId>
         target = '/category/__any__/__any__/';
+      } else if (parts.length >= 3) {
+        // Sub-sub category: /category/<mainId>/<subId>/<subSubId>
+        target = '/category/__any__/__any__/__any__/';
       }
     }
 

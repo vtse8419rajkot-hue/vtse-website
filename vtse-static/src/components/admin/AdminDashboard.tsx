@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard, Package, FolderTree, FileText, Award, Newspaper,
-  Users, Star, HelpCircle, Phone, Share2, LogOut, Plus, Trash2, Edit, Save, X, Loader2, RefreshCw, Check, Shield, Sparkles, Search, Cpu, Calendar
+  Users, Star, HelpCircle, Phone, Share2, LogOut, Plus, Trash2, Edit, Save, X, Loader2, RefreshCw, Check, Shield, Sparkles, Search, Cpu, Calendar, ClipboardPaste
 } from "lucide-react";
 import {
   adminFetch, adminPost, adminPut, adminDelete,
@@ -51,6 +51,7 @@ interface Product {
   fullDesc?: string;
   mainCategoryId?: string;
   subcategoryId?: string;
+  subSubCategoryId?: string;
   additionalCategories?: string[];
   images?: string[];
   youtubeUrl?: string;
@@ -97,7 +98,7 @@ const TABS: { id: TabId; label: string; icon: any }[] = [
 ];
 
 const STOCK_STATUS = ["In Stock", "Made to Order", "Out of Stock"];
-const BADGES = ["None", "Best Seller", "Premium", "New", "Heavy Duty"];
+const BADGES = ["None", "Best Seller", "Premium", "New", "Heavy Duty", "Upcoming"];
 
 // ═══════════════════════════════════════════════════════════════
 // Shared UI primitives
@@ -490,6 +491,7 @@ function ProductEditor({
     fullDesc: product.fullDesc ?? "",
     mainCategoryId: product.mainCategoryId ?? "",
     subcategoryId: product.subcategoryId ?? "",
+    subSubCategoryId: product.subSubCategoryId ?? "",
     additionalCategories: product.additionalCategories ?? [],
     capacity: product.capacity ?? "",
     power: product.power ?? "",
@@ -529,6 +531,11 @@ function ProductEditor({
   const [imagesInput, setImagesInput] = useState((form.images || []).join(", "));
   const [saving, setSaving] = useState(false);
   const [relatedSearch, setRelatedSearch] = useState("");
+  // Bulk paste state for Tech Specs & Key Features
+  const [showBulkSpecs, setShowBulkSpecs] = useState(false);
+  const [bulkSpecsText, setBulkSpecsText] = useState("");
+  const [showBulkFeatures, setShowBulkFeatures] = useState(false);
+  const [bulkFeaturesText, setBulkFeaturesText] = useState("");
 
   const mainCats = useMemo(() => categories.filter(c => !c.parentCategoryId), [categories]);
   const subCats = useMemo(
@@ -571,6 +578,64 @@ function ProductEditor({
   const toggleAdditional = (id: string) => {
     const arr = form.additionalCategories || [];
     set("additionalCategories", arr.includes(id) ? arr.filter(x => x !== id) : [...arr, id]);
+  };
+
+  // Bulk paste: parse multi-line text into {label, value} spec objects.
+  // Splits on `:`, `–`, `—`, `-`, or tab. Merges with existing, skips
+  // duplicate labels (case-insensitive).
+  const applyBulkSpecs = () => {
+    const lines = (bulkSpecsText || "").split(/\r?\n/);
+    const existing: TechSpec[] = (form.techSpecs || []).filter((s) => s && s.label);
+    const existingLabels = new Set(existing.map((s) => s.label.toLowerCase()));
+    const added: TechSpec[] = [];
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line) continue;
+      // Split on first occurrence of separator only (so values can contain
+      // dashes etc).
+      const m = line.match(/^(.+?)\s*[:\u2013\u2014\-\t]\s*(.+)$/);
+      if (!m) continue;
+      const label = m[1].trim();
+      const value = m[2].trim();
+      if (!label || !value) continue;
+      if (existingLabels.has(label.toLowerCase())) continue;
+      existingLabels.add(label.toLowerCase());
+      added.push({ label, value });
+    }
+    if (added.length === 0) {
+      toast("No new specs parsed — check format", "error");
+      return;
+    }
+    set("techSpecs", [...existing, ...added]);
+    setBulkSpecsText("");
+    setShowBulkSpecs(false);
+    toast(`${added.length} spec${added.length === 1 ? "" : "s"} added`);
+  };
+
+  // Bulk paste: one feature per line. Merges with existing, skips
+  // duplicates (case-insensitive).
+  const applyBulkFeatures = () => {
+    const lines = (bulkFeaturesText || "").split(/\r?\n/);
+    const existing: string[] = (form.keyFeatures || []).filter(
+      (f) => typeof f === "string" && f.trim(),
+    );
+    const existingLower = new Set(existing.map((f) => f.toLowerCase()));
+    const added: string[] = [];
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line) continue;
+      if (existingLower.has(line.toLowerCase())) continue;
+      existingLower.add(line.toLowerCase());
+      added.push(line);
+    }
+    if (added.length === 0) {
+      toast("No new features parsed — check input", "error");
+      return;
+    }
+    set("keyFeatures", [...existing, ...added]);
+    setBulkFeaturesText("");
+    setShowBulkFeatures(false);
+    toast(`${added.length} feature${added.length === 1 ? "" : "s"} added`);
   };
 
   const handleSave = async () => {
@@ -649,7 +714,7 @@ function ProductEditor({
           {/* Categories */}
           <section>
             <h3 className="text-xs font-bold text-[#0F2B23] uppercase tracking-wide mb-3">Categories</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
               <Field label="Main Category">
                 <Select value={form.mainCategoryId || ""} onChange={e => set("mainCategoryId", e.target.value)}>
                   <option value="">— Select —</option>
@@ -660,6 +725,15 @@ function ProductEditor({
                 <Select value={form.subcategoryId || ""} onChange={e => set("subcategoryId", e.target.value)}>
                   <option value="">— Select —</option>
                   {subCats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </Select>
+              </Field>
+              <Field label="Sub-Sub Category" hint="Optional 3rd level">
+                <Select value={form.subSubCategoryId || ""} onChange={e => set("subSubCategoryId", e.target.value)}>
+                  <option value="">— None —</option>
+                  {(form.subcategoryId
+                    ? categories.filter(c => c.parentCategoryId === form.subcategoryId)
+                    : []
+                  ).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </Select>
               </Field>
             </div>
@@ -743,13 +817,52 @@ function ProductEditor({
           <section>
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-xs font-bold text-[#0F2B23] uppercase tracking-wide">Tech Specs</h3>
-              <button
-                onClick={addSpec}
-                className="text-xs inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0d6b6b]/10 text-[#0d6b6b] hover:bg-[#0d6b6b]/20 font-medium"
-              >
-                <Plus size={12} /> Add Spec
-              </button>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowBulkSpecs(s => !s)}
+                  className="text-xs inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-100 text-amber-700 hover:bg-amber-200 font-medium"
+                >
+                  <ClipboardPaste size={12} /> Bulk Paste
+                </button>
+                <button
+                  onClick={addSpec}
+                  className="text-xs inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0d6b6b]/10 text-[#0d6b6b] hover:bg-[#0d6b6b]/20 font-medium"
+                >
+                  <Plus size={12} /> Add Spec
+                </button>
+              </div>
             </div>
+            {showBulkSpecs && (
+              <div className="mb-3 p-3 rounded-xl border border-amber-200 bg-amber-50/50">
+                <p className="text-[11px] text-amber-800 mb-1.5">
+                  Paste specs below — one per line. Format: <code className="bg-amber-100 px-1 rounded">Label: Value</code> (or <code className="bg-amber-100 px-1 rounded">Label - Value</code>). Duplicates skipped.
+                </p>
+                <Textarea
+                  rows={6}
+                  value={bulkSpecsText}
+                  onChange={e => setBulkSpecsText(e.target.value)}
+                  placeholder={"Motor: 2 HP\nPower - 220V\nTank Capacity\t100 L\nMaterial: SS 304"}
+                  className="font-mono text-xs"
+                />
+                <div className="flex justify-end gap-2 mt-2">
+                  <button
+                    type="button"
+                    onClick={() => { setShowBulkSpecs(false); setBulkSpecsText(""); }}
+                    className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-700 hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={applyBulkSpecs}
+                    className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-medium inline-flex items-center gap-1"
+                  >
+                    <Plus size={12} /> Add All Specs
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="space-y-2">
               {(form.techSpecs || []).length === 0 ? (
                 <p className="text-xs text-slate-400">No specs yet.</p>
@@ -773,13 +886,52 @@ function ProductEditor({
           <section>
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-xs font-bold text-[#0F2B23] uppercase tracking-wide">Key Features</h3>
-              <button
-                onClick={addFeature}
-                className="text-xs inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0d6b6b]/10 text-[#0d6b6b] hover:bg-[#0d6b6b]/20 font-medium"
-              >
-                <Plus size={12} /> Add Feature
-              </button>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowBulkFeatures(s => !s)}
+                  className="text-xs inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-100 text-amber-700 hover:bg-amber-200 font-medium"
+                >
+                  <ClipboardPaste size={12} /> Bulk Paste
+                </button>
+                <button
+                  onClick={addFeature}
+                  className="text-xs inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0d6b6b]/10 text-[#0d6b6b] hover:bg-[#0d6b6b]/20 font-medium"
+                >
+                  <Plus size={12} /> Add Feature
+                </button>
+              </div>
             </div>
+            {showBulkFeatures && (
+              <div className="mb-3 p-3 rounded-xl border border-amber-200 bg-amber-50/50">
+                <p className="text-[11px] text-amber-800 mb-1.5">
+                  Paste features below — one per line. Duplicates skipped (case-insensitive).
+                </p>
+                <Textarea
+                  rows={6}
+                  value={bulkFeaturesText}
+                  onChange={e => setBulkFeaturesText(e.target.value)}
+                  placeholder={"Stainless steel body\nOverheat protection\nEnergy efficient motor"}
+                  className="font-mono text-xs"
+                />
+                <div className="flex justify-end gap-2 mt-2">
+                  <button
+                    type="button"
+                    onClick={() => { setShowBulkFeatures(false); setBulkFeaturesText(""); }}
+                    className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-700 hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={applyBulkFeatures}
+                    className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-medium inline-flex items-center gap-1"
+                  >
+                    <Plus size={12} /> Add All Features
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="space-y-2">
               {(form.keyFeatures || []).length === 0 ? (
                 <p className="text-xs text-slate-400">No features yet.</p>
@@ -970,6 +1122,81 @@ function ProductEditor({
 // Categories tab — list + add/edit drawer
 // ═══════════════════════════════════════════════════════════════
 
+/**
+ * Hierarchical category row used in the CategoriesTab tree view.
+ * level 0 = main (teal), level 1 = sub (slate), level 2 = sub-sub (amber).
+ */
+function CategoryRow({
+  category,
+  level,
+  onEdit,
+  onDelete,
+  children,
+}: {
+  category: Category;
+  level: 0 | 1 | 2;
+  onEdit: () => void;
+  onDelete: () => void;
+  children?: React.ReactNode;
+}) {
+  const indent = level === 0 ? "" : level === 1 ? "ml-4 sm:ml-6" : "ml-8 sm:ml-12";
+  const bg =
+    level === 0
+      ? "bg-teal-50 border-teal-200"
+      : level === 1
+      ? "bg-slate-50 border-slate-200"
+      : "bg-amber-50 border-amber-200";
+  const badge =
+    level === 0
+      ? { text: "MAIN", cls: "bg-teal-600 text-white" }
+      : level === 1
+      ? { text: "SUB", cls: "bg-slate-600 text-white" }
+      : { text: "SUB-SUB", cls: "bg-amber-500 text-white" };
+  return (
+    <div className={indent}>
+      <div className={`rounded-xl border ${bg} p-3 flex items-center justify-between gap-2`}>
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          {category.color ? (
+            <span
+              className="w-3 h-3 rounded-full shrink-0"
+              style={{ background: category.color }}
+            />
+          ) : null}
+          <span className={`inline-block text-[10px] font-bold px-1.5 py-0.5 rounded-md shrink-0 ${badge.cls}`}>
+            {badge.text}
+          </span>
+          <div className="min-w-0">
+            <h3 className="font-semibold text-slate-800 truncate text-sm">{category.name}</h3>
+            {category.description ? (
+              <p className="text-[11px] text-slate-500 line-clamp-1">{category.description}</p>
+            ) : null}
+          </div>
+          {category.icon ? (
+            <span className="text-[10px] text-slate-400 hidden sm:inline">• {category.icon}</span>
+          ) : null}
+        </div>
+        <div className="flex gap-1 shrink-0">
+          <button
+            onClick={onEdit}
+            className="p-1.5 rounded-lg text-[#0d6b6b] hover:bg-[#0d6b6b]/10"
+            aria-label="Edit"
+          >
+            <Edit size={13} />
+          </button>
+          <button
+            onClick={onDelete}
+            className="p-1.5 rounded-lg text-red-500 hover:bg-red-50"
+            aria-label="Delete"
+          >
+            <Trash2 size={13} />
+          </button>
+        </div>
+      </div>
+      {children ? <div className="mt-2 space-y-2">{children}</div> : null}
+    </div>
+  );
+}
+
 function CategoriesTab({ toast }: { toast: ToastFn }) {
   const [items, setItems] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1013,9 +1240,6 @@ function CategoriesTab({ toast }: { toast: ToastFn }) {
   if (loading) return <Spinner label="Loading categories..." />;
   if (error) return <ErrorState msg={error} onRetry={reload} />;
 
-  const parentName = (id?: string | null) =>
-    id ? items.find(c => c.id === id)?.name || "—" : "—";
-
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
@@ -1023,7 +1247,7 @@ function CategoriesTab({ toast }: { toast: ToastFn }) {
           <h2 className="text-2xl font-bold text-[#0F2B23]">
             Categories <span className="text-slate-400 text-base">({items.length})</span>
           </h2>
-          <p className="text-sm text-slate-500">Main and sub-categories for products.</p>
+          <p className="text-sm text-slate-500">Main, sub and sub-sub categories for products.</p>
         </div>
         <button
           onClick={() => setEditing({} as Category)}
@@ -1033,57 +1257,70 @@ function CategoriesTab({ toast }: { toast: ToastFn }) {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-        {items.map(c => (
-          <div key={c.id} className="glass-card rounded-2xl p-4">
-            <div className="flex items-start justify-between gap-2 mb-2">
-              <div className="flex items-center gap-2 min-w-0">
-                {c.color ? (
-                  <span
-                    className="w-3.5 h-3.5 rounded-full shrink-0"
-                    style={{ background: c.color }}
-                  />
-                ) : null}
-                <h3 className="font-semibold text-slate-800 truncate">{c.name}</h3>
-              </div>
-              <div className="flex gap-1 shrink-0">
-                <button
-                  onClick={() => setEditing(c)}
-                  className="p-1.5 rounded-lg text-[#0d6b6b] hover:bg-[#0d6b6b]/10"
-                  aria-label="Edit"
+      {/* 3-level tree view: main → sub → sub-sub */}
+      {(() => {
+        const getChildren = (parentId?: string | null) =>
+          items.filter(c => (c.parentCategoryId || null) === (parentId || null));
+        const mainCats = getChildren(null);
+        if (items.length === 0) {
+          return (
+            <p className="text-center py-12 text-slate-400">
+              No categories yet. Click &quot;Add Category&quot; to create one.
+            </p>
+          );
+        }
+        return (
+          <div className="space-y-2">
+            {mainCats.map(mc => {
+              const subs = getChildren(mc.id);
+              return (
+                <CategoryRow
+                  key={mc.id}
+                  category={mc}
+                  level={0}
+                  onEdit={() => setEditing(mc)}
+                  onDelete={() => handleDelete(mc.id || "")}
                 >
-                  <Edit size={13} />
-                </button>
-                <button
-                  onClick={() => handleDelete(c.id || "")}
-                  className="p-1.5 rounded-lg text-red-500 hover:bg-red-50"
-                  aria-label="Delete"
-                >
-                  <Trash2 size={13} />
-                </button>
-              </div>
-            </div>
-            {c.description ? (
-              <p className="text-xs text-slate-500 line-clamp-2 mb-2">{c.description}</p>
-            ) : null}
-            <dl className="text-xs space-y-0.5">
-              <div>
-                <dt className="inline font-medium text-slate-400">Parent: </dt>
-                <dd className="inline text-slate-700">{parentName(c.parentCategoryId)}</dd>
-              </div>
-              <div>
-                <dt className="inline font-medium text-slate-400">Icon: </dt>
-                <dd className="inline text-slate-700">{c.icon || "—"}</dd>
-              </div>
-            </dl>
+                  {subs.map(sc => {
+                    const subsubs = getChildren(sc.id);
+                    return (
+                      <CategoryRow
+                        key={sc.id}
+                        category={sc}
+                        level={1}
+                        onEdit={() => setEditing(sc)}
+                        onDelete={() => handleDelete(sc.id || "")}
+                      >
+                        {subsubs.map(ssc => (
+                          <CategoryRow
+                            key={ssc.id}
+                            category={ssc}
+                            level={2}
+                            onEdit={() => setEditing(ssc)}
+                            onDelete={() => handleDelete(ssc.id || "")}
+                          />
+                        ))}
+                      </CategoryRow>
+                    );
+                  })}
+                </CategoryRow>
+              );
+            })}
+            {/* Orphaned categories (parent missing) — show flat at the end */}
+            {items
+              .filter(c => c.parentCategoryId && !items.some(p => p.id === c.parentCategoryId))
+              .map(orphan => (
+                <CategoryRow
+                  key={orphan.id}
+                  category={orphan}
+                  level={0}
+                  onEdit={() => setEditing(orphan)}
+                  onDelete={() => handleDelete(orphan.id || "")}
+                />
+              ))}
           </div>
-        ))}
-        {items.length === 0 && (
-          <p className="col-span-full text-center py-12 text-slate-400">
-            No categories yet. Click &quot;Add Category&quot; to create one.
-          </p>
-        )}
-      </div>
+        );
+      })()}
 
       {editing ? (
         <CategoryEditor
@@ -1170,12 +1407,25 @@ function CategoryEditor({
               </div>
             </Field>
           </div>
-          <Field label="Parent Category" hint="Leave blank for a top-level main category">
+          <Field label="Parent Category" hint="Leave blank for top-level. Select a main category for sub-level, or a sub for sub-sub-level.">
             <Select value={form.parentCategoryId || ""} onChange={e => set("parentCategoryId", e.target.value)}>
-              <option value="">— None (top-level) —</option>
-              {categories.filter(c => !c.parentCategoryId && c.id !== form.id).map(c => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
+              <option value="">— None (top-level main category) —</option>
+              {(() => {
+                const mainCats = categories.filter(c => !c.parentCategoryId && c.id !== form.id);
+                const opts: { id: string; label: string }[] = [];
+                mainCats.forEach(mc => {
+                  opts.push({ id: mc.id, label: mc.name });
+                  const subs = categories.filter(c => c.parentCategoryId === mc.id && c.id !== form.id);
+                  subs.forEach(sc => {
+                    opts.push({ id: sc.id, label: `  ↳ ${sc.name}` });
+                    const subsubs = categories.filter(c => c.parentCategoryId === sc.id && c.id !== form.id);
+                    subsubs.forEach(ssc => {
+                      opts.push({ id: ssc.id, label: `    ↳ ${ssc.name}` });
+                    });
+                  });
+                });
+                return opts.map(o => <option key={o.id} value={o.id}>{o.label}</option>);
+              })()}
             </Select>
           </Field>
         </div>
@@ -1600,8 +1850,8 @@ interface GenericTabConfig {
   tableName: string;             // e.g. "blog", "clients"
   title: string;                 // e.g. "Blog"
   icon: any;
-  listColumns: { key: string; label: string; multiline?: boolean }[];
-  formFields: { key: string; label: string; type?: "text" | "textarea" | "number"; full?: boolean }[];
+  listColumns: { key: string; label: string; multiline?: boolean; isImage?: boolean }[];
+  formFields: { key: string; label: string; type?: "text" | "textarea" | "number" | "image"; full?: boolean }[];
 }
 
 function GenericListTab({
@@ -1610,8 +1860,9 @@ function GenericListTab({
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [showAdd, setShowAdd] = useState(false);
+  const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<any>({});
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -1641,25 +1892,70 @@ function GenericListTab({
 
   const resetForm = () => {
     const blank: any = {};
-    formFields.forEach(f => { blank[f.key] = ""; });
+    formFields.forEach(f => {
+      blank[f.key] = f.type === "image" ? [] : "";
+    });
     setForm(blank);
   };
 
-  const handleAdd = async () => {
+  const startEdit = (item: any) => {
+    const pre: any = {};
+    formFields.forEach(f => {
+      if (f.type === "image") {
+        // Images are stored as a single URL string OR as an array — normalize to array.
+        const v = item[f.key];
+        pre[f.key] = Array.isArray(v)
+          ? v
+          : v
+          ? [v]
+          : [];
+      } else {
+        pre[f.key] = item[f.key] ?? "";
+      }
+    });
+    setForm(pre);
+    setEditingId(item.id);
+    setShowForm(true);
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const cancelForm = () => {
+    setEditingId(null);
+    setShowForm(false);
+    resetForm();
+  };
+
+  const handleSave = async () => {
     setSaving(true);
     try {
       const payload: any = {};
+      if (editingId) payload.id = editingId;
       formFields.forEach(f => {
         const v = form[f.key];
-        payload[f.key] = f.type === "number" ? (v ? Number(v) : 0) : (v ?? "");
+        if (f.type === "number") {
+          payload[f.key] = v ? Number(v) : 0;
+        } else if (f.type === "image") {
+          // Collapse image arrays to a single URL string for storage.
+          // (Backend stores a single logo / image URL column per row.)
+          const arr = Array.isArray(v) ? v : v ? [v] : [];
+          payload[f.key] = arr[0] ?? "";
+        } else {
+          payload[f.key] = v ?? "";
+        }
       });
-      await adminPost(`/api/admin/${tableName}`, payload);
-      toast(`${title} entry added`);
+      if (editingId) {
+        await adminPut(`/api/admin/${tableName}`, payload);
+        toast(`${title} entry updated`);
+      } else {
+        await adminPost(`/api/admin/${tableName}`, payload);
+        toast(`${title} entry added`);
+      }
       resetForm();
-      setShowAdd(false);
+      setShowForm(false);
+      setEditingId(null);
       reload();
     } catch (e: any) {
-      toast(e.message || "Add failed", "error");
+      toast(e.message || "Save failed", "error");
     }
     setSaving(false);
   };
@@ -1686,20 +1982,35 @@ function GenericListTab({
           </h2>
         </div>
         <button
-          onClick={() => { if (!showAdd) resetForm(); setShowAdd(s => !s); }}
+          onClick={() => { if (!showForm) resetForm(); setEditingId(null); setShowForm(s => !s); }}
           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#E6A23C] to-[#F9A825] text-white text-sm font-semibold shadow-md hover:shadow-lg transition-shadow"
         >
-          <Plus size={14} /> {showAdd ? "Cancel" : "Add"}
+          <Plus size={14} /> {showForm ? "Cancel" : "Add"}
         </button>
       </div>
 
-      {showAdd ? (
+      {showForm ? (
         <div className="glass-card rounded-2xl p-4 mb-4">
+          <div className="flex items-center gap-2 mb-3">
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${editingId ? "bg-amber-100 text-amber-700" : "bg-green-100 text-green-700"}`}>
+              {editingId ? "EDITING" : "NEW"}
+            </span>
+            <h3 className="text-sm font-semibold text-slate-700">
+              {editingId ? `Editing ${title.toLowerCase()} entry` : `Add new ${title.toLowerCase()} entry`}
+            </h3>
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {formFields.map(f => (
               <Field key={f.key} label={f.label} full={f.full}>
                 {f.type === "textarea" ? (
                   <Textarea rows={3} value={form[f.key] ?? ""} onChange={e => setForm({ ...form, [f.key]: e.target.value })} />
+                ) : f.type === "image" ? (
+                  <ImageUploader
+                    images={Array.isArray(form[f.key]) ? form[f.key] : form[f.key] ? [form[f.key]] : []}
+                    onChange={(imgs) => setForm({ ...form, [f.key]: imgs })}
+                    label={`Upload ${f.label}`}
+                    maxImages={1}
+                  />
                 ) : (
                   <Input type={f.type === "number" ? "number" : "text"} value={form[f.key] ?? ""} onChange={e => setForm({ ...form, [f.key]: e.target.value })} />
                 )}
@@ -1708,56 +2019,81 @@ function GenericListTab({
           </div>
           <div className="flex justify-end gap-2 mt-3">
             <button
-              onClick={() => setShowAdd(false)}
+              onClick={cancelForm}
               className="px-3 py-1.5 rounded-lg border border-slate-200 text-sm text-slate-700 hover:bg-slate-50"
             >
               Cancel
             </button>
             <button
-              onClick={handleAdd}
+              onClick={handleSave}
               disabled={saving}
               className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#0d6b6b] text-white text-sm font-medium disabled:opacity-60"
             >
               {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-              Save
+              {editingId ? "Update" : "Save"}
             </button>
           </div>
         </div>
       ) : null}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        {items.map(item => (
+        {items.map(item => {
+          // First non-image list column = title
+          const titleCol = listColumns.find(c => !c.isImage) || listColumns[0];
+          return (
           <div key={item.id} className="glass-card rounded-2xl p-4">
             <div className="flex items-start justify-between gap-3">
-              <div className="flex-1 min-w-0">
-                <h3 className="font-semibold text-slate-800 truncate">
-                  {item[listColumns[0].key] || "Untitled"}
-                </h3>
-                <dl className="mt-1.5 space-y-1">
-                  {listColumns.slice(1).map(c => {
-                    const val = item[c.key];
-                    if (val === undefined || val === null || val === "") return null;
-                    return (
-                      <div key={c.key} className="text-xs">
-                        <dt className="inline font-medium text-slate-500">{c.label}: </dt>
-                        <dd className={`inline text-slate-700 ${c.multiline ? "" : "truncate"}`}>
-                          {String(val)}
-                        </dd>
-                      </div>
-                    );
-                  })}
-                </dl>
+              <div className="flex items-start gap-3 flex-1 min-w-0">
+                {/* Image thumbnail (logo) — first isImage column */}
+                {listColumns.filter(c => c.isImage).map(c => {
+                  const val = item[c.key];
+                  const url = Array.isArray(val) ? val[0] : val;
+                  return url ? (
+                    <div key={c.key} className="w-12 h-12 rounded-lg overflow-hidden border border-slate-200 bg-white shrink-0 flex items-center justify-center">
+                      <img src={url} alt={item[titleCol.key] || "logo"} className="w-full h-full object-contain" />
+                    </div>
+                  ) : null;
+                })}
+                <div className="flex-1 min-w-0">
+                  <h3 className="font-semibold text-slate-800 truncate">
+                    {item[titleCol.key] || "Untitled"}
+                  </h3>
+                  <dl className="mt-1.5 space-y-1">
+                    {listColumns.filter(c => !c.isImage && c.key !== titleCol.key).map(c => {
+                      const val = item[c.key];
+                      if (val === undefined || val === null || val === "") return null;
+                      return (
+                        <div key={c.key} className="text-xs">
+                          <dt className="inline font-medium text-slate-500">{c.label}: </dt>
+                          <dd className={`inline text-slate-700 ${c.multiline ? "" : "truncate"}`}>
+                            {String(val)}
+                          </dd>
+                        </div>
+                      );
+                    })}
+                  </dl>
+                </div>
               </div>
-              <button
-                onClick={() => handleDelete(item.id)}
-                className="p-2 text-red-500 hover:bg-red-50 rounded-lg shrink-0"
-                aria-label="Delete"
-              >
-                <Trash2 size={14} />
-              </button>
+              <div className="flex gap-1 shrink-0">
+                <button
+                  onClick={() => startEdit(item)}
+                  className="p-2 text-[#0d6b6b] hover:bg-[#0d6b6b]/10 rounded-lg"
+                  aria-label="Edit"
+                >
+                  <Edit size={14} />
+                </button>
+                <button
+                  onClick={() => handleDelete(item.id)}
+                  className="p-2 text-red-500 hover:bg-red-50 rounded-lg"
+                  aria-label="Delete"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
             </div>
           </div>
-        ))}
+          );
+        })}
         {items.length === 0 && (
           <p className="col-span-full text-center py-12 text-slate-400">
             No {title.toLowerCase()} entries yet. Click &quot;Add&quot; to create one.
@@ -1808,6 +2144,7 @@ const GENERIC_TABS: Record<string, GenericTabConfig> = {
     title: "Clients",
     icon: Users,
     listColumns: [
+      { key: "logo", label: "Logo", isImage: true },
       { key: "companyName", label: "Company" },
       { key: "industry", label: "Industry" },
       { key: "location", label: "Location" },
@@ -1818,6 +2155,7 @@ const GENERIC_TABS: Record<string, GenericTabConfig> = {
       { key: "companyName", label: "Company Name" },
       { key: "industry", label: "Industry" },
       { key: "location", label: "Location" },
+      { key: "logo", label: "Client Logo", type: "image", full: true },
       { key: "shortDesc", label: "Short Description", type: "textarea", full: true },
       { key: "testimonial", label: "Testimonial", type: "textarea", full: true },
     ],

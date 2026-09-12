@@ -53,12 +53,12 @@ export default function ProductDetailClient() {
             rels = adminRelated
               .map((rid: string) => (allProducts || []).find((rp) => rp.id === rid))
               .filter((rp: any) => rp && rp.id !== p.id)
-              .slice(0, 4);
+              .slice(0, 8);
           }
           if (rels.length === 0) {
             rels = (allProducts || [])
               .filter((rp) => rp.subcategoryId === p.subcategoryId && rp.id !== p.id)
-              .slice(0, 4);
+              .slice(0, 8);
           }
           setRelated(rels);
         }

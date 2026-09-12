@@ -1,9 +1,14 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Phone, Mail, MapPin, Clock, MessageCircle, ArrowUp } from "lucide-react";
 import { VTSE, SOCIALS_FALLBACK } from "@/lib/constants";
 import { DynamicIcon } from "./helpers";
+
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL ||
+  "https://vtse-api.vtse-rjt.workers.dev";
 
 export default function Footer({
   socials = [],
@@ -14,7 +19,103 @@ export default function Footer({
   contacts: any[];
   content?: any;
 }) {
-  const socialLinks = socials && socials.length > 0 ? socials : SOCIALS_FALLBACK.map((s, i) => ({ id: `fb-${i}`, ...s, color: s.color }));
+  // Three independent states — auto-fetch from API if the respective
+  // prop is empty (this makes the Footer self-sufficient on dynamic
+  // product / category pages where the parent only passes content={}).
+  const [footerContacts, setFooterContacts] = useState<any[]>(contacts || []);
+  const [socialLinksState, setSocialLinksState] = useState<any[]>(socials || []);
+  const [siteContent, setSiteContent] = useState<any>(content || {});
+
+  // Auto-fetch footer contacts if not provided via props
+  useEffect(() => {
+    if (Array.isArray(contacts) && contacts.length > 0) {
+      setFooterContacts(contacts);
+      return;
+    }
+    let cancelled = false;
+    fetch(`${API_URL}/api/footer-contacts`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => {
+        if (cancelled) return;
+        const list = Array.isArray(data) ? data : [];
+        setFooterContacts(list);
+      })
+      .catch(() => {
+        if (!cancelled) setFooterContacts([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contacts?.length]);
+
+  // Auto-fetch social links if not provided via props
+  useEffect(() => {
+    if (Array.isArray(socials) && socials.length > 0) {
+      setSocialLinksState(socials);
+      return;
+    }
+    let cancelled = false;
+    fetch(`${API_URL}/api/social-links`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => {
+        if (cancelled) return;
+        const list = Array.isArray(data) ? data : [];
+        setSocialLinksState(
+          list.length > 0
+            ? list
+            : SOCIALS_FALLBACK.map((s, i) => ({
+                id: `fb-${i}`,
+                ...s,
+                color: s.color,
+              })),
+        );
+      })
+      .catch(() => {
+        if (!cancelled)
+          setSocialLinksState(
+            SOCIALS_FALLBACK.map((s, i) => ({
+              id: `fb-${i}`,
+              ...s,
+              color: s.color,
+            })),
+          );
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [socials?.length]);
+
+  // Auto-fetch site content if not provided via props
+  useEffect(() => {
+    if (content && Object.keys(content || {}).length > 0) {
+      setSiteContent(content);
+      return;
+    }
+    let cancelled = false;
+    fetch(`${API_URL}/api/content`)
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((data) => {
+        if (cancelled) return;
+        setSiteContent(data || {});
+      })
+      .catch(() => {
+        if (!cancelled) setSiteContent({});
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [content]);
+
+  // Alias siteContent as `c` for brevity (per task spec).
+  const c = siteContent || {};
+
+  const socialLinks =
+    socialLinksState && socialLinksState.length > 0
+      ? socialLinksState
+      : SOCIALS_FALLBACK.map((s, i) => ({ id: `fb-${i}`, ...s, color: s.color }));
 
   return (
     <footer className="bg-slate-900 text-slate-300 mt-auto">
@@ -44,11 +145,12 @@ export default function Footer({
               </div>
               <div>
                 <div className="font-bold text-white">VTSE</div>
-                <div className="text-[10px] text-teal-300">Vishvakarma Techno Steel</div>
+                <div className="text-[10px] text-teal-300">{VTSE.name}</div>
               </div>
             </div>
             <p className="text-sm text-slate-400 leading-relaxed mb-4">
-              {content.footerDescription || "ISO 9001:2015 certified manufacturer of commercial kitchen equipments and food processing machinery in Rajkot, India. 25+ years of engineering excellence."}
+              {c.footerDescription ||
+                "ISO 9001:2015 certified manufacturer of commercial kitchen equipments and food processing machinery in Rajkot, India. 25+ years of engineering excellence."}
             </p>
             <div className="flex flex-wrap gap-2">
               {socialLinks.map((s) => (
@@ -93,25 +195,25 @@ export default function Footer({
             <ul className="space-y-3 text-sm">
               <li className="flex items-start gap-2.5">
                 <Phone className="w-4 h-4 text-teal-400 mt-0.5 shrink-0" />
-                <a href={`tel:${(content.footerPhone || VTSE.phone).replace(/[^0-9+]/g, "")}`} className="text-slate-400 hover:text-teal-300">
-                  {content.footerPhone || VTSE.phone}
+                <a href={`tel:${(c.footerPhone || VTSE.phone).replace(/[^0-9+]/g, "")}`} className="text-slate-400 hover:text-teal-300">
+                  {c.footerPhone || VTSE.phone}
                 </a>
               </li>
               <li className="flex items-start gap-2.5">
                 <Mail className="w-4 h-4 text-teal-400 mt-0.5 shrink-0" />
-                <a href={`mailto:${content.footerEmail || VTSE.email}`} className="text-slate-400 hover:text-teal-300 break-all">
-                  {content.footerEmail || VTSE.email}
+                <a href={`mailto:${c.footerEmail || VTSE.email}`} className="text-slate-400 hover:text-teal-300 break-all">
+                  {c.footerEmail || VTSE.email}
                 </a>
               </li>
               <li className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-teal-400 mt-0.5 shrink-0" />
-                <a href={content.footerMapsUrl || VTSE.mapsUrl} target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-teal-300">
-                  {content.footerAddress || VTSE.address}
+                <a href={c.footerMapsUrl || VTSE.mapsUrl} target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-teal-300">
+                  {c.footerAddress || VTSE.address}
                 </a>
               </li>
               <li className="flex items-start gap-2.5">
                 <Clock className="w-4 h-4 text-teal-400 mt-0.5 shrink-0" />
-                <span className="text-slate-400">{content.footerHours || VTSE.hours}</span>
+                <span className="text-slate-400">{c.footerHours || VTSE.hours}</span>
               </li>
             </ul>
           </div>
@@ -119,43 +221,43 @@ export default function Footer({
           <div>
             <h4 className="font-semibold text-white mb-4 text-sm uppercase tracking-wide">Our Team</h4>
             <div className="space-y-3">
-              {(contacts || []).map((c) => (
-                <div key={c.id} className="p-3 rounded-xl bg-slate-800/50 border border-slate-700/50">
+              {(footerContacts || []).map((ct) => (
+                <div key={ct.id} className="p-3 rounded-xl bg-slate-800/50 border border-slate-700/50">
                   <div className="flex items-center justify-between mb-1.5">
                     <div>
-                      <div className="font-medium text-white text-sm">{c.name}</div>
-                      <div className="text-[11px] text-teal-300">{c.role}</div>
+                      <div className="font-medium text-white text-sm">{ct.name}</div>
+                      <div className="text-[11px] text-teal-300">{ct.role}</div>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
                     <a
-                      href={`tel:${c.phone?.replace(/\s/g, "")}`}
-                      aria-label={`Call ${c.name}`}
+                      href={`tel:${ct.phone?.replace(/\s/g, "")}`}
+                      aria-label={`Call ${ct.name}`}
                       className="w-7 h-7 rounded-md bg-slate-700 hover:bg-teal-600 flex items-center justify-center transition-colors"
                     >
                       <Phone className="w-3.5 h-3.5 text-white" />
                     </a>
                     <a
-                      href={`https://wa.me/${c.whatsappNumber}`}
+                      href={`https://wa.me/${ct.whatsappNumber}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      aria-label={`WhatsApp ${c.name}`}
+                      aria-label={`WhatsApp ${ct.name}`}
                       className="w-7 h-7 rounded-md bg-slate-700 hover:bg-green-600 flex items-center justify-center transition-colors"
                     >
                       <MessageCircle className="w-3.5 h-3.5 text-white" />
                     </a>
                     <a
-                      href={`mailto:${c.email}`}
-                      aria-label={`Email ${c.name}`}
+                      href={`mailto:${ct.email}`}
+                      aria-label={`Email ${ct.name}`}
                       className="w-7 h-7 rounded-md bg-slate-700 hover:bg-amber-600 flex items-center justify-center transition-colors"
                     >
                       <Mail className="w-3.5 h-3.5 text-white" />
                     </a>
-                    <span className="text-[11px] text-slate-400 ml-1">{c.phone}</span>
+                    <span className="text-[11px] text-slate-400 ml-1">{ct.phone}</span>
                   </div>
                 </div>
               ))}
-              {contacts.length === 0 && (
+              {footerContacts.length === 0 && (
                 <p className="text-xs text-slate-500">Team contacts loading…</p>
               )}
             </div>

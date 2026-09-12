@@ -104,3 +104,36 @@ export function Stars({ rating, size = 14 }: { rating: number; size?: number }) 
     </div>
   );
 }
+
+/**
+ * Returns Tailwind classes for a product badge string.
+ * Returns "" for "None" / undefined so callers can skip rendering.
+ */
+export function getBadgeClass(badge?: string): string {
+  if (!badge || badge === "None") return "";
+  const b = badge.toLowerCase();
+  if (b === "upcoming" || b === "up-coming" || b === "up coming") {
+    return "bg-gradient-to-r from-purple-600 to-indigo-600 text-white";
+  }
+  if (b === "new") return "bg-green-600 text-white";
+  if (b === "best seller") return "bg-amber-500 text-white";
+  if (b === "premium") {
+    return "bg-gradient-to-r from-amber-500 to-yellow-500 text-white";
+  }
+  if (b === "heavy duty") return "bg-slate-800 text-white";
+  return "bg-amber-500 text-white";
+}
+
+/**
+ * Returns the first valid product image URL, or empty string.
+ */
+export function getProductImageUrl(p: any): string {
+  if (!p) return "";
+  if (Array.isArray(p.images) && p.images.length > 0 && p.images[0]) {
+    return p.images[0];
+  }
+  if (typeof p.image === "string" && p.image) {
+    return p.image;
+  }
+  return "";
+}
