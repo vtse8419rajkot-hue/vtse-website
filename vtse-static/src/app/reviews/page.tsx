@@ -6,11 +6,16 @@ import Navbar from "@/components/site/Navbar";
 import Footer from "@/components/site/Footer";
 import { fetchAPI } from "@/lib/api";
 import { Stars } from "@/components/site/helpers";
-import { ArrowLeft, Loader2, Star, MessageSquare, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Loader2, Star, MessageSquare, CheckCircle2, Copy, ExternalLink, Check } from "lucide-react";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL ||
   "https://vtse-api.vtse-rjt.workers.dev";
+
+// Google review link — opens Google search for VTSE where users can find the
+// "Write a review" button. Replace with direct place ID link if available:
+// https://search.google.com/local/writereview?placeid=YOUR_PLACE_ID
+const GOOGLE_REVIEW_URL = "https://www.google.com/search?q=Vishvakarma+Techno+Steel+Equipments+Rajkot";
 
 function ReviewsPageInner() {
   const searchParams = useSearchParams();
@@ -31,6 +36,8 @@ function ReviewsPageInner() {
   const [reviewText, setReviewText] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [lastReview, setLastReview] = useState({ name: "", company: "", rating: 5, reviewText: "" });
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     fetchAPI<any[]>("/api/reviews")
@@ -57,6 +64,8 @@ function ReviewsPageInner() {
           source: "reviews-page",
         }),
       });
+      // Save the review for display in the "Thank you" section
+      setLastReview({ name, company, rating, reviewText });
       setSubmitted(true);
       setName("");
       setCompany("");
@@ -70,6 +79,13 @@ function ReviewsPageInner() {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const copyReview = () => {
+    const text = `${lastReview.reviewText}\n\n— ${lastReview.name}${lastReview.company ? `, ${lastReview.company}` : ""}`;
+    navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 3000);
   };
 
   if (loading)
@@ -107,9 +123,47 @@ function ReviewsPageInner() {
                 <CheckCircle2 className="w-8 h-8 text-green-600" />
               </div>
               <h3 className="text-lg font-bold text-slate-900 mb-2">Thank you for your review!</h3>
-              <p className="text-sm text-slate-500 mb-5">
+              <p className="text-sm text-slate-500 mb-4">
                 Your review has been submitted and will appear here once approved.
               </p>
+
+              {/* Show the submitted review for easy copy */}
+              {lastReview.reviewText && (
+                <div className="bg-slate-50 rounded-xl p-4 mb-5 text-left max-w-lg mx-auto">
+                  <div className="flex items-center gap-1 mb-2">
+                    {[1, 2, 3, 4, 5].map((s) => (
+                      <Star key={s} size={16} className={lastReview.rating >= s ? "fill-amber-400 text-amber-400" : "text-slate-300"} />
+                    ))}
+                  </div>
+                  <p className="text-sm text-slate-700 mb-2 italic">"{lastReview.reviewText}"</p>
+                  <p className="text-xs text-slate-400">— {lastReview.name}{lastReview.company ? `, ${lastReview.company}` : ""}</p>
+                  <button
+                    onClick={copyReview}
+                    className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700 transition-colors"
+                  >
+                    {copied ? <><Check size={14} /> Copied!</> : <><Copy size={14} /> Copy Review</>}
+                  </button>
+                </div>
+              )}
+
+              {/* Post on Google button */}
+              {lastReview.rating >= 4 && (
+                <div className="bg-blue-50 rounded-xl p-4 mb-4 max-w-lg mx-auto">
+                  <p className="text-sm font-semibold text-slate-800 mb-1">⭐ Post your review on Google too!</p>
+                  <p className="text-xs text-slate-500 mb-3">
+                    Help others find us by posting your review on Google. Click below, then paste your review.
+                  </p>
+                  <a
+                    href={GOOGLE_REVIEW_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 bg-blue-600 text-white font-semibold px-5 py-2.5 rounded-xl hover:bg-blue-700 transition-colors text-sm"
+                  >
+                    <ExternalLink size={16} /> Post on Google
+                  </a>
+                </div>
+              )}
+
               <button
                 onClick={() => setSubmitted(false)}
                 className="inline-flex items-center gap-2 bg-teal-600 text-white font-semibold px-5 py-2.5 rounded-xl hover:bg-teal-700 transition-colors"
