@@ -53,6 +53,7 @@ function ReviewsPageInner() {
     if (!name.trim() || !reviewText.trim()) return;
     setSubmitting(true);
     try {
+      // 1. Save review to website DB
       await fetch(`${API_BASE}/api/feedback`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -64,13 +65,30 @@ function ReviewsPageInner() {
           source: "reviews-page",
         }),
       });
-      // Save the review for display in the "Thank you" section
+
+      // 2. Copy review text to clipboard so user can paste on Google
+      const reviewTextToCopy = `${reviewText}\n\n— ${name}${company ? `, ${company}` : ""}`;
+      try {
+        await navigator.clipboard.writeText(reviewTextToCopy);
+      } catch {}
+
+      // 3. Save for "Thank you" display
       setLastReview({ name, company, rating, reviewText });
       setSubmitted(true);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 3000);
       setName("");
       setCompany("");
       setReviewText("");
-      // Refresh reviews list so the new one (once approved) shows up
+
+      // 4. For 4-5 star ratings — auto-redirect to Google review page after 2 seconds
+      if (rating >= 4) {
+        setTimeout(() => {
+          window.open(GOOGLE_REVIEW_URL, "_blank", "noopener,noreferrer");
+        }, 2000);
+      }
+
+      // Refresh reviews list
       fetchAPI<any[]>("/api/reviews")
         .then((data) => setReviews(data || []))
         .catch(() => {});
@@ -130,28 +148,32 @@ function ReviewsPageInner() {
               {/* Show the submitted review for easy copy */}
               {lastReview.reviewText && (
                 <div className="bg-slate-50 rounded-xl p-4 mb-5 text-left max-w-lg mx-auto">
-                  <div className="flex items-center gap-1 mb-2">
-                    {[1, 2, 3, 4, 5].map((s) => (
-                      <Star key={s} size={16} className={lastReview.rating >= s ? "fill-amber-400 text-amber-400" : "text-slate-300"} />
-                    ))}
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-1">
+                      {[1, 2, 3, 4, 5].map((s) => (
+                        <Star key={s} size={16} className={lastReview.rating >= s ? "fill-amber-400 text-amber-400" : "text-slate-300"} />
+                      ))}
+                    </div>
+                    <button
+                      onClick={copyReview}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700 transition-colors"
+                    >
+                      {copied ? <><Check size={12} /> Copied!</> : <><Copy size={12} /> Copy</>}
+                    </button>
                   </div>
                   <p className="text-sm text-slate-700 mb-2 italic">"{lastReview.reviewText}"</p>
                   <p className="text-xs text-slate-400">— {lastReview.name}{lastReview.company ? `, ${lastReview.company}` : ""}</p>
-                  <button
-                    onClick={copyReview}
-                    className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700 transition-colors"
-                  >
-                    {copied ? <><Check size={14} /> Copied!</> : <><Copy size={14} /> Copy Review</>}
-                  </button>
                 </div>
               )}
 
-              {/* Post on Google button */}
-              {lastReview.rating >= 4 && (
+              {/* Auto-redirect notice for 4-5 star ratings */}
+              {lastReview.rating >= 4 ? (
                 <div className="bg-blue-50 rounded-xl p-4 mb-4 max-w-lg mx-auto">
-                  <p className="text-sm font-semibold text-slate-800 mb-1">⭐ Post your review on Google too!</p>
+                  <p className="text-sm font-semibold text-slate-800 mb-1">
+                    ⭐ Opening Google Review page...
+                  </p>
                   <p className="text-xs text-slate-500 mb-3">
-                    Help others find us by posting your review on Google. Click below, then paste your review.
+                    Your review has been copied to clipboard. When Google opens, simply paste it (Ctrl+V) and submit!
                   </p>
                   <a
                     href={GOOGLE_REVIEW_URL}
@@ -159,9 +181,13 @@ function ReviewsPageInner() {
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 bg-blue-600 text-white font-semibold px-5 py-2.5 rounded-xl hover:bg-blue-700 transition-colors text-sm"
                   >
-                    <ExternalLink size={16} /> Post on Google
+                    <ExternalLink size={16} /> Open Google Review Now
                   </a>
                 </div>
+              ) : (
+                <p className="text-xs text-slate-400 mb-4 max-w-md mx-auto">
+                  Thank you for your feedback. We'll review your comments and improve.
+                </p>
               )}
 
               <button
