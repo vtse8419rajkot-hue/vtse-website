@@ -61,10 +61,13 @@ export default function AIChat() {
       {/* Floating button */}
       <button
         onClick={() => setOpen(!open)}
-        className="fixed bottom-5 right-5 z-[100] w-14 h-14 rounded-full bg-gradient-to-br from-amber-500 to-amber-600 text-white shadow-xl hover:scale-110 transition-transform flex items-center justify-center animate-pulse"
-        aria-label="AI Chat"
+        className="fixed bottom-5 right-5 z-[100] flex items-center gap-2 rounded-full bg-gradient-to-br from-amber-500 to-amber-600 text-white shadow-xl hover:scale-105 transition-transform pl-4 pr-5 h-14 group"
+        aria-label="Chat with AI"
       >
-        {open ? <X size={24} /> : <MessageCircle size={24} />}
+        {open ? <X size={22} /> : <MessageCircle size={22} className="animate-pulse" />}
+        {!open && (
+          <span className="font-semibold text-sm whitespace-nowrap">Chat with AI</span>
+        )}
       </button>
 
       {/* Chat window */}

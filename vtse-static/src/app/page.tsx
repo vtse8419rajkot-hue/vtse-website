@@ -156,7 +156,7 @@ export default function Home() {
       {showSearch && !searchOpen && (
         <button
           onClick={() => setSearchOpen(true)}
-          className="fixed bottom-6 right-6 z-40 w-14 h-14 rounded-full bg-gradient-to-r from-[#0d6b6b] to-[#0F2B23] text-white shadow-lg hover:shadow-xl hover:scale-105 transition-all flex items-center justify-center"
+          className="fixed bottom-6 left-6 z-40 w-14 h-14 rounded-full bg-gradient-to-r from-[#0d6b6b] to-[#0F2B23] text-white shadow-lg hover:shadow-xl hover:scale-105 transition-all flex items-center justify-center"
           aria-label="Search products"
         >
           <Search size={24} />
