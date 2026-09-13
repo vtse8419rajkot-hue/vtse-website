@@ -1163,6 +1163,8 @@ app.post('/api/admin/totp-setup', adminAuth, async (c) => {
   }
 });
 
+
+
 // Emergency disable TOTP — GET endpoint, no code required
 app.get('/api/admin/totp-emergency-disable', adminAuth, async (c) => {
   try {
