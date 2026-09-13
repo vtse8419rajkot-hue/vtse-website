@@ -1126,6 +1126,21 @@ app.post('/api/admin/totp-setup', adminAuth, async (c) => {
       return c.json({ secret, backupCodes, message: 'Secret generated. Program your Arduino with this secret, then verify with a code.' });
     }
 
+    if (action === 'showcode') {
+      // Show current expected TOTP code so user can compare with Arduino
+      if (!adminRow.totpSecret) return c.json({ error: 'Generate a secret first' }, 400);
+      const currentCode = await generateTOTP(adminRow.totpSecret, Date.now());
+      const serverUTC = new Date().toISOString();
+      const secondsLeft = 30 - Math.floor((Date.now() / 1000) % 30);
+      return c.json({
+        currentCode,
+        serverUTC,
+        secondsLeft,
+        secret: adminRow.totpSecret,
+        message: `Server expects code: ${currentCode}. Compare with your Arduino LCD.`
+      });
+    }
+
     if (action === 'verify') {
       if (!adminRow.totpSecret) return c.json({ error: 'Generate a secret first' }, 400);
       if (!code) return c.json({ error: 'Code required' }, 400);
