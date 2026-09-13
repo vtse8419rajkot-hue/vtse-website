@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
+import { Search, X, ArrowRight } from "lucide-react";
 import Navbar from "@/components/site/Navbar";
 import Hero from "@/components/site/Hero";
 import {
@@ -14,7 +16,7 @@ import ContactSection from "@/components/site/ContactSection";
 import AIChat from "@/components/site/AIChat";
 import Footer from "@/components/site/Footer";
 import type { ProductCardData } from "@/components/site/ProductCard";
-import { fetchAPI } from "@/lib/api";
+import { fetchAPI, createSlug } from "@/lib/api";
 
 interface HomeData {
   products: any[];
@@ -42,6 +44,19 @@ const CAT_IMAGES: Record<string, string> = {
 export default function Home() {
   const [data, setData] = useState<HomeData>(EMPTY);
   const [error, setError] = useState<string | null>(null);
+
+  // Floating search button + overlay state (Feature 2)
+  const [showSearch, setShowSearch] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setShowSearch(window.scrollY > 600);
+    };
+    window.addEventListener("scroll", handleScroll);
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -134,6 +149,84 @@ export default function Home() {
       {error && (
         <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[100] px-4 py-2 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">
           ⚠️ API connection issue: {error}. Some sections may be empty.
+        </div>
+      )}
+
+      {/* Floating Search Button (Feature 2) */}
+      {showSearch && !searchOpen && (
+        <button
+          onClick={() => setSearchOpen(true)}
+          className="fixed bottom-6 right-6 z-40 w-14 h-14 rounded-full bg-gradient-to-r from-[#0d6b6b] to-[#0F2B23] text-white shadow-lg hover:shadow-xl hover:scale-105 transition-all flex items-center justify-center"
+          aria-label="Search products"
+        >
+          <Search size={24} />
+        </button>
+      )}
+
+      {/* Search Overlay (Feature 2) */}
+      {searchOpen && (
+        <div
+          className="fixed inset-0 z-[9999] bg-black/50 backdrop-blur-sm flex items-start justify-center pt-20 px-4"
+          onClick={() => setSearchOpen(false)}
+        >
+          <div
+            className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-4 border-b border-slate-100 flex items-center gap-3">
+              <Search className="w-5 h-5 text-slate-400" />
+              <input
+                type="text"
+                autoFocus
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search machines by name or model..."
+                className="flex-1 text-sm outline-none"
+              />
+              <button
+                onClick={() => setSearchOpen(false)}
+                className="text-slate-400 hover:text-slate-600"
+                aria-label="Close search"
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <div className="max-h-96 overflow-y-auto">
+              {searchQuery &&
+                data.products
+                  .filter(
+                    (p) =>
+                      p.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                      p.model?.toLowerCase().includes(searchQuery.toLowerCase()),
+                  )
+                  .slice(0, 10)
+                  .map((p) => (
+                    <Link
+                      key={p.id}
+                      href={`/product/${createSlug(p.name)}/`}
+                      onClick={() => setSearchOpen(false)}
+                      className="flex items-center gap-3 p-3 hover:bg-slate-50 border-b border-slate-50"
+                    >
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-slate-800 truncate">{p.name}</p>
+                        <p className="text-xs text-slate-400 font-mono">{p.model}</p>
+                      </div>
+                      <ArrowRight size={16} className="text-teal-600" />
+                    </Link>
+                  ))}
+              {searchQuery &&
+                data.products.filter(
+                  (p) =>
+                    p.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                    p.model?.toLowerCase().includes(searchQuery.toLowerCase()),
+                ).length === 0 && (
+                  <p className="text-center py-8 text-slate-400 text-sm">No machines found</p>
+                )}
+              {!searchQuery && (
+                <p className="text-center py-8 text-slate-400 text-sm">Start typing to search...</p>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </main>

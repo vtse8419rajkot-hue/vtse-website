@@ -109,6 +109,42 @@ export default function Footer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [content]);
 
+  // ─────────────────────────────────────────────────────────────
+  // Newsletter subscription state (added — Feature 1)
+  // ─────────────────────────────────────────────────────────────
+  const [subEmail, setSubEmail] = useState("");
+  const [subscribing, setSubscribing] = useState(false);
+  const [subMsg, setSubMsg] = useState("");
+  const [subMsgType, setSubMsgType] = useState<"success" | "error">("success");
+
+  const handleSubscribe = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!subEmail.trim()) return;
+    setSubscribing(true);
+    setSubMsg("");
+    try {
+      const res = await fetch(`${API_URL}/api/subscribe`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: subEmail }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setSubMsg("✓ Subscribed! Thank you for joining.");
+        setSubMsgType("success");
+        setSubEmail("");
+      } else {
+        setSubMsg(data.error || "Failed to subscribe");
+        setSubMsgType("error");
+      }
+    } catch {
+      setSubMsg("Failed to subscribe. Please try again.");
+      setSubMsgType("error");
+    }
+    setSubscribing(false);
+    setTimeout(() => setSubMsg(""), 5000);
+  };
+
   // Alias siteContent as `c` for brevity (per task spec).
   const c = siteContent || {};
 
@@ -261,6 +297,34 @@ export default function Footer({
                 <p className="text-xs text-slate-500">Team contacts loading…</p>
               )}
             </div>
+          </div>
+        </div>
+
+        {/* Subscription Box — added (Feature 1) */}
+        <div className="mt-8 pt-8 border-t border-slate-800">
+          <div className="max-w-md mx-auto text-center">
+            <h4 className="font-semibold text-white mb-2 text-sm uppercase tracking-wide">Stay Updated</h4>
+            <p className="text-xs text-slate-400 mb-4">Subscribe to get notified about new products and updates</p>
+            <form onSubmit={handleSubscribe} className="flex gap-2">
+              <input
+                type="email"
+                value={subEmail}
+                onChange={(e) => setSubEmail(e.target.value)}
+                placeholder="Enter your email"
+                required
+                className="flex-1 px-3 py-2.5 rounded-lg bg-slate-800 border border-slate-700 text-white text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500"
+              />
+              <button
+                type="submit"
+                disabled={subscribing}
+                className="px-4 py-2.5 rounded-lg bg-gradient-to-r from-teal-600 to-teal-700 text-white text-sm font-semibold hover:from-teal-700 hover:to-teal-800 disabled:opacity-50 transition-all shrink-0"
+              >
+                {subscribing ? "..." : "Subscribe"}
+              </button>
+            </form>
+            {subMsg && (
+              <p className={`text-xs mt-2 ${subMsgType === 'error' ? 'text-red-400' : 'text-green-400'}`}>{subMsg}</p>
+            )}
           </div>
         </div>
 

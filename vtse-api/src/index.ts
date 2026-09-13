@@ -1069,6 +1069,33 @@ app.get('/api/admin/totp-status', adminAuth, async (c) => {
   }
 });
 
+// ═══════════════════════════════════════════════════════════════
+// NEWSLETTER SUBSCRIBERS — registered before /:table catch-all so
+// Hono routes these explicit paths first.
+// ═══════════════════════════════════════════════════════════════
+
+// Admin: list all subscribers
+app.get('/api/admin/subscribers', adminAuth, async (c) => {
+  try {
+    const { results } = await c.env.DB.prepare('SELECT * FROM Subscriber ORDER BY subscribedAt DESC').all();
+    return c.json(results);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// Admin: delete a subscriber
+app.delete('/api/admin/subscribers', adminAuth, async (c) => {
+  try {
+    const id = c.req.query('id');
+    if (!id) return c.json({ error: 'ID required' }, 400);
+    await c.env.DB.prepare('DELETE FROM Subscriber WHERE id = ?').bind(id).run();
+    return c.json({ ok: true });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
 app.get('/api/admin/:table', adminAuth, async (c) => {
   try {
     const raw = c.req.param('table');
@@ -1273,6 +1300,25 @@ app.post("/api/feedback", async (c) => {
       "INSERT INTO Review (id, customerName, companyName, rating, displayRating, reviewText, email, mobile, city, approved, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     ).bind(id, body.name || "", body.company || "", body.rating || 5, body.rating || 5, body.reviewText || "", "", "", "", 0, body.source || "popup").run();
     return c.json({ ok: true, id });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// ═══════════════════════════════════════════════════════════════
+// NEWSLETTER SUBSCRIBERS
+// ═══════════════════════════════════════════════════════════════
+
+// Public subscribe endpoint
+app.post('/api/subscribe', async (c) => {
+  try {
+    const { email } = await c.req.json();
+    if (!email || !email.includes('@')) return c.json({ error: 'Valid email required' }, 400);
+    const id = 'sub-' + Date.now().toString(36);
+    await c.env.DB.prepare(
+      'INSERT OR IGNORE INTO Subscriber (id, email, subscribedAt, active) VALUES (?, ?, ?, 1)'
+    ).bind(id, email.toLowerCase().trim(), Date.now()).run();
+    return c.json({ ok: true, message: 'Subscribed successfully' });
   } catch (e) {
     return c.json({ error: (e as Error).message }, 500);
   }

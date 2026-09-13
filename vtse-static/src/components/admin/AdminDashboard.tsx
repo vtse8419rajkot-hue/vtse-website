@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard, Package, FolderTree, FileText, Award, Newspaper,
-  Users, Star, HelpCircle, Phone, Share2, LogOut, Plus, Trash2, Edit, Save, X, Loader2, RefreshCw, Check, Shield, Sparkles, Search, Cpu, Calendar, ClipboardPaste
+  Users, Star, HelpCircle, Phone, Share2, LogOut, Plus, Trash2, Edit, Save, X, Loader2, RefreshCw, Check, Shield, Sparkles, Search, Cpu, Calendar, ClipboardPaste, Mail
 } from "lucide-react";
 import {
   adminFetch, adminPost, adminPut, adminDelete,
@@ -29,7 +29,7 @@ import ImageUploader from "./ImageUploader";
 type TabId =
   | "dashboard" | "products" | "categories" | "content"
   | "certificates" | "blog" | "clients" | "reviews"
-  | "faq" | "footer" | "social" | "totp";
+  | "faq" | "footer" | "social" | "totp" | "subscribers";
 
 interface Category {
   id?: string;
@@ -95,6 +95,7 @@ const TABS: { id: TabId; label: string; icon: any }[] = [
   { id: "footer", label: "Footer Contacts", icon: Phone },
   { id: "totp", label: "TOTP Setup", icon: Cpu },
   { id: "social", label: "Social Links", icon: Share2 },
+  { id: "subscribers", label: "Subscribers", icon: Mail },
 ];
 
 const STOCK_STATUS = ["In Stock", "Made to Order", "Out of Stock"];
@@ -2223,6 +2224,80 @@ const GENERIC_TABS: Record<string, GenericTabConfig> = {
 
 
 // ═══════════════════════════════════════════════════════════════
+// Subscribers Tab — newsletter subscribers (Feature 1)
+// ═══════════════════════════════════════════════════════════════
+function SubscribersTab({ toast }: { toast: ToastFn }) {
+  const [items, setItems] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    adminFetch<any[]>("/api/admin/subscribers")
+      .then(data => { if (!cancelled) { setItems(Array.isArray(data) ? data : []); } })
+      .catch(() => { if (!cancelled) toast("Failed to load subscribers", "error"); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [reloadKey, toast]);
+
+  const reload = () => { setLoading(true); setReloadKey(k => k + 1); };
+
+  const handleDelete = async (id: string) => {
+    if (!window.confirm("Delete this subscriber?")) return;
+    try {
+      await adminDelete(`/api/admin/subscribers?id=${encodeURIComponent(id)}`);
+      toast("Subscriber deleted");
+      reload();
+    } catch (e: any) { toast(e.message || "Delete failed", "error"); }
+  };
+
+  const copyAllEmails = () => {
+    const emails = items.map(s => s.email).filter(Boolean).join(", ");
+    navigator.clipboard.writeText(emails);
+    toast(`${items.length} emails copied to clipboard`);
+  };
+
+  if (loading) return <Spinner label="Loading subscribers..." />;
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-2xl font-bold text-[#0F2B23] flex items-center gap-2">
+          <Mail className="w-6 h-6 text-[#0d6b6b]" />
+          Subscribers <span className="text-slate-400 text-base">({items.length})</span>
+        </h2>
+        {items.length > 0 && (
+          <button onClick={copyAllEmails} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0d6b6b] text-white text-sm font-semibold hover:bg-[#0F2B23]">
+            Copy All Emails
+          </button>
+        )}
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        {items.map(s => (
+          <div key={s.id} className="glass-card rounded-2xl p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex-1 min-w-0">
+                <p className="font-medium text-slate-800 text-sm truncate">{s.email}</p>
+                <p className="text-xs text-slate-400 mt-1">
+                  {s.subscribedAt ? new Date(s.subscribedAt).toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}
+                </p>
+              </div>
+              <button onClick={() => handleDelete(s.id)} className="p-2 text-red-500 hover:bg-red-50 rounded-lg shrink-0" aria-label="Delete">
+                <Trash2 size={14} />
+              </button>
+            </div>
+          </div>
+        ))}
+        {items.length === 0 && (
+          <p className="col-span-full text-center py-12 text-slate-400">No subscribers yet.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+
+// ═══════════════════════════════════════════════════════════════
 // TOTP Setup — Hardware Token (Arduino)
 // ═══════════════════════════════════════════════════════════════
 function TOTPTab({ toast }: { toast: ToastFn }) {
@@ -2485,6 +2560,7 @@ export default function AdminDashboard() {
           {tab === "social" && (
             <GenericListTab {...GENERIC_TABS.social} toast={toast} />
           )}
+          {tab === "subscribers" && <SubscribersTab toast={toast} />}
         </main>
       </div>
 
