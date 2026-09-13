@@ -29,19 +29,25 @@
 
 // ═══════════════════════════════════════════════════════════════
 // CONFIGURATION — Replace with your TOTP secret from admin dashboard
-// Also set your CURRENT LOCAL TIME below (24-hour format)
+// Set time to UTC (not local time!) — TOTP uses UTC timestamps
 // ═══════════════════════════════════════════════════════════════
 const char* SECRET = "YOUR_SECRET_HERE"; // ← REPLACE with admin panel secret
 
-// Set your current time here (24-hour format) — used to sync RTC
-// Format: Year, Month, Day, Hour, Minute, Second
-// Example: 2026, 9, 13, 15, 30, 0 means Sep 13, 2026, 3:30:00 PM
+// Set time to UTC here — NOT your local time!
+// India is UTC+5:30, so if your local time is 3:30 PM (15:30),
+// UTC time is 10:00 AM (10:00). Subtract 5 hours 30 minutes.
+//
+// Example: Local 3:30 PM → UTC 10:00 AM → SET_HOUR=10, SET_MINUTE=00
+// Example: Local 10:00 AM → UTC 4:30 AM → SET_HOUR=4, SET_MINUTE=30
+// Example: Local 6:00 PM → UTC 12:30 PM → SET_HOUR=12, SET_MINUTE=30
+//
+// CHECK: Go to https://time.is/UTC to see current UTC time
 const int SET_YEAR = 2026;
 const int SET_MONTH = 9;
 const int SET_DAY = 13;
-const int SET_HOUR = 15;    // Your current hour (24h format)
-const int SET_MINUTE = 30;  // Your current minute
-const int SET_SECOND = 0;   // Your current second
+const int SET_HOUR = 10;    // ← UTC HOUR (not local!) — check time.is/UTC
+const int SET_MINUTE = 15;  // ← UTC MINUTE
+const int SET_SECOND = 0;   // ← UTC SECOND
 
 // TOTP parameters
 const int TIME_STEP = 30;

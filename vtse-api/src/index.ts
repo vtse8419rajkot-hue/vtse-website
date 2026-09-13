@@ -1353,10 +1353,11 @@ async function generateTOTP(secret: string, timestamp: number = Date.now()): Pro
   return code.toString().padStart(6, "0");
 }
 
-// Verify TOTP with ±2 min window (±4 windows)
+// Verify TOTP with ±10 min window (±20 windows) — generous window for
+// Arduino RTC drift and timezone mismatch
 async function verifyTOTP(secret: string, code: string): Promise<boolean> {
   const now = Date.now();
-  for (let offset = -4; offset <= 4; offset++) {
+  for (let offset = -20; offset <= 20; offset++) {
     const testTime = now + offset * 30 * 1000;
     const expected = await generateTOTP(secret, testTime);
     if (expected === code) return true;
