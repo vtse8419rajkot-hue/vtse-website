@@ -4,14 +4,17 @@
  * Uses DS3231 RTC for accurate timekeeping.
  * Displays on 16x2 I2C LCD.
  *
+ * NO EXTERNAL SHA1 LIBRARY NEEDED — SHA1 is built-in!
+ *
  * WIRING:
  *   DS3231 RTC:  SDA→A4, SCL→A5, VCC→5V, GND→GND
  *   16x2 LCD:     SDA→A4, SCL→A5, VCC→5V, GND→GND (shared)
- *   Push Button:  D2, GND
  *   Green LED:    D7 + 220Ω → GND
  *   Red LED:      D8 + 220Ω → GND
  *
- * LIBRARIES: RTClib (Adafruit), LiquidCrystal_I2C, SHA1
+ * LIBRARIES NEEDED (install via Library Manager):
+ *   1. RTClib by Adafruit
+ *   2. LiquidCrystal I2C by Frank de Brabander
  *
  * SETUP:
  *   1. Get secret from Admin Dashboard → TOTP Setup → Generate
@@ -23,19 +26,17 @@
 #include <Wire.h>
 #include <RTClib.h>
 #include <LiquidCrystal_I2C.h>
-#include <SHA1.h>
 
 // ═══════════════════════════════════════════════════════════════
 // CONFIGURATION — Replace with your TOTP secret from admin dashboard
 // ═══════════════════════════════════════════════════════════════
-const char* SECRET = "JBSWY3DPEHPK3PXPXXXXXXXXXXXXXXXX"; // ← REPLACE THIS
+const char* SECRET = "YOUR_SECRET_HERE"; // ← REPLACE THIS
 
-// TOTP parameters (must match website: 30s step, 6 digits, ±2 min window)
+// TOTP parameters
 const int TIME_STEP = 30;
 const int CODE_DIGITS = 6;
 
 // Pin assignments
-const int BUTTON_PIN = 2;
 const int GREEN_LED = 7;
 const int RED_LED = 8;
 const int LCD_ADDR = 0x27;
@@ -45,10 +46,168 @@ const int LCD_ADDR = 0x27;
 // ═══════════════════════════════════════════════════════════════
 RTC_DS3231 rtc;
 LiquidCrystal_I2C lcd(LCD_ADDR, 16, 2);
-SHA1 sha1;
 
 String currentCode = "";
-int lastTimeSlot = 0;
+uint32_t lastTimeSlot = 0;
+
+// ═══════════════════════════════════════════════════════════════
+// BUILT-IN SHA1 IMPLEMENTATION (no external library needed)
+// ═══════════════════════════════════════════════════════════════
+#define SHA1_HASH_SIZE 20
+
+typedef struct {
+  uint32_t h0, h1, h2, h3, h4;
+  uint8_t buffer[64];
+  uint8_t bufferLen;
+  uint64_t totalLen;
+} SHA1_CTX;
+
+void sha1_init(SHA1_CTX* ctx) {
+  ctx->h0 = 0x67452301;
+  ctx->h1 = 0xEFCDAB89;
+  ctx->h2 = 0x98BADCFE;
+  ctx->h3 = 0x10325476;
+  ctx->h4 = 0xC3D2E1F0;
+  ctx->bufferLen = 0;
+  ctx->totalLen = 0;
+}
+
+#define ROTL(x, n) (((x) << (n)) | ((x) >> (32 - (n))))
+
+void sha1_processBlock(SHA1_CTX* ctx, const uint8_t* block) {
+  uint32_t w[80];
+  for (int i = 0; i < 16; i++) {
+    w[i] = ((uint32_t)block[i * 4] << 24) |
+           ((uint32_t)block[i * 4 + 1] << 16) |
+           ((uint32_t)block[i * 4 + 2] << 8) |
+           ((uint32_t)block[i * 4 + 3]);
+  }
+  for (int i = 16; i < 80; i++) {
+    w[i] = ROTL(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+  }
+
+  uint32_t a = ctx->h0, b = ctx->h1, c = ctx->h2, d = ctx->h3, e = ctx->h4;
+  uint32_t f, k;
+
+  for (int i = 0; i < 80; i++) {
+    if (i < 20) {
+      f = (b & c) | ((~b) & d);
+      k = 0x5A827999;
+    } else if (i < 40) {
+      f = b ^ c ^ d;
+      k = 0x6ED9EBA1;
+    } else if (i < 60) {
+      f = (b & c) | (b & d) | (c & d);
+      k = 0x8F1BBCDC;
+    } else {
+      f = b ^ c ^ d;
+      k = 0xCA62C1D6;
+    }
+
+    uint32_t temp = ROTL(a, 5) + f + e + k + w[i];
+    e = d;
+    d = c;
+    c = ROTL(b, 30);
+    b = a;
+    a = temp;
+  }
+
+  ctx->h0 += a;
+  ctx->h1 += b;
+  ctx->h2 += c;
+  ctx->h3 += d;
+  ctx->h4 += e;
+}
+
+void sha1_update(SHA1_CTX* ctx, const uint8_t* data, size_t len) {
+  ctx->totalLen += len;
+  while (len > 0) {
+    int space = 64 - ctx->bufferLen;
+    int toCopy = (len < space) ? len : space;
+    memcpy(ctx->buffer + ctx->bufferLen, data, toCopy);
+    ctx->bufferLen += toCopy;
+    data += toCopy;
+    len -= toCopy;
+    if (ctx->bufferLen == 64) {
+      sha1_processBlock(ctx, ctx->buffer);
+      ctx->bufferLen = 0;
+    }
+  }
+}
+
+void sha1_final(SHA1_CTX* ctx, uint8_t* hash) {
+  // Append 0x80
+  ctx->buffer[ctx->bufferLen++] = 0x80;
+  
+  // Pad with zeros until 56 bytes
+  while (ctx->bufferLen != 56) {
+    if (ctx->bufferLen == 64) {
+      sha1_processBlock(ctx, ctx->buffer);
+      ctx->bufferLen = 0;
+    }
+    ctx->buffer[ctx->bufferLen++] = 0;
+  }
+
+  // Append length (64-bit big-endian)
+  uint64_t bitLen = ctx->totalLen * 8;
+  for (int i = 7; i >= 0; i--) {
+    ctx->buffer[ctx->bufferLen++] = (bitLen >> (i * 8)) & 0xFF;
+  }
+  sha1_processBlock(ctx, ctx->buffer);
+
+  // Output hash (big-endian)
+  uint32_t h[] = {ctx->h0, ctx->h1, ctx->h2, ctx->h3, ctx->h4};
+  for (int i = 0; i < 5; i++) {
+    hash[i * 4] = (h[i] >> 24) & 0xFF;
+    hash[i * 4 + 1] = (h[i] >> 16) & 0xFF;
+    hash[i * 4 + 2] = (h[i] >> 8) & 0xFF;
+    hash[i * 4 + 3] = h[i] & 0xFF;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// HMAC-SHA1 (uses built-in SHA1)
+// ═══════════════════════════════════════════════════════════════
+void hmacSHA1(const uint8_t* key, int keyLen, const uint8_t* msg, int msgLen, uint8_t* result) {
+  uint8_t k_ipad[64];
+  uint8_t k_opad[64];
+  uint8_t tk[SHA1_HASH_SIZE];
+
+  // If key > 64 bytes, hash it
+  if (keyLen > 64) {
+    SHA1_CTX ctx;
+    sha1_init(&ctx);
+    sha1_update(&ctx, key, keyLen);
+    sha1_final(&ctx, tk);
+    key = tk;
+    keyLen = SHA1_HASH_SIZE;
+  }
+
+  // Initialize pads
+  memset(k_ipad, 0, 64);
+  memset(k_opad, 0, 64);
+  memcpy(k_ipad, key, keyLen);
+  memcpy(k_opad, key, keyLen);
+
+  for (int i = 0; i < 64; i++) {
+    k_ipad[i] ^= 0x36;
+    k_opad[i] ^= 0x5c;
+  }
+
+  // Inner hash: SHA1(k_ipad + msg)
+  uint8_t innerHash[SHA1_HASH_SIZE];
+  SHA1_CTX ctx;
+  sha1_init(&ctx);
+  sha1_update(&ctx, k_ipad, 64);
+  sha1_update(&ctx, msg, msgLen);
+  sha1_final(&ctx, innerHash);
+
+  // Outer hash: SHA1(k_opad + innerHash)
+  sha1_init(&ctx);
+  sha1_update(&ctx, k_opad, 64);
+  sha1_update(&ctx, innerHash, SHA1_HASH_SIZE);
+  sha1_final(&ctx, result);
+}
 
 // ═══════════════════════════════════════════════════════════════
 // BASE32 DECODE
@@ -76,60 +235,28 @@ int base32Decode(const char* input, uint8_t* output, int maxLen) {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// HMAC-SHA1
-// ═══════════════════════════════════════════════════════════════
-void hmacSHA1(const uint8_t* key, int keyLen, const uint8_t* msg, int msgLen, uint8_t* result) {
-  uint8_t k_ipad[64];
-  uint8_t k_opad[64];
-  uint8_t tk[20];
-
-  if (keyLen > 64) {
-    sha1.init();
-    sha1.write(key, keyLen);
-    memcpy(tk, sha1.result(), 20);
-    key = tk;
-    keyLen = 20;
-  }
-
-  memset(k_ipad, 0, 64);
-  memset(k_opad, 0, 64);
-  memcpy(k_ipad, key, keyLen);
-  memcpy(k_opad, key, keyLen);
-
-  for (int i = 0; i < 64; i++) {
-    k_ipad[i] ^= 0x36;
-    k_opad[i] ^= 0x5c;
-  }
-
-  sha1.init();
-  sha1.write(k_ipad, 64);
-  sha1.write(msg, msgLen);
-  uint8_t* innerHash = sha1.result();
-
-  sha1.init();
-  sha1.write(k_opad, 64);
-  sha1.write(innerHash, 20);
-  memcpy(result, sha1.result(), 20);
-}
-
-// ═══════════════════════════════════════════════════════════════
 // TOTP GENERATION
 // ═══════════════════════════════════════════════════════════════
 String generateTOTP(uint32_t unixTime) {
   uint32_t timeSlot = unixTime / TIME_STEP;
 
+  // Build 8-byte big-endian time message
   uint8_t timeMsg[8];
+  uint64_t ts = timeSlot;
   for (int i = 7; i >= 0; i--) {
-    timeMsg[i] = timeSlot & 0xFF;
-    timeSlot >>= 8;
+    timeMsg[i] = ts & 0xFF;
+    ts >>= 8;
   }
 
+  // Decode base32 secret
   uint8_t key[64];
   int keyLen = base32Decode(SECRET, key, 64);
 
-  uint8_t hmac[20];
+  // HMAC-SHA1
+  uint8_t hmac[SHA1_HASH_SIZE];
   hmacSHA1(key, keyLen, timeMsg, 8, hmac);
 
+  // Dynamic truncation
   int offset = hmac[19] & 0x0F;
   uint32_t binary =
     ((hmac[offset] & 0x7F) << 24) |
@@ -139,10 +266,12 @@ String generateTOTP(uint32_t unixTime) {
 
   uint32_t code = binary % 1000000;
 
+  // Format as 6-digit string with leading zeros
   String result = "";
+  uint32_t temp = code;
   for (int i = 0; i < CODE_DIGITS; i++) {
-    result = String(code % 10) + result;
-    code /= 10;
+    result = String(temp % 10) + result;
+    temp /= 10;
   }
   return result;
 }
@@ -175,10 +304,8 @@ void setup() {
     rtc.adjust(DateTime(F(__DATE__), F(__TIME__)));
   }
 
-  pinMode(BUTTON_PIN, INPUT_PULLUP);
   pinMode(GREEN_LED, OUTPUT);
   pinMode(RED_LED, OUTPUT);
-
   digitalWrite(GREEN_LED, HIGH);
 
   Serial.println("VTSE TOTP Token Ready");
@@ -209,7 +336,7 @@ void loop() {
   DateTime dt = rtc.now();
   uint32_t unixTime = dt.unixtime();
 
-  int currentTimeSlot = unixTime / TIME_STEP;
+  uint32_t currentTimeSlot = unixTime / TIME_STEP;
   int secondsRemaining = TIME_STEP - (unixTime % TIME_STEP);
 
   // Generate new code if time slot changed
