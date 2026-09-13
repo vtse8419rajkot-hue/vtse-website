@@ -321,6 +321,41 @@ void setup() {
   // Set RTC to UTC time
   rtc.adjust(utcTime);
 
+  // ═══════════════════════════════════════════════════════════════
+  // WAIT FOR NEXT 30-SECOND WINDOW TO START
+  // This ensures the Arduino's code changes exactly when the server's
+  // code changes — no mid-window mismatch.
+  // ═══════════════════════════════════════════════════════════════
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print("Syncing to UTC...");
+  lcd.setCursor(0, 1);
+  lcd.print("Please wait...");
+
+  // Wait until we're at the start of a 30-second window (seconds = 0-2)
+  // This way the Arduino code changes at the exact same time as the server
+  DateTime now = rtc.now();
+  uint32_t nowUnix = now.unixtime();
+  int secondsIntoWindow = nowUnix % 30;
+
+  // If we're more than 5 seconds into the window, wait for the next one
+  if (secondsIntoWindow > 5) {
+    int waitSeconds = 30 - secondsIntoWindow;
+    Serial.print("Waiting ");
+    Serial.print(waitSeconds);
+    Serial.println(" seconds for next TOTP window...");
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    lcd.print("Syncing...");
+    lcd.setCursor(0, 1);
+    lcd.print("Wait: ");
+    lcd.print(waitSeconds);
+    lcd.print("s");
+    for (int i = 0; i < waitSeconds; i++) {
+      delay(1000);
+    }
+  }
+
   Serial.println("VTSE TOTP Token Ready");
   Serial.print("Secret: ");
   Serial.println(SECRET);
