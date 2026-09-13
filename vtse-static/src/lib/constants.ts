@@ -7,7 +7,7 @@ export const VTSE = {
   phone: "+91 99985 28142",
   phoneRaw: "919998528142",
   whatsapp: "https://wa.me/919998528142",
-  email: "sales@vtse.in",
+  email: "vke.vidhi@gmail.com",
   address: "Rajkot, Gujarat, India",
   hours: "Mon - Sat: 9 AM - 7 PM",
   mapsUrl: "https://maps.app.goo.gl/9ZP2ibE58mHTyNGL6",
