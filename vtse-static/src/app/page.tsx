@@ -104,6 +104,7 @@ export default function Home() {
       color: sub?.color || "teal",
       icon: sub?.icon || "CookingPot",
       images: Array.isArray(p.images) ? p.images : [],
+      imageUrl: p.imageUrl || "",
       seoHashtags: Array.isArray(p.seoHashtags) ? p.seoHashtags : [],
       subcategoryName: sub?.name,
     };

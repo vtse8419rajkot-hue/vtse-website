@@ -5,7 +5,7 @@ import { ShoppingCart, Eye, CheckCircle2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { VTSE } from "@/lib/constants";
 import { PlaceholderImage, Stars, getBadgeClass } from "./helpers";
-import { createSlug } from "@/lib/api";
+import { createSlug, getProductImageUrl } from "@/lib/api";
 
 export interface ProductCardData {
   id: string;
@@ -21,12 +21,14 @@ export interface ProductCardData {
   icon?: string;
   subcategoryName?: string;
   images?: string[];
+  imageUrl?: string;
   seoHashtags?: string[];
   [k: string]: any;
 }
 
 export default function ProductCard({ p, index = 0 }: { p: ProductCardData; index?: number }) {
   const slug = createSlug(p.name);
+  const imgUrl = getProductImageUrl(p);
 
   const onAdd = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -45,8 +47,8 @@ export default function ProductCard({ p, index = 0 }: { p: ProductCardData; inde
     >
       <Link href={`/product/${slug}`} className="relative block aspect-[4/3] overflow-hidden bg-slate-100">
         <div className="w-full h-full transition-transform duration-500 group-hover:scale-105">
-          {p.images && p.images.length > 0 && p.images[0] ? (
-            <img src={p.images[0]} alt={p.name} className="w-full h-full object-cover" />
+          {imgUrl ? (
+            <img src={imgUrl} alt={p.name} loading="lazy" className="w-full h-full object-cover" />
           ) : (
             <PlaceholderImage color={p.color || "teal"} model={p.model} name={p.name} icon={p.icon} />
           )}
