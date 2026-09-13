@@ -28,7 +28,10 @@ export interface ProductCardData {
 
 export default function ProductCard({ p, index = 0 }: { p: ProductCardData; index?: number }) {
   const slug = createSlug(p.name);
-  const imgUrl = getProductImageUrl(p);
+  // Build image URL directly — prefer imageUrl field, fall back to images[0]
+  const imgUrl = p.imageUrl
+    ? `https://vtse-api.vtse-rjt.workers.dev${p.imageUrl}`
+    : (Array.isArray(p.images) && p.images[0] ? p.images[0] : null);
 
   const onAdd = (e: React.MouseEvent) => {
     e.preventDefault();
