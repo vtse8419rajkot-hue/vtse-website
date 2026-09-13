@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard, Package, FolderTree, FileText, Award, Newspaper,
-  Users, Star, HelpCircle, Phone, Share2, LogOut, Plus, Trash2, Edit, Save, X, Loader2, RefreshCw, Check, Shield, Sparkles, Search, Cpu, Calendar, ClipboardPaste, Mail
+  Users, Star, HelpCircle, Phone, Share2, LogOut, Plus, Trash2, Edit, Save, X, Loader2, RefreshCw, Check, Shield, Sparkles, Search, Cpu, Calendar, ClipboardPaste, Mail, Copy
 } from "lucide-react";
 import {
   adminFetch, adminPost, adminPut, adminDelete,
@@ -29,7 +29,7 @@ import ImageUploader from "./ImageUploader";
 type TabId =
   | "dashboard" | "products" | "categories" | "content"
   | "certificates" | "blog" | "clients" | "reviews"
-  | "faq" | "footer" | "social" | "totp" | "subscribers";
+  | "faq" | "footer" | "social" | "totp" | "subscribers" | "quotes";
 
 interface Category {
   id?: string;
@@ -96,6 +96,7 @@ const TABS: { id: TabId; label: string; icon: any }[] = [
   { id: "totp", label: "TOTP Setup", icon: Cpu },
   { id: "social", label: "Social Links", icon: Share2 },
   { id: "subscribers", label: "Subscribers", icon: Mail },
+  { id: "quotes", label: "Quotes", icon: FileText },
 ];
 
 const STOCK_STATUS = ["In Stock", "Made to Order", "Out of Stock"];
@@ -2298,6 +2299,137 @@ function SubscribersTab({ toast }: { toast: ToastFn }) {
 
 
 // ═══════════════════════════════════════════════════════════════
+// Quotes — View all quote requests from customers
+// ═══════════════════════════════════════════════════════════════
+function QuotesTab({ toast }: { toast: ToastFn }) {
+  const [items, setItems] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [filter, setFilter] = useState<string>("all");
+
+  useEffect(() => {
+    let cancelled = false;
+    adminFetch<any[]>("/api/admin/quotes")
+      .then(data => { if (!cancelled) setItems(Array.isArray(data) ? data : []); })
+      .catch(() => { if (!cancelled) toast("Failed to load quotes", "error"); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [reloadKey, toast]);
+
+  const reload = () => { setLoading(true); setReloadKey(k => k + 1); };
+
+  const handleDelete = async (id: string) => {
+    if (!window.confirm("Delete this quote request?")) return;
+    try {
+      await adminDelete(`/api/admin/quotes?id=${encodeURIComponent(id)}`);
+      toast("Quote deleted");
+      reload();
+    } catch (e: any) { toast(e.message || "Delete failed", "error"); }
+  };
+
+  const handleStatusChange = async (id: string, status: string) => {
+    try {
+      await adminPut("/api/admin/quotes", { id, status });
+      toast("Status updated");
+      reload();
+    } catch (e: any) { toast(e.message || "Update failed", "error"); }
+  };
+
+  const copyContact = (item: any) => {
+    const text = `${item.name}\n${item.company || ""}\n${item.mobile}\n${item.email || ""}\n${item.city || ""}\n${item.gst || ""}`;
+    navigator.clipboard.writeText(text);
+    toast("Contact info copied");
+  };
+
+  if (loading) return <Spinner label="Loading quotes..." />;
+
+  const filtered = filter === "all" ? items : items.filter(q => q.status === filter);
+  const pendingCount = items.filter(q => q.status === "pending").length;
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-4">
+        <div>
+          <h2 className="text-2xl font-bold text-[#0F2B23] flex items-center gap-2">
+            <FileText className="w-6 h-6 text-[#0d6b6b]" />
+            Quotes <span className="text-slate-400 text-base">({items.length})</span>
+            {pendingCount > 0 && <span className="ml-2 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-xs font-medium">{pendingCount} pending</span>}
+          </h2>
+        </div>
+        <div className="flex items-center gap-2">
+          <select value={filter} onChange={e => setFilter(e.target.value)} className="px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white">
+            <option value="all">All ({items.length})</option>
+            <option value="pending">Pending ({pendingCount})</option>
+            <option value="contacted">Contacted</option>
+            <option value="closed">Closed</option>
+          </select>
+          <button onClick={reload} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm hover:bg-slate-50">
+            <RefreshCw size={14} /> Refresh
+          </button>
+        </div>
+      </div>
+
+      {filtered.length === 0 ? (
+        <p className="text-center py-12 text-slate-400">No quote requests yet.</p>
+      ) : (
+        <div className="space-y-3">
+          {filtered.map(q => (
+            <div key={q.id} className="glass-card rounded-2xl p-4">
+              <div className="flex items-start justify-between gap-3 mb-2">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-1">
+                    <h3 className="font-semibold text-slate-800">{q.name}</h3>
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
+                      q.status === "pending" ? "bg-amber-100 text-amber-700" :
+                      q.status === "contacted" ? "bg-blue-100 text-blue-700" :
+                      "bg-green-100 text-green-700"
+                    }`}>{q.status || "pending"}</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-600">
+                    {q.company && <div><span className="font-medium text-slate-400">Company:</span> {q.company}</div>}
+                    {q.mobile && <div><span className="font-medium text-slate-400">Mobile:</span> <a href={`tel:${q.mobile}`} className="text-teal-600 hover:underline">{q.mobile}</a></div>}
+                    {q.email && <div><span className="font-medium text-slate-400">Email:</span> <a href={`mailto:${q.email}`} className="text-teal-600 hover:underline">{q.email}</a></div>}
+                    {q.city && <div><span className="font-medium text-slate-400">City:</span> {q.city}</div>}
+                    {q.gst && <div><span className="font-medium text-slate-400">GST:</span> {q.gst}</div>}
+                    {q.productId && <div><span className="font-medium text-slate-400">Product ID:</span> {q.productId}</div>}
+                  </div>
+                  {q.message && (
+                    <div className="mt-2 p-2 rounded-lg bg-slate-50 text-xs text-slate-600">
+                      {q.message}
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-col gap-1 shrink-0">
+                  <button onClick={() => copyContact(q)} className="p-1.5 rounded-lg text-blue-600 hover:bg-blue-50" title="Copy contact">
+                    <Copy size={14} />
+                  </button>
+                  <a
+                    href={`https://wa.me/${(q.mobile || "").replace(/[^0-9]/g, "")}?text=${encodeURIComponent(`Hello ${q.name}, regarding your quote request for VTSE products...`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="p-1.5 rounded-lg text-green-600 hover:bg-green-50"
+                    title="WhatsApp"
+                  >
+                    <Phone size={14} />
+                  </a>
+                  <button onClick={() => handleStatusChange(q.id, q.status === "pending" ? "contacted" : q.status === "contacted" ? "closed" : "pending")} className="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50" title="Change status">
+                    <RefreshCw size={14} />
+                  </button>
+                  <button onClick={() => handleDelete(q.id)} className="p-1.5 rounded-lg text-red-500 hover:bg-red-50" title="Delete">
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+// ═══════════════════════════════════════════════════════════════
 // TOTP Setup — Hardware Token (Arduino)
 // ═══════════════════════════════════════════════════════════════
 function TOTPTab({ toast }: { toast: ToastFn }) {
@@ -2639,6 +2771,7 @@ export default function AdminDashboard() {
             <GenericListTab {...GENERIC_TABS.social} toast={toast} />
           )}
           {tab === "subscribers" && <SubscribersTab toast={toast} />}
+          {tab === "quotes" && <QuotesTab toast={toast} />}
         </main>
       </div>
 
