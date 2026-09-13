@@ -99,7 +99,9 @@ export default function CategoryClient() {
                   {(() => {
                     const pImg = p.imageUrl
                       ? `https://vtse-api.vtse-rjt.workers.dev${p.imageUrl}`
-                      : (Array.isArray(p.images) && p.images[0] ? p.images[0] : null);
+                      : (Array.isArray(p.images) && p.images.length > 0 && p.images[0]
+                        ? p.images[0]
+                        : (p.id ? `https://vtse-api.vtse-rjt.workers.dev/api/products/${p.id}/image` : null));
                     return pImg ? <img src={pImg} alt={p.name} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" /> : <PlaceholderImage color={sub?.color || "teal"} model={p.model} name={p.name} icon={sub?.icon} />;
                   })()}
                   {p.badge && <span className="absolute top-3 left-3 bg-amber-500 text-white text-[10px] font-bold px-2 py-1 rounded-full">{p.badge}</span>}

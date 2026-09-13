@@ -368,7 +368,14 @@ export default function ProductDetailClient() {
                     className="group bg-white rounded-xl overflow-hidden border border-slate-200 hover:shadow-lg transition-all"
                   >
                     <div className="aspect-square bg-slate-100">
-                      {(() => { const rImg = getProductImageUrl(rp); return rImg ? <img src={rImg} alt={rp.name} loading="lazy" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" /> : <PlaceholderImage color={rsub?.color || "teal"} model={rp.model} name={rp.name} icon={rsub?.icon} />; })()}
+                      {(() => {
+                        const rImg = rp.imageUrl
+                          ? `https://vtse-api.vtse-rjt.workers.dev${rp.imageUrl}`
+                          : (Array.isArray(rp.images) && rp.images.length > 0 && rp.images[0]
+                            ? rp.images[0]
+                            : (rp.id ? `https://vtse-api.vtse-rjt.workers.dev/api/products/${rp.id}/image` : null));
+                        return rImg ? <img src={rImg} alt={rp.name} loading="lazy" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" /> : <PlaceholderImage color={rsub?.color || "teal"} model={rp.model} name={rp.name} icon={rsub?.icon} />;
+                      })()}
                     </div>
                     <div className="p-3">
                       <h3 className="font-medium text-sm text-slate-800 line-clamp-2 group-hover:text-teal-700">{rp.name}</h3>

@@ -176,7 +176,9 @@ export default function SubSubCategoryClient() {
               // Build image URL directly — prefer imageUrl field, fall back to /api/products/:id/image
               const img = p.imageUrl
                 ? `https://vtse-api.vtse-rjt.workers.dev${p.imageUrl}`
-                : (Array.isArray(p.images) && p.images[0] ? p.images[0] : null);
+                : (Array.isArray(p.images) && p.images.length > 0 && p.images[0]
+                  ? p.images[0]
+                  : (p.id ? `https://vtse-api.vtse-rjt.workers.dev/api/products/${p.id}/image` : null));
               const badgeCls = getBadgeClass(p.badge);
               return (
                 <Link

@@ -193,10 +193,12 @@ export default function SubCategoryClient() {
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {subProducts.map((p) => {
               const slug = createSlug(p.name || "");
-              // Build image URL directly — prefer imageUrl field, fall back to /api/products/:id/image
+              // Build image URL — try imageUrl field first, then images[0], then construct from ID
               const img = p.imageUrl
                 ? `https://vtse-api.vtse-rjt.workers.dev${p.imageUrl}`
-                : (Array.isArray(p.images) && p.images[0] ? p.images[0] : null);
+                : (Array.isArray(p.images) && p.images.length > 0 && p.images[0]
+                  ? p.images[0]
+                  : (p.id ? `https://vtse-api.vtse-rjt.workers.dev/api/products/${p.id}/image` : null));
               const badgeCls = getBadgeClass(p.badge);
               return (
                 <Link
