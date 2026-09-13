@@ -385,7 +385,7 @@ void setup() {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// MAIN LOOP
+// MAIN LOOP — Shows code on line 1, UTC time on line 2
 // ═══════════════════════════════════════════════════════════════
 void loop() {
   DateTime dt = rtc.now();
@@ -394,30 +394,50 @@ void loop() {
   uint32_t currentTimeSlot = unixTime / TIME_STEP;
   int secondsRemaining = TIME_STEP - (unixTime % TIME_STEP);
 
+  // Format UTC time for display (HH:MM:SS)
+  int utcHour = dt.hour();
+  int utcMin = dt.minute();
+  int utcSec = dt.second();
+
   // Generate new code if time slot changed
   if (currentTimeSlot != lastTimeSlot) {
     currentCode = generateTOTP(unixTime);
     lastTimeSlot = currentTimeSlot;
 
+    // Line 1: TOTP Code
     lcd.clear();
     lcd.setCursor(0, 0);
-    lcd.print("VTSE TOTP Code:");
-    lcd.setCursor(3, 1);
-    lcd.print(currentCode.substring(0, 3));
-    lcd.print(" ");
-    lcd.print(currentCode.substring(3));
+    lcd.print("Code:");
+    lcd.setCursor(6, 0);
+    lcd.print(currentCode);
 
-    Serial.print("New Code: ");
-    Serial.println(currentCode);
+    // Line 2: UTC Time + seconds remaining
+    lcd.setCursor(0, 1);
+    lcd.print("UTC ");
+    if (utcHour < 10) lcd.print("0");
+    lcd.print(utcHour);
+    lcd.print(":");
+    if (utcMin < 10) lcd.print("0");
+    lcd.print(utcMin);
+    lcd.print(":");
+    if (utcSec < 10) lcd.print("0");
+    lcd.print(utcSec);
+
+    Serial.print("Code: ");
+    Serial.print(currentCode);
+    Serial.print(" | UTC: ");
+    Serial.print(utcHour);
+    Serial.print(":");
+    Serial.print(utcMin);
+    Serial.print(":");
+    Serial.println(utcSec);
   }
 
-  // Display remaining time
-  lcd.setCursor(12, 1);
-  if (secondsRemaining < 10) {
-    lcd.print(" ");
-  }
+  // Update seconds on line 2
+  lcd.setCursor(13, 1);
+  if (secondsRemaining < 10) lcd.print(" ");
   lcd.print(secondsRemaining);
-  lcd.print("s ");
+  lcd.print("s");
 
   // LED indicators
   if (secondsRemaining <= 5) {
