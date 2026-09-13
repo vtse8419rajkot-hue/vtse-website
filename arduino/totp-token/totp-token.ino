@@ -5,6 +5,7 @@
  * Displays on 16x2 I2C LCD.
  *
  * NO EXTERNAL SHA1 LIBRARY NEEDED — SHA1 is built-in!
+ * NO MANUAL TIME ENTRY NEEDED — automatically converts compile time to UTC!
  *
  * WIRING:
  *   DS3231 RTC:  SDA→A4, SCL→A5, VCC→5V, GND→GND
@@ -16,11 +17,15 @@
  *   1. RTClib by Adafruit
  *   2. LiquidCrystal I2C by Frank de Brabander
  *
- * SETUP:
- *   1. Get secret from Admin Dashboard → TOTP Setup → Generate
- *   2. Replace SECRET below with your secret
- *   3. Upload code to Arduino
- *   4. LCD shows 6-digit code, updates every 30 seconds
+ * SETUP (ONLY 1 STEP!):
+ *   1. Replace SECRET below with your secret from admin dashboard
+ *   2. Upload code to Arduino — time is set AUTOMATICALLY!
+ *
+ * HOW IT WORKS:
+ *   - Arduino IDE sets __DATE__ and __TIME__ to your computer's current time
+ *   - Code automatically subtracts 5 hours 30 minutes (IST offset) to get UTC
+ *   - No need to manually enter time!
+ *   - Just upload and it works!
  */
 
 #include <Wire.h>
@@ -28,26 +33,15 @@
 #include <LiquidCrystal_I2C.h>
 
 // ═══════════════════════════════════════════════════════════════
-// CONFIGURATION — Replace with your TOTP secret from admin dashboard
-// Set time to UTC (not local time!) — TOTP uses UTC timestamps
+// CONFIGURATION — ONLY CHANGE THIS ONE LINE!
 // ═══════════════════════════════════════════════════════════════
-const char* SECRET = "YOUR_SECRET_HERE"; // ← REPLACE with admin panel secret
+const char* SECRET = "YOUR_SECRET_HERE"; // ← Replace with admin panel secret
 
-// Set time to UTC here — NOT your local time!
-// India is UTC+5:30, so if your local time is 3:30 PM (15:30),
-// UTC time is 10:00 AM (10:00). Subtract 5 hours 30 minutes.
-//
-// Example: Local 3:30 PM → UTC 10:00 AM → SET_HOUR=10, SET_MINUTE=00
-// Example: Local 10:00 AM → UTC 4:30 AM → SET_HOUR=4, SET_MINUTE=30
-// Example: Local 6:00 PM → UTC 12:30 PM → SET_HOUR=12, SET_MINUTE=30
-//
-// CHECK: Go to https://time.is/UTC to see current UTC time
-const int SET_YEAR = 2026;
-const int SET_MONTH = 9;
-const int SET_DAY = 13;
-const int SET_HOUR = 10;    // ← UTC HOUR (not local!) — check time.is/UTC
-const int SET_MINUTE = 15;  // ← UTC MINUTE
-const int SET_SECOND = 0;   // ← UTC SECOND
+// ═══════════════════════════════════════════════════════════════
+// IST TIMEZONE OFFSET — India is UTC+5:30 = 19800 seconds
+// Change this if you're in a different timezone
+// ═══════════════════════════════════════════════════════════════
+const long TIMEZONE_OFFSET_SECONDS = 5 * 3600 + 30 * 60; // IST = +5:30
 
 // TOTP parameters
 const int TIME_STEP = 30;
@@ -153,10 +147,7 @@ void sha1_update(SHA1_CTX* ctx, const uint8_t* data, size_t len) {
 }
 
 void sha1_final(SHA1_CTX* ctx, uint8_t* hash) {
-  // Append 0x80
   ctx->buffer[ctx->bufferLen++] = 0x80;
-  
-  // Pad with zeros until 56 bytes
   while (ctx->bufferLen != 56) {
     if (ctx->bufferLen == 64) {
       sha1_processBlock(ctx, ctx->buffer);
@@ -164,15 +155,12 @@ void sha1_final(SHA1_CTX* ctx, uint8_t* hash) {
     }
     ctx->buffer[ctx->bufferLen++] = 0;
   }
-
-  // Append length (64-bit big-endian)
   uint64_t bitLen = ctx->totalLen * 8;
   for (int i = 7; i >= 0; i--) {
     ctx->buffer[ctx->bufferLen++] = (bitLen >> (i * 8)) & 0xFF;
   }
   sha1_processBlock(ctx, ctx->buffer);
 
-  // Output hash (big-endian)
   uint32_t h[] = {ctx->h0, ctx->h1, ctx->h2, ctx->h3, ctx->h4};
   for (int i = 0; i < 5; i++) {
     hash[i * 4] = (h[i] >> 24) & 0xFF;
@@ -190,7 +178,6 @@ void hmacSHA1(const uint8_t* key, int keyLen, const uint8_t* msg, int msgLen, ui
   uint8_t k_opad[64];
   uint8_t tk[SHA1_HASH_SIZE];
 
-  // If key > 64 bytes, hash it
   if (keyLen > 64) {
     SHA1_CTX ctx;
     sha1_init(&ctx);
@@ -200,7 +187,6 @@ void hmacSHA1(const uint8_t* key, int keyLen, const uint8_t* msg, int msgLen, ui
     keyLen = SHA1_HASH_SIZE;
   }
 
-  // Initialize pads
   memset(k_ipad, 0, 64);
   memset(k_opad, 0, 64);
   memcpy(k_ipad, key, keyLen);
@@ -211,7 +197,6 @@ void hmacSHA1(const uint8_t* key, int keyLen, const uint8_t* msg, int msgLen, ui
     k_opad[i] ^= 0x5c;
   }
 
-  // Inner hash: SHA1(k_ipad + msg)
   uint8_t innerHash[SHA1_HASH_SIZE];
   SHA1_CTX ctx;
   sha1_init(&ctx);
@@ -219,7 +204,6 @@ void hmacSHA1(const uint8_t* key, int keyLen, const uint8_t* msg, int msgLen, ui
   sha1_update(&ctx, msg, msgLen);
   sha1_final(&ctx, innerHash);
 
-  // Outer hash: SHA1(k_opad + innerHash)
   sha1_init(&ctx);
   sha1_update(&ctx, k_opad, 64);
   sha1_update(&ctx, innerHash, SHA1_HASH_SIZE);
@@ -257,7 +241,6 @@ int base32Decode(const char* input, uint8_t* output, int maxLen) {
 String generateTOTP(uint32_t unixTime) {
   uint32_t timeSlot = unixTime / TIME_STEP;
 
-  // Build 8-byte big-endian time message
   uint8_t timeMsg[8];
   uint64_t ts = timeSlot;
   for (int i = 7; i >= 0; i--) {
@@ -265,15 +248,12 @@ String generateTOTP(uint32_t unixTime) {
     ts >>= 8;
   }
 
-  // Decode base32 secret
   uint8_t key[64];
   int keyLen = base32Decode(SECRET, key, 64);
 
-  // HMAC-SHA1
   uint8_t hmac[SHA1_HASH_SIZE];
   hmacSHA1(key, keyLen, timeMsg, 8, hmac);
 
-  // Dynamic truncation
   int offset = hmac[19] & 0x0F;
   uint32_t binary =
     ((hmac[offset] & 0x7F) << 24) |
@@ -283,7 +263,6 @@ String generateTOTP(uint32_t unixTime) {
 
   uint32_t code = binary % 1000000;
 
-  // Format as 6-digit string with leading zeros
   String result = "";
   uint32_t temp = code;
   for (int i = 0; i < CODE_DIGITS; i++) {
@@ -316,33 +295,56 @@ void setup() {
     while (1) delay(1000);
   }
 
-  // ALWAYS set RTC to the time defined above on startup.
-  // This ensures RTC is always synced. Change the time values above
-  // to match your current local time before uploading.
-  rtc.adjust(DateTime(SET_YEAR, SET_MONTH, SET_DAY, SET_HOUR, SET_MINUTE, SET_SECOND));
-  Serial.println("RTC time set to configured time.");
+  // ═══════════════════════════════════════════════════════════════
+  // AUTOMATIC TIME SYNC — NO MANUAL ENTRY NEEDED!
+  //
+  // __DATE__ and __TIME__ are set by Arduino IDE to your computer's
+  // current time (in your local timezone). We subtract the timezone
+  // offset (5 hours 30 min for IST) to convert to UTC.
+  //
+  // This means: just upload the code and the time is correct!
+  // No need to manually enter any time values!
+  // ═══════════════════════════════════════════════════════════════
 
-  pinMode(GREEN_LED, OUTPUT);
-  pinMode(RED_LED, OUTPUT);
-  digitalWrite(GREEN_LED, HIGH);
+  // Get compile time (local timezone) as DateTime
+  DateTime compileTime = DateTime(F(__DATE__), F(__TIME__));
+
+  // Convert to UTC by subtracting timezone offset
+  // unixtime() returns seconds since 1970-01-01 00:00:00 UTC
+  // Since compileTime was set in local time, its unixtime() is offset
+  // by the timezone. Subtract the offset to get true UTC.
+  uint32_t utcUnixTime = compileTime.unixtime() - TIMEZONE_OFFSET_SECONDS;
+
+  // Create UTC DateTime from the corrected unix timestamp
+  DateTime utcTime = DateTime(utcUnixTime);
+
+  // Set RTC to UTC time
+  rtc.adjust(utcTime);
 
   Serial.println("VTSE TOTP Token Ready");
   Serial.print("Secret: ");
   Serial.println(SECRET);
+  Serial.print("Compile time (local): ");
+  Serial.print(compileTime.year()); Serial.print("-");
+  Serial.print(compileTime.month()); Serial.print("-");
+  Serial.print(compileTime.day()); Serial.print(" ");
+  Serial.print(compileTime.hour()); Serial.print(":");
+  Serial.print(compileTime.minute()); Serial.print(":");
+  Serial.println(compileTime.second());
+  Serial.print("UTC time set: ");
+  Serial.print(utcTime.year()); Serial.print("-");
+  Serial.print(utcTime.month()); Serial.print("-");
+  Serial.print(utcTime.day()); Serial.print(" ");
+  Serial.print(utcTime.hour()); Serial.print(":");
+  Serial.print(utcTime.minute()); Serial.print(":");
+  Serial.println(utcTime.second());
+  Serial.print("Timezone offset: -");
+  Serial.print(TIMEZONE_OFFSET_SECONDS / 3600); Serial.print("h ");
+  Serial.print((TIMEZONE_OFFSET_SECONDS % 3600) / 60); Serial.println("m");
 
-  DateTime now = rtc.now();
-  Serial.print("RTC Time: ");
-  Serial.print(now.year());
-  Serial.print("-");
-  Serial.print(now.month());
-  Serial.print("-");
-  Serial.print(now.day());
-  Serial.print(" ");
-  Serial.print(now.hour());
-  Serial.print(":");
-  Serial.print(now.minute());
-  Serial.print(":");
-  Serial.println(now.second());
+  pinMode(GREEN_LED, OUTPUT);
+  pinMode(RED_LED, OUTPUT);
+  digitalWrite(GREEN_LED, HIGH);
 
   delay(1000);
 }
