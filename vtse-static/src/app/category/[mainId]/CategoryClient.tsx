@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import Navbar from "@/components/site/Navbar";
 import Footer from "@/components/site/Footer";
-import { fetchAPI } from "@/lib/api";
+import { fetchAPI, getProductImageUrl } from "@/lib/api";
 import { DynamicIcon, PlaceholderImage } from "@/components/site/helpers";
 import { ArrowRight, Loader2, Package } from "lucide-react";
 
@@ -96,11 +96,7 @@ export default function CategoryClient() {
             return (
               <Link key={p.id} href={`/product/${p.name?.toLowerCase().replace(/[^a-z0-9\s-]/g,"").replace(/\s+/g,"-").replace(/-+/g,"-").trim().slice(0,80)}`} className="group glass-card rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300">
                 <div className="aspect-[4/3] bg-slate-100 overflow-hidden">
-                  {Array.isArray(p.images) && p.images[0] ? (
-                    <img src={p.images[0]} alt={p.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                  ) : (
-                    <PlaceholderImage color={sub?.color || "teal"} model={p.model} name={p.name} icon={sub?.icon} />
-                  )}
+                  {(() => { const pImg = getProductImageUrl(p); return pImg ? <img src={pImg} alt={p.name} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" /> : <PlaceholderImage color={sub?.color || "teal"} model={p.model} name={p.name} icon={sub?.icon} />; })()}
                   {p.badge && <span className="absolute top-3 left-3 bg-amber-500 text-white text-[10px] font-bold px-2 py-1 rounded-full">{p.badge}</span>}
                 </div>
                 <div className="p-3">

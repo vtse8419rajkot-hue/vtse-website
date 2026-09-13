@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ArrowRight, ShoppingCart, MessageCircle, Phone, CheckCircle2, Loader2 } from "lucide-react";
 import ProductGallery from "@/components/product/ProductGallery";
 import { PlaceholderImage, Stars } from "@/components/site/helpers";
-import { fetchAPI, postAPI, createSlug, toYouTubeEmbed } from "@/lib/api";
+import { fetchAPI, postAPI, createSlug, toYouTubeEmbed, getProductImageUrl } from "@/lib/api";
 import { VTSE } from "@/lib/constants";
 import Navbar from "@/components/site/Navbar";
 import Footer from "@/components/site/Footer";
@@ -376,11 +376,7 @@ export default function ProductDetailClient() {
                     className="group bg-white rounded-xl overflow-hidden border border-slate-200 hover:shadow-lg transition-all"
                   >
                     <div className="aspect-square bg-slate-100">
-                      {Array.isArray(rp.images) && rp.images.length > 0 && rp.images[0] ? (
-                        <img src={rp.images[0]} alt={rp.name} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                      ) : (
-                        <PlaceholderImage color={rsub?.color || "teal"} model={rp.model} name={rp.name} icon={rsub?.icon} />
-                      )}
+                      {(() => { const rImg = getProductImageUrl(rp); return rImg ? <img src={rImg} alt={rp.name} loading="lazy" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" /> : <PlaceholderImage color={rsub?.color || "teal"} model={rp.model} name={rp.name} icon={rsub?.icon} />; })()}
                     </div>
                     <div className="p-3">
                       <h3 className="font-medium text-sm text-slate-800 line-clamp-2 group-hover:text-teal-700">{rp.name}</h3>
