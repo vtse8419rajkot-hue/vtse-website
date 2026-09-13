@@ -29,8 +29,19 @@
 
 // ═══════════════════════════════════════════════════════════════
 // CONFIGURATION — Replace with your TOTP secret from admin dashboard
+// Also set your CURRENT LOCAL TIME below (24-hour format)
 // ═══════════════════════════════════════════════════════════════
-const char* SECRET = "YOUR_SECRET_HERE"; // ← REPLACE THIS
+const char* SECRET = "YOUR_SECRET_HERE"; // ← REPLACE with admin panel secret
+
+// Set your current time here (24-hour format) — used to sync RTC
+// Format: Year, Month, Day, Hour, Minute, Second
+// Example: 2026, 9, 13, 15, 30, 0 means Sep 13, 2026, 3:30:00 PM
+const int SET_YEAR = 2026;
+const int SET_MONTH = 9;
+const int SET_DAY = 13;
+const int SET_HOUR = 15;    // Your current hour (24h format)
+const int SET_MINUTE = 30;  // Your current minute
+const int SET_SECOND = 0;   // Your current second
 
 // TOTP parameters
 const int TIME_STEP = 30;
@@ -299,10 +310,11 @@ void setup() {
     while (1) delay(1000);
   }
 
-  if (rtc.lostPower()) {
-    Serial.println("WARNING: RTC lost power! Setting time to compile time.");
-    rtc.adjust(DateTime(F(__DATE__), F(__TIME__)));
-  }
+  // ALWAYS set RTC to the time defined above on startup.
+  // This ensures RTC is always synced. Change the time values above
+  // to match your current local time before uploading.
+  rtc.adjust(DateTime(SET_YEAR, SET_MONTH, SET_DAY, SET_HOUR, SET_MINUTE, SET_SECOND));
+  Serial.println("RTC time set to configured time.");
 
   pinMode(GREEN_LED, OUTPUT);
   pinMode(RED_LED, OUTPUT);
