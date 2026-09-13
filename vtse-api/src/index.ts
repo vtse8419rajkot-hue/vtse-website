@@ -428,14 +428,17 @@ app.get('/api/products/:slug', async (c) => {
     const slug = c.req.param('slug');
     // Try by ID first
     let product = await c.env.DB.prepare('SELECT * FROM Product WHERE id = ?').bind(slug).first();
-    // If not found, try by slugified name
+    // If not found, try by slugified name.
+    // IMPORTANT: Only select id+name to avoid D1 OOM (SELECT * loads 67MB of base64 images)
     if (!product) {
-      const { results } = await c.env.DB.prepare('SELECT * FROM Product WHERE active = 1').all();
+      const { results } = await c.env.DB.prepare('SELECT id, name FROM Product WHERE active = 1').all();
       const match = results.find((p: any) => {
         const pSlug = p.name.toLowerCase().replace(/[^a-z0-9\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').trim().slice(0, 80);
         return pSlug === slug;
       });
-      product = match || null;
+      if (match) {
+        product = await c.env.DB.prepare('SELECT * FROM Product WHERE id = ?').bind(match.id).first();
+      }
     }
     if (!product) return c.json({ error: 'Not found' }, 404);
     return c.json(deserializeProduct(product));

@@ -29,17 +29,50 @@ export default function ProductDetailClient() {
     let mounted = true;
     if (!slug) return;
     setLoading(true);
+
+    // Strategy: First fetch the lightweight products list + categories.
+    // Then find the product ID by matching the slug. Then fetch the full
+    // product by ID. This avoids the D1 OOM error from SELECT * FROM Product.
     Promise.all([
-      fetchAPI<any>(`/api/products/${encodeURIComponent(slug)}`).catch((e) => {
-        console.error("product fetch failed", e);
-        return null;
-      }),
       fetchAPI<any[]>("/api/categories").catch(() => []),
       fetchAPI<any[]>("/api/products/list").catch(() => []),
     ])
-      .then(([p, cats, allProducts]) => {
+      .then(async ([cats, allProducts]) => {
         if (!mounted) return;
         setCategories(cats);
+
+        // Try to find product by ID directly first (if slug is an ID)
+        let p: any = null;
+        try {
+          p = await fetchAPI<any>(`/api/products/${encodeURIComponent(slug)}`);
+        } catch {
+          p = null;
+        }
+
+        // If not found by ID, search the lightweight list by slugified name
+        if (!p && Array.isArray(allProducts) && allProducts.length > 0) {
+          const match = allProducts.find((item: any) => {
+            const pSlug = (item.name || "")
+              .toLowerCase()
+              .replace(/[^a-z0-9\s-]/g, "")
+              .replace(/\s+/g, "-")
+              .replace(/-+/g, "-")
+              .trim()
+              .slice(0, 80);
+            return pSlug === slug;
+          });
+          if (match) {
+            // Found the ID — now fetch the full product by ID
+            try {
+              p = await fetchAPI<any>(`/api/products/${match.id}`);
+            } catch {
+              p = null;
+            }
+          }
+        }
+
+        if (!mounted) return;
+
         if (!p) {
           setError("Product not found");
           setProduct(null);
