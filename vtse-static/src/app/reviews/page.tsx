@@ -81,11 +81,11 @@ function ReviewsPageInner() {
       setCompany("");
       setReviewText("");
 
-      // 4. For 4-5 star ratings — auto-redirect to Google review page after 2 seconds
+      // 4. For 4-5 star ratings — direct redirect to Google review page after 1.5 seconds
       if (rating >= 4) {
         setTimeout(() => {
-          window.open(GOOGLE_REVIEW_URL, "_blank", "noopener,noreferrer");
-        }, 2000);
+          window.location.href = GOOGLE_REVIEW_URL;
+        }, 1500);
       }
 
       // Refresh reviews list

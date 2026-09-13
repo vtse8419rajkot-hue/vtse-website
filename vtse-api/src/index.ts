@@ -372,13 +372,51 @@ async function generateAndSaveBlog(c: any, product: BlogInput): Promise<string |
 // Health check
 app.get('/api/health', (c) => c.json({ ok: true, ts: Date.now() }));
 
-// Get all products
+// Get all products (FULL — includes images, techSpecs, etc. Use /api/products/list for cards)
 app.get('/api/products', async (c) => {
   try {
     const { results } = await c.env.DB.prepare(
       'SELECT * FROM Product WHERE active = 1 ORDER BY featured DESC, name ASC'
     ).all();
     return c.json(results.map(deserializeProduct));
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// Lightweight product list — only card fields, NO images (which are base64 ~180KB each).
+// Returns ~200KB instead of 67MB. Product cards use /api/products/:id/image for images.
+app.get('/api/products/list', async (c) => {
+  try {
+    const { results } = await c.env.DB.prepare(
+      'SELECT id, name, model, shortDesc, mainCategoryId, subcategoryId, subSubCategoryId, additionalCategories, capacity, power, warranty, stockStatus, badge, featured, active, viewCount, rating, youtubeUrl, videoUrl, relatedFrom FROM Product WHERE active = 1 ORDER BY featured DESC, name ASC'
+    ).all();
+    return c.json(results.map((row: any) => ({
+      id: row.id,
+      name: row.name,
+      model: row.model,
+      shortDesc: row.shortDesc,
+      mainCategoryId: row.mainCategoryId,
+      subcategoryId: row.subcategoryId,
+      subSubCategoryId: row.subSubCategoryId,
+      additionalCategories: parseJSON('additionalCategories', row.additionalCategories),
+      imageUrl: `/api/products/${row.id}/image`,
+      images: [],
+      capacity: row.capacity,
+      power: row.power,
+      warranty: row.warranty,
+      stockStatus: row.stockStatus,
+      badge: row.badge,
+      featured: parseBool(row.featured),
+      active: parseBool(row.active),
+      viewCount: row.viewCount || 0,
+      rating: row.rating || 4.5,
+      youtubeUrl: row.youtubeUrl || '',
+      videoUrl: row.videoUrl || '',
+      relatedIds: row.relatedFrom
+        ? String(row.relatedFrom).split(',').map((s: string) => s.trim()).filter(Boolean)
+        : [],
+    })));
   } catch (e) {
     return c.json({ error: (e as Error).message }, 500);
   }
@@ -401,6 +439,37 @@ app.get('/api/products/:slug', async (c) => {
     }
     if (!product) return c.json({ error: 'Not found' }, 404);
     return c.json(deserializeProduct(product));
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// Per-product image — returns first image as binary with 1-year browser cache.
+app.get('/api/products/:id/image', async (c) => {
+  try {
+    const id = c.req.param('id');
+    const row = await c.env.DB.prepare('SELECT images FROM Product WHERE id = ?').bind(id).first();
+    if (!row || !row.images) return c.json({ error: 'No image' }, 404);
+    const images = parseJSON('images', row.images);
+    if (!Array.isArray(images) || images.length === 0 || !images[0]) return c.json({ error: 'No image' }, 404);
+    const first = images[0];
+    if (typeof first === 'string' && first.startsWith('data:image/')) {
+      const match = first.match(/^data:(image\/[a-zA-Z]+);base64,(.+)$/);
+      if (match) {
+        const binary = atob(match[2]);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return new Response(bytes, {
+          headers: {
+            'Content-Type': match[1],
+            'Cache-Control': 'public, max-age=31536000, immutable',
+            'Access-Control-Allow-Origin': '*',
+          },
+        });
+      }
+    }
+    if (typeof first === 'string' && first.startsWith('http')) return Response.redirect(first, 302);
+    return c.json({ error: 'Invalid image' }, 404);
   } catch (e) {
     return c.json({ error: (e as Error).message }, 500);
   }

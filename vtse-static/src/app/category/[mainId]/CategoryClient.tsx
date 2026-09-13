@@ -22,7 +22,7 @@ export default function CategoryClient() {
   if (!mainId) return;
     Promise.all([
       fetchAPI<any[]>("/api/categories").catch(() => []),
-      fetchAPI<any[]>("/api/products").catch(() => []),
+      fetchAPI<any[]>("/api/products/list").catch(() => []),
     ]).then(([cats, prods]) => {
       setCategories(cats);
       setProducts(prods);

@@ -23,7 +23,7 @@ function MachinesContent() {
     let mounted = true;
     setLoading(true);
     Promise.all([
-      fetchAPI<any[]>("/api/products").catch(() => []),
+      fetchAPI<any[]>("/api/products/list").catch(() => []),
       fetchAPI<any[]>("/api/categories").catch(() => []),
       fetchAPI<any>("/api/content").catch(() => ({})),
     ])

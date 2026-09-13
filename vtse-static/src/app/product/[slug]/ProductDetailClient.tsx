@@ -35,7 +35,7 @@ export default function ProductDetailClient() {
         return null;
       }),
       fetchAPI<any[]>("/api/categories").catch(() => []),
-      fetchAPI<any[]>("/api/products").catch(() => []),
+      fetchAPI<any[]>("/api/products/list").catch(() => []),
     ])
       .then(([p, cats, allProducts]) => {
         if (!mounted) return;

@@ -24,6 +24,15 @@ export async function postAPI<T>(path: string, body: any): Promise<T> {
 
 export { API_URL };
 
+// Product image URL — builds the per-product image endpoint URL.
+// The list endpoint returns imageUrl: "/api/products/:id/image"
+// which serves the first image with 1-year browser caching.
+export function getProductImageUrl(product: any): string | null {
+  if (product.imageUrl) return `${API_URL}${product.imageUrl}`;
+  if (Array.isArray(product.images) && product.images[0]) return product.images[0];
+  return null;
+}
+
 // ─────────────────────────────────────────────────────────────
 // Slugify — same algorithm as old site so URLs match exactly
 // ─────────────────────────────────────────────────────────────

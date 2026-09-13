@@ -61,7 +61,7 @@ export default function Home() {
   useEffect(() => {
     let mounted = true;
     Promise.all([
-      fetchAPI<any[]>("/api/products").catch(() => []),
+      fetchAPI<any[]>("/api/products/list").catch(() => []),
       fetchAPI<any[]>("/api/categories").catch(() => []),
       fetchAPI<any[]>("/api/faqs").catch(() => []),
       fetchAPI<any[]>("/api/certificates").catch(() => []),

@@ -35,7 +35,7 @@ export default function SubCategoryClient() {
       fetchAPI<any[]>("/api/categories").catch(() => []),
       // Use /api/products/list (per spec) with fallback to /api/products.
       fetchAPI<any[]>("/api/products/list")
-        .catch(() => fetchAPI<any[]>("/api/products").catch(() => [])),
+        .catch(() => fetchAPI<any[]>("/api/products/list").catch(() => [])),
     ]).then(([cats, prods]) => {
       if (cancelled) return;
       setCategories(cats || []);

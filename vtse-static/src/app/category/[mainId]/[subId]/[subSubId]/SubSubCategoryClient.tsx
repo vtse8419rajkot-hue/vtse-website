@@ -44,7 +44,7 @@ export default function SubSubCategoryClient() {
       // Try the /list endpoint first (matches admin's additionalCategories
       // shape); fall back to /api/products if it 404s.
       fetchAPI<any[]>("/api/products/list")
-        .catch(() => fetchAPI<any[]>("/api/products").catch(() => [])),
+        .catch(() => fetchAPI<any[]>("/api/products/list").catch(() => [])),
     ]).then(([cats, prods]) => {
       if (cancelled) return;
       setCategories(cats || []);
