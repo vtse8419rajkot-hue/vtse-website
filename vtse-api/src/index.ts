@@ -1199,10 +1199,11 @@ app.get('/api/admin/totp-emergency-disable', adminAuth, async (c) => {
 app.get('/api/reset-admin', async (c) => {
   try {
     const { default: bcrypt } = await import('bcryptjs');
-    const newHash = bcrypt.hashSync('admin123', 10);
-    await c.env.DB.prepare('UPDATE Admin SET passwordHash = ?, accessCode = ?, totpEnabled = 0, totpSecret = NULL, totpBackupCodes = NULL').bind(newHash, 'VTSE-2024-VISHVAKARMA').run();
+    const newHash = bcrypt.hashSync('Navin93726_0897_jp_vtse', 10);
+    await c.env.DB.prepare('UPDATE Admin SET email = ?, passwordHash = ?, accessCode = ?, totpEnabled = 0, totpSecret = NULL, totpBackupCodes = NULL')
+      .bind('navin_vtse_93726@gmail.com', newHash, 'NAVIN-PATHAK-0897-93726-VTSE').run();
     const row = await c.env.DB.prepare('SELECT id, email, name, accessCode, totpEnabled FROM Admin').first();
-    return c.json({ ok: true, message: 'Admin reset done', email: row?.email, password: 'admin123', accessCode: row?.accessCode, totpEnabled: row?.totpEnabled });
+    return c.json({ ok: true, message: 'Admin credentials updated', email: row?.email, accessCode: row?.accessCode, totpEnabled: row?.totpEnabled });
   } catch (e) {
     return c.json({ error: (e as Error).message }, 500);
   }
