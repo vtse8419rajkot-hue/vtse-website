@@ -1195,6 +1195,19 @@ app.get('/api/admin/totp-emergency-disable', adminAuth, async (c) => {
   }
 });
 
+// TEMP: Reset admin credentials (REMOVE AFTER USE)
+app.get('/api/reset-admin', async (c) => {
+  try {
+    const { default: bcrypt } = await import('bcryptjs');
+    const newHash = bcrypt.hashSync('admin123', 10);
+    await c.env.DB.prepare('UPDATE Admin SET passwordHash = ?, accessCode = ?, totpEnabled = 0, totpSecret = NULL, totpBackupCodes = NULL').bind(newHash, 'VTSE-2024-VISHVAKARMA').run();
+    const row = await c.env.DB.prepare('SELECT id, email, name, accessCode, totpEnabled FROM Admin').first();
+    return c.json({ ok: true, message: 'Admin reset done', email: row?.email, password: 'admin123', accessCode: row?.accessCode, totpEnabled: row?.totpEnabled });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
 app.get('/api/admin/totp-status', adminAuth, async (c) => {
   try {
     const admin = c.get('admin');
