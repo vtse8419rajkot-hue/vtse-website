@@ -15,7 +15,7 @@ const API_BASE =
 // Google review link — opens Google search for VTSE where users can find the
 // "Write a review" button. Replace with direct place ID link if available:
 // https://search.google.com/local/writereview?placeid=YOUR_PLACE_ID
-const GOOGLE_REVIEW_URL = "https://www.google.com/search?q=Vishvakarma+Techno+Steel+Equipments+Rajkot";
+const GOOGLE_REVIEW_URL = "https://g.page/r/CZjr-9y8URMZEBM/review";
 
 function ReviewsPageInner() {
   const searchParams = useSearchParams();

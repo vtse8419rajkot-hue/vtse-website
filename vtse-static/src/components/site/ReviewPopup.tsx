@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { Star, X, ExternalLink, MessageSquare } from "lucide-react";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://vtse-api.vtse-rjt.workers.dev";
-const GOOGLE_REVIEW_URL = "https://www.google.com/search?q=Vishvakarma+Techno+Steel+Equipments+Rajkot"; // Replace with actual Google review link
+const GOOGLE_REVIEW_URL = "https://g.page/r/CZjr-9y8URMZEBM/review";
 
 export default function ReviewPopup() {
   const [show, setShow] = useState(false);
