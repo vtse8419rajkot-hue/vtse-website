@@ -72,21 +72,16 @@ function ReviewsPageInner() {
         await navigator.clipboard.writeText(reviewTextToCopy);
       } catch {}
 
-      // 3. Save for "Thank you" display
+      // 3. For 4-5 star ratings — DIRECT redirect to Google review page immediately
+      //    (no setTimeout — direct navigation is more reliable)
+      if (rating >= 4) {
+        window.location.href = GOOGLE_REVIEW_URL;
+        return; // Stop here — redirect is happening
+      }
+
+      // 4. For low ratings — show thank you message
       setLastReview({ name, company, rating, reviewText });
       setSubmitted(true);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 3000);
-      setName("");
-      setCompany("");
-      setReviewText("");
-
-      // 4. For 4-5 star ratings — direct redirect to Google review page after 1.5 seconds
-      if (rating >= 4) {
-        setTimeout(() => {
-          window.location.href = GOOGLE_REVIEW_URL;
-        }, 1500);
-      }
 
       // Refresh reviews list
       fetchAPI<any[]>("/api/reviews")
