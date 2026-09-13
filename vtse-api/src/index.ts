@@ -476,12 +476,43 @@ app.get('/api/products/:id/image', async (c) => {
 });
 
 // Get all categories
+// Get all categories — excludes logoUrl (base64 images ~200KB each) for performance.
+// Logo images served via /api/categories/:id/logo endpoint instead.
 app.get('/api/categories', async (c) => {
   try {
     const { results } = await c.env.DB.prepare(
-      'SELECT * FROM Category ORDER BY name ASC'
+      'SELECT id, name, description, icon, color, parentCategoryId FROM Category ORDER BY name ASC'
     ).all();
     return c.json(results);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// Per-category logo image — returns logoUrl as binary with 1-year browser cache.
+app.get('/api/categories/:id/logo', async (c) => {
+  try {
+    const id = c.req.param('id');
+    const row = await c.env.DB.prepare('SELECT logoUrl FROM Category WHERE id = ?').bind(id).first();
+    if (!row || !row.logoUrl) return c.json({ error: 'No logo' }, 404);
+    const logo = row.logoUrl;
+    if (typeof logo === 'string' && logo.startsWith('data:image/')) {
+      const match = logo.match(/^data:(image\/[a-zA-Z]+);base64,(.+)$/);
+      if (match) {
+        const binary = atob(match[2]);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return new Response(bytes, {
+          headers: {
+            'Content-Type': match[1],
+            'Cache-Control': 'public, max-age=31536000, immutable',
+            'Access-Control-Allow-Origin': '*',
+          },
+        });
+      }
+    }
+    if (typeof logo === 'string' && logo.startsWith('http')) return Response.redirect(logo, 302);
+    return c.json({ error: 'Invalid logo' }, 404);
   } catch (e) {
     return c.json({ error: (e as Error).message }, 500);
   }
