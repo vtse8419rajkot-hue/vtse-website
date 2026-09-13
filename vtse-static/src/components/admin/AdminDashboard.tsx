@@ -2416,7 +2416,45 @@ function TOTPTab({ toast }: { toast: ToastFn }) {
             {actionLoading ? "Generating..." : "Generate Secret"}
           </button>
           {secret && (
-            <div className="mt-3 p-3 rounded-lg bg-slate-900 text-green-400 font-mono text-sm break-all">{secret}</div>
+            <>
+              <div className="mt-3 p-3 rounded-lg bg-slate-900 text-green-400 font-mono text-sm break-all">{secret}</div>
+
+              {/* Phone App QR Code — Google Authenticator / Authy */}
+              <div className="mt-4 p-4 rounded-lg bg-blue-50 border border-blue-200">
+                <p className="text-sm font-bold text-blue-800 mb-2">📱 Easiest Method: Use Phone App</p>
+                <p className="text-xs text-blue-600 mb-3">Scan this QR code with Google Authenticator or Authy app. Your phone is always time-synced — no Arduino needed!</p>
+                <div className="bg-white p-3 rounded-lg inline-block mx-auto">
+                  <img
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(`otpauth://totp/VTSE:admin@vtse.in?secret=${secret}&issuer=VTSE&period=30&digits=6`)}`}
+                    alt="TOTP QR Code"
+                    width="200"
+                    height="200"
+                  />
+                </div>
+                <p className="text-xs text-blue-500 mt-2 text-center">
+                  1. Install "Google Authenticator" app<br />
+                  2. Scan this QR code<br />
+                  3. Enter the 6-digit code below
+                </p>
+              </div>
+
+              {/* Manual entry for phone app */}
+              <div className="mt-3 p-3 rounded-lg bg-slate-50 border border-slate-200">
+                <p className="text-xs text-slate-600 mb-1">Can't scan? Enter manually in app:</p>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-slate-500">Account:</span>
+                  <code className="text-xs bg-white px-2 py-0.5 rounded border">admin@vtse.in</code>
+                </div>
+                <div className="flex items-center gap-2 mt-1">
+                  <span className="text-xs text-slate-500">Key:</span>
+                  <code className="text-xs bg-white px-2 py-0.5 rounded border font-mono">{secret}</code>
+                </div>
+                <div className="flex items-center gap-2 mt-1">
+                  <span className="text-xs text-slate-500">Type:</span>
+                  <code className="text-xs bg-white px-2 py-0.5 rounded border">Time-based (30s)</code>
+                </div>
+              </div>
+            </>
           )}
           {backupCodes.length > 0 && (
             <div className="mt-3">
@@ -2433,7 +2471,7 @@ function TOTPTab({ toast }: { toast: ToastFn }) {
       {status?.hasSecret && !status?.enabled && (
         <div className="glass-card rounded-xl p-5 space-y-3">
           <h3 className="font-semibold text-sm text-slate-800">Step 2: Verify Code</h3>
-          <p className="text-xs text-slate-500">Enter the 6-digit code from Arduino LCD.</p>
+          <p className="text-xs text-slate-500">Enter the 6-digit code from your phone app (Google Authenticator).</p>
 
           {/* Show Current Server Code — for debugging/comparison */}
           <div className="flex items-center gap-2 mb-2">
