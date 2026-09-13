@@ -58,10 +58,10 @@ export default function AIChat() {
 
   return (
     <>
-      {/* Floating button */}
+      {/* Floating button — positioned above the search button to avoid overlap */}
       <button
         onClick={() => setOpen(!open)}
-        className="fixed bottom-5 right-5 z-[100] flex items-center gap-2 rounded-full bg-gradient-to-br from-amber-500 to-amber-600 text-white shadow-xl hover:scale-105 transition-transform pl-4 pr-5 h-14 group"
+        className="fixed bottom-24 right-5 z-[100] flex items-center gap-2 rounded-full bg-gradient-to-br from-amber-500 to-amber-600 text-white shadow-xl hover:scale-105 transition-transform pl-4 pr-5 h-14 group"
         aria-label="Chat with AI"
       >
         {open ? <X size={22} /> : <MessageCircle size={22} className="animate-pulse" />}
@@ -70,9 +70,9 @@ export default function AIChat() {
         )}
       </button>
 
-      {/* Chat window */}
+      {/* Chat window — positioned below the button */}
       {open && (
-        <div className="fixed bottom-24 right-5 z-[100] w-[calc(100vw-2.5rem)] sm:w-96 h-[500px] max-h-[70vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+        <div className="fixed bottom-44 right-5 z-[100] w-[calc(100vw-2.5rem)] sm:w-96 h-[500px] max-h-[70vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
           {/* Header */}
           <div className="bg-gradient-to-r from-teal-700 to-teal-900 p-4 text-white">
             <div className="flex items-center gap-2">
