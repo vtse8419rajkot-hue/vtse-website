@@ -2344,9 +2344,27 @@ function TOTPTab({ toast }: { toast: ToastFn }) {
       await adminPost<any>("/api/admin/totp-setup", { action: "verify", code: verifyCode });
       toast("TOTP enabled! Login now requires hardware token.");
       setVerifyCode("");
+      setServerCode("");
       reload();
     } catch (e: any) {
       toast("Verify failed: " + e.message);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const [serverCode, setServerCode] = useState("");
+  const [serverCodeTime, setServerCodeTime] = useState(0);
+
+  const handleShowCode = async () => {
+    setActionLoading(true);
+    try {
+      const data = await adminPost<any>("/api/admin/totp-setup", { action: "showcode" });
+      setServerCode(data.currentCode);
+      setServerCodeTime(data.secondsLeft);
+      toast(`Server expects: ${data.currentCode} (${data.secondsLeft}s left)`);
+    } catch (e: any) {
+      toast("Failed: " + e.message);
     } finally {
       setActionLoading(false);
     }
@@ -2416,10 +2434,32 @@ function TOTPTab({ toast }: { toast: ToastFn }) {
         <div className="glass-card rounded-xl p-5 space-y-3">
           <h3 className="font-semibold text-sm text-slate-800">Step 2: Verify Code</h3>
           <p className="text-xs text-slate-500">Enter the 6-digit code from Arduino LCD.</p>
-          <input type="text" value={verifyCode} onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="000000" className="w-32 px-3 py-2 rounded-lg border border-slate-200 text-center text-xl font-bold tracking-widest" maxLength={6} />
-          <button onClick={handleVerify} disabled={actionLoading} className="ml-2 px-4 py-2 rounded-lg bg-green-600 text-white text-sm font-medium hover:bg-green-700 disabled:opacity-50">
-            {actionLoading ? "Verifying..." : "Verify & Enable"}
-          </button>
+
+          {/* Show Current Server Code — for debugging/comparison */}
+          <div className="flex items-center gap-2 mb-2">
+            <button onClick={handleShowCode} disabled={actionLoading} className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-medium hover:bg-blue-700 disabled:opacity-50">
+              Show Server Code
+            </button>
+            {serverCode && (
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-slate-500">Server expects:</span>
+                <span className="px-3 py-1 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 font-mono text-lg font-bold tracking-widest">{serverCode}</span>
+                <span className="text-xs text-slate-400">({serverCodeTime}s left)</span>
+              </div>
+            )}
+          </div>
+          {serverCode && (
+            <p className="text-xs text-amber-600 bg-amber-50 p-2 rounded-lg">
+              ⚠️ Compare this code with your Arduino LCD. If they match, enter it below. If they DON'T match, your Arduino secret or time is wrong.
+            </p>
+          )}
+
+          <div className="flex items-center gap-2">
+            <input type="text" value={verifyCode} onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="000000" className="w-32 px-3 py-2 rounded-lg border border-slate-200 text-center text-xl font-bold tracking-widest" maxLength={6} />
+            <button onClick={handleVerify} disabled={actionLoading} className="px-4 py-2 rounded-lg bg-green-600 text-white text-sm font-medium hover:bg-green-700 disabled:opacity-50">
+              {actionLoading ? "Verifying..." : "Verify & Enable"}
+            </button>
+          </div>
         </div>
       )}
       {status?.enabled && (
