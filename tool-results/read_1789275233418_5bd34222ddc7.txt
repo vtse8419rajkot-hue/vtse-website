@@ -1,0 +1,1281 @@
+     1→import { Hono } from 'hono';
+     2→import { cors } from 'hono/cors';
+     3→import { jwt } from 'hono/jwt';
+     4→
+     5→// ═══════════════════════════════════════════════════════════════
+     6→// TYPES
+     7→// ═══════════════════════════════════════════════════════════════
+     8→interface Env {
+     9→  DB: D1Database;
+    10→  CORS_ORIGIN: string;
+    11→  ADMIN_JWT_SECRET: string;
+    12→}
+    13→
+    14→const app = new Hono<{ Bindings: Env }>();
+    15→
+    16→// ═══════════════════════════════════════════════════════════════
+    17→// CORS
+    18→// ═══════════════════════════════════════════════════════════════
+    19→app.use('*', async (c, next) => {
+    20→  const origins = (c.env.CORS_ORIGIN || '*').split(',');
+    21→  const origin = c.req.header('Origin') || '';
+    22→  const allowOrigin = origins.includes(origin) ? origin : origins[0] || '*';
+    23→  c.header('Access-Control-Allow-Origin', allowOrigin);
+    24→  c.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+    25→  c.header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    26→  c.header('Access-Control-Allow-Credentials', 'true');
+    27→  c.header('X-Content-Type-Options', 'nosniff');
+    28→  c.header('X-Frame-Options', 'DENY');
+    29→  c.header('X-XSS-Protection', '1; mode=block');
+    30→  c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+    31→  c.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    32→  c.header('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
+    33→  if (c.req.method === 'OPTIONS') return c.text('', 204);
+    34→  await next();
+    35→});
+    36→
+    37→// Rate Limiting: 500 req/min (generous — frontend pages make multiple parallel
+    38→// API calls: products list, categories, content, footer-contacts, social-links,
+    39→// product detail, product images, etc.)
+    40→const rlMap = new Map<string, {c:number; t:number}>();
+    41→app.use('*', async (c, next) => {
+    42→  const ip = c.req.header('cf-connecting-ip') || 'x';
+    43→  const now = Date.now();
+    44→  let e = rlMap.get(ip);
+    45→  if (!e || now > e.t) { e = {c:1, t:now+60000}; rlMap.set(ip, e); } else { e.c++; }
+    46→  if (e.c > 500) return c.json({error:'Too many requests'}, 429);
+    47→  await next();
+    48→});
+    49→
+    50→// Admin login: 5 per 15 min
+    51→const alMap = new Map<string, {c:number; f:number}>();
+    52→app.use('/api/admin/auth', async (c, next) => {
+    53→  if (c.req.method !== 'POST') return next();
+    54→  const ip = c.req.header('cf-connecting-ip') || 'x';
+    55→  const now = Date.now();
+    56→  let e = alMap.get(ip);
+    57→  if (!e || now - e.f > 900000) { e = {c:1, f:now}; alMap.set(ip, e); } else { e.c++; }
+    58→  if (e.c > 5) return c.json({error:'Too many login attempts. Try in 15 minutes.'}, 429);
+    59→  await next();
+    60→});
+    61→
+    62→// ═══════════════════════════════════════════════════════════════
+    63→// HELPERS
+    64→// ═══════════════════════════════════════════════════════════════
+    65→function parseJSON(field: string, val: any): any {
+    66→  if (typeof val === 'string') {
+    67→    try { return JSON.parse(val); } catch { return []; }
+    68→  }
+    69→  return val || [];
+    70→}
+    71→
+    72→function parseBool(val: any): boolean {
+    73→  return val === 1 || val === true || val === '1' || val === 'true';
+    74→}
+    75→
+    76→function deserializeProduct(row: any): any {
+    77→  // relatedFrom stores comma-separated related product IDs
+    78→  const relatedIds: string[] = row.relatedFrom
+    79→    ? String(row.relatedFrom).split(',').map((s: string) => s.trim()).filter(Boolean)
+    80→    : [];
+    81→  return {
+    82→    ...row,
+    83→    images: parseJSON('images', row.images),
+    84→    techSpecs: parseJSON('techSpecs', row.techSpecs),
+    85→    keyFeatures: parseJSON('keyFeatures', row.keyFeatures),
+    86→    seoHashtags: parseJSON('seoHashtags', row.seoHashtags),
+    87→    additionalCategories: parseJSON('additionalCategories', row.additionalCategories),
+    88→    faqs: parseJSON('faqs', row.faqs),
+    89→    videos: parseJSON('videos', row.videos),
+    90→    featured: parseBool(row.featured),
+    91→    active: parseBool(row.active),
+    92→    relatedIds,
+    93→    // Never leak raw comma-string fields to the client
+    94→    relatedFrom: undefined,
+    95→    relatedTo: undefined,
+    96→  };
+    97→}
+    98→
+    99→// ═══════════════════════════════════════════════════════════════
+   100→// BLOG GENERATOR — generates a professional blog post from product
+   101→// data. Tries AI (GLM-4 via ZAI SDK) first; falls back to a rich
+   102→// template if AI is unavailable or fails.
+   103→// ═══════════════════════════════════════════════════════════════
+   104→
+   105→interface BlogInput {
+   106→  id?: string;
+   107→  name: string;
+   108→  model?: string;
+   109→  shortDesc?: string;
+   110→  fullDesc?: string;
+   111→  capacity?: string;
+   112→  power?: string;
+   113→  weight?: string;
+   114→  dimensions?: string;
+   115→  warranty?: string;
+   116→  images?: string[];
+   117→  techSpecs?: any[];
+   118→  keyFeatures?: string[];
+   119→  badge?: string;
+   120→}
+   121→
+   122→function buildProductContext(p: BlogInput): string {
+   123→  const lines: string[] = [];
+   124→  lines.push(`Product Name: ${p.name}`);
+   125→  if (p.model) lines.push(`Model: ${p.model}`);
+   126→  if (p.shortDesc) lines.push(`Short Description: ${p.shortDesc}`);
+   127→  if (p.fullDesc) lines.push(`Full Description: ${p.fullDesc.slice(0, 1000)}`);
+   128→  if (p.capacity) lines.push(`Capacity: ${p.capacity}`);
+   129→  if (p.power) lines.push(`Power: ${p.power}`);
+   130→  if (p.weight) lines.push(`Weight: ${p.weight}`);
+   131→  if (p.dimensions) lines.push(`Dimensions: ${p.dimensions}`);
+   132→  if (p.warranty) lines.push(`Warranty: ${p.warranty}`);
+   133→  if (p.badge) lines.push(`Badge: ${p.badge}`);
+   134→  if (Array.isArray(p.keyFeatures) && p.keyFeatures.length > 0) {
+   135→    lines.push(`Key Features: ${p.keyFeatures.filter(Boolean).join(', ')}`);
+   136→  }
+   137→  if (Array.isArray(p.techSpecs) && p.techSpecs.length > 0) {
+   138→    const specLines = p.techSpecs
+   139→      .filter((s) => {
+   140→        if (Array.isArray(s)) return s[0] && s[1];
+   141→        if (s && typeof s === 'object') return s.label && s.value;
+   142→        return false;
+   143→      })
+   144→      .map((s) => {
+   145→        const label = Array.isArray(s) ? s[0] : s.label;
+   146→        const value = Array.isArray(s) ? s[1] : s.value;
+   147→        return `  - ${label}: ${value}`;
+   148→      });
+   149→    if (specLines.length > 0) {
+   150→      lines.push(`Technical Specifications:\n${specLines.join('\n')}`);
+   151→    }
+   152→  }
+   153→  return lines.join('\n');
+   154→}
+   155→
+   156→function generateLocalBlog(p: BlogInput) {
+   157→  const productName = p.name || 'this machine';
+   158→  const model = p.model || '';
+   159→  const capacity = p.capacity || 'varies by configuration';
+   160→  const power = p.power || 'as per specification';
+   161→  const warranty = p.warranty || '1 Year';
+   162→  const features = Array.isArray(p.keyFeatures) ? p.keyFeatures.filter(Boolean) : [];
+   163→
+   164→  const title = `${productName} — The Complete Commercial Solution by VTSE`;
+   165→  const subtitle = model
+   166→    ? `An in-depth look at Model ${model}: features, specifications, and why businesses choose VTSE.`
+   167→    : `An in-depth look at features, specifications, and why businesses choose VTSE.`;
+   168→
+   169→  const excerpt = `Discover the ${productName}${
+   170→    model ? ` (Model ${model})` : ''
+   171→  } — engineered for commercial kitchens and food processing units. ${p.shortDesc || ''}`.trim();
+   172→
+   173→  const sections: string[] = [];
+   174→
+   175→  sections.push(
+   176→    `The ${productName} is a premium commercial-grade machine designed and manufactured by Vishvakarma Techno Steel Equipments (VTSE). Built to meet the demanding needs of restaurants, hotels, catering businesses, and food processing units across India, this machine combines robust engineering with hygienic, food-grade construction.`
+   177→  );
+   178→
+   179→  if (p.shortDesc) sections.push(p.shortDesc);
+   180→
+   181→  if (features.length > 0) {
+   182→    sections.push(`Key Features:\n\n${features.map((f) => `• ${f}`).join('\n')}`);
+   183→  }
+   184→
+   185→  const specs: string[] = [];
+   186→  if (capacity) specs.push(`Capacity: ${capacity}`);
+   187→  if (power) specs.push(`Power: ${power}`);
+   188→  if (p.weight) specs.push(`Weight: ${p.weight}`);
+   189→  if (p.dimensions) specs.push(`Dimensions: ${p.dimensions}`);
+   190→  if (warranty) specs.push(`Warranty: ${warranty}`);
+   191→  if (specs.length > 0) sections.push(`Technical Specifications:\n\n${specs.join('\n')}`);
+   192→
+   193→  if (Array.isArray(p.techSpecs) && p.techSpecs.length > 0) {
+   194→    const validSpecs = p.techSpecs.filter((s) => {
+   195→      if (Array.isArray(s)) return s[0] && s[1];
+   196→      if (s && typeof s === 'object') return s.label && s.value;
+   197→      return false;
+   198→    });
+   199→    if (validSpecs.length > 0) {
+   200→      sections.push(
+   201→        `Additional Specifications:\n\n${validSpecs
+   202→          .map((s) => `• ${Array.isArray(s) ? s[0] : s.label}: ${Array.isArray(s) ? s[1] : s.value}`)
+   203→          .join('\n')}`
+   204→      );
+   205→    }
+   206→  }
+   207→
+   208→  sections.push(
+   209→    `Why Choose VTSE?\n\nWith over 25 years of manufacturing excellence, VTSE has established itself as a trusted name in commercial kitchen and food processing equipment. Every machine is built with SS 304 food-grade stainless steel, ensuring durability, hygiene, and compliance with international safety standards. Our ${productName} is no exception — it is engineered to deliver consistent performance even under heavy daily use.`
+   210→  );
+   211→
+   212→  sections.push(
+   213→    `Ideal Applications:\n\nThe ${productName} is suitable for a wide range of commercial settings, including restaurants, hotels, canteens, bakeries, sweet shops, namkeen factories, and industrial food processing units. Its versatile design accommodates both small-scale and large-scale production needs.`
+   214→  );
+   215→
+   216→  sections.push(
+   217→    `Warranty & After-Sales Support:\n\nEvery ${productName} comes with a ${warranty} manufacturer warranty. VTSE also provides free installation, on-site demo, and lifetime service support across India. Our dedicated service network ensures minimal downtime and maximum productivity for your business.`
+   218→  );
+   219→
+   220→  sections.push(
+   221→    `Get in Touch:\n\nFor pricing, customization requests, or to place an order, contact VTSE at +91 99985 28142 or visit our website. Our team will help you select the right configuration for your business needs.`
+   222→  );
+   223→
+   224→  const content = sections.join('\n\n');
+   225→
+   226→  const tags = [
+   227→    'VTSE',
+   228→    'Commercial Kitchen',
+   229→    productName.split(' ')[0],
+   230→    model || 'Industrial Equipment',
+   231→  ].filter((t, i, arr) => t && arr.indexOf(t) === i).slice(0, 5);
+   232→
+   233→  return {
+   234→    title,
+   235→    subtitle,
+   236→    excerpt,
+   237→    content,
+   238→    tags,
+   239→    features: features.length > 0 ? features : [
+   240→      'SS 304 food-grade stainless steel construction',
+   241→      'Energy-efficient design',
+   242→      'Free installation and demo',
+   243→      `${warranty} manufacturer warranty`,
+   244→      'Lifetime service support',
+   245→    ],
+   246→  };
+   247→}
+   248→
+   249→async function generateBlogFromProduct(p: BlogInput): Promise<{ blog: any; source: 'ai' | 'local' }> {
+   250→  const localBlog = generateLocalBlog(p);
+   251→
+   252→  try {
+   253→    const { default: ZAI } = await import('z-ai-web-dev-sdk');
+   254→    const zai = await ZAI.create();
+   255→
+   256→    const productContext = buildProductContext(p);
+   257→
+   258→    const prompt = `You are a professional blog writer for a commercial kitchen equipment manufacturer named VTSE (Vishvakarma Techno Steel Equipments). Write a high-quality, SEO-optimized blog post about the product below.
+   259→
+   260→Return ONLY a valid JSON object (no markdown, no code fences) with this exact shape:
+   261→{
+   262→  "title": "string — compelling, SEO-friendly, 60-80 chars",
+   263→  "subtitle": "string — one-line summary, 100-150 chars",
+   264→  "excerpt": "string — 2-3 sentence intro for blog listing, 200-300 chars",
+   265→  "content": "string — full blog post, 600-900 words, multiple paragraphs separated by \\n\\n, use 'Section Title:\\n\\n' format for sections",
+   266→  "tags": ["string", "string", "string"],
+   267→  "features": ["string", "string", "string"]
+   268→}
+   269→
+   270→Guidelines:
+   271→- Professional, informative tone (not salesy)
+   272→- Mention VTSE brand naturally
+   273→- Include the product name in title and first paragraph
+   274→- Use the product's real specs (capacity, power, features)
+   275→- End with a soft call-to-action to contact VTSE
+   276→
+   277→Product details:
+   278→${productContext}`;
+   279→
+   280→    const completion: any = await Promise.race([
+   281→      zai.chat.completions.create({
+   282→        model: 'glm-4-flash',
+   283→        messages: [
+   284→          { role: 'system', content: 'Return only valid JSON. No markdown. No code fences.' },
+   285→          { role: 'user', content: prompt },
+   286→        ],
+   287→        temperature: 0.6,
+   288→        max_tokens: 2000,
+   289→        thinking: { type: 'disabled' },
+   290→      } as any),
+   291→      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 30000)),
+   292→    ]);
+   293→
+   294→    const content = completion?.choices?.[0]?.message?.content || '';
+   295→    const jsonMatch = content.match(/\{[\s\S]*\}/);
+   296→    if (jsonMatch) {
+   297→      const parsed = JSON.parse(jsonMatch[0]);
+   298→      if (parsed.title && parsed.content && typeof parsed.title === 'string' && typeof parsed.content === 'string') {
+   299→        return {
+   300→          blog: {
+   301→            title: String(parsed.title).slice(0, 200),
+   302→            subtitle: parsed.subtitle ? String(parsed.subtitle).slice(0, 300) : localBlog.subtitle,
+   303→            excerpt: parsed.excerpt ? String(parsed.excerpt).slice(0, 500) : localBlog.excerpt,
+   304→            content: String(parsed.content),
+   305→            tags: Array.isArray(parsed.tags) ? parsed.tags.filter((t: any) => typeof t === 'string').slice(0, 6) : localBlog.tags,
+   306→            features: Array.isArray(parsed.features) ? parsed.features.filter((f: any) => typeof f === 'string').slice(0, 8) : localBlog.features,
+   307→          },
+   308→          source: 'ai',
+   309→        };
+   310→      }
+   311→    }
+   312→    return { blog: localBlog, source: 'local' };
+   313→  } catch (err) {
+   314→    console.error('AI blog generation failed, using local fallback:', err);
+   315→    return { blog: localBlog, source: 'local' };
+   316→  }
+   317→}
+   318→
+   319→/**
+   320→ * Generate a blog from a product and insert it into the Blog table.
+   321→ * Auto-publishes (active: 1) so it appears on /blog immediately.
+   322→ * Returns the blog ID, or null on failure.
+   323→ */
+   324→async function generateAndSaveBlog(c: any, product: BlogInput): Promise<string | null> {
+   325→  try {
+   326→    const { blog, source } = await generateBlogFromProduct(product);
+   327→
+   328→    const blogId = 'blog-' + Date.now().toString(36);
+   329→    const images = Array.isArray(product.images) ? product.images.filter(Boolean).slice(0, 5) : [];
+   330→    const specs = Array.isArray(product.techSpecs)
+   331→      ? product.techSpecs
+   332→          .filter((s) => {
+   333→            if (Array.isArray(s)) return s[0] && s[1];
+   334→            if (s && typeof s === 'object') return s.label && s.value;
+   335→            return false;
+   336→          })
+   337→          .slice(0, 10)
+   338→      : [];
+   339→
+   340→    await c.env.DB.prepare(
+   341→      `INSERT INTO Blog (id, title, subtitle, excerpt, content, images, machineName, machineModel, specs, features, author, tags, featured, active, viewCount) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+   342→    ).bind(
+   343→      blogId,
+   344→      blog.title,
+   345→      blog.subtitle || '',
+   346→      blog.excerpt || '',
+   347→      blog.content,
+   348→      JSON.stringify(images),
+   349→      product.name || '',
+   350→      product.model || '',
+   351→      JSON.stringify(specs),
+   352→      JSON.stringify(blog.features || []),
+   353→      'VTSE Team',
+   354→      JSON.stringify(blog.tags || []),
+   355→      0,
+   356→      1,
+   357→      0
+   358→    ).run();
+   359→
+   360→    console.log(`Blog generated (${source}): ${blogId} for product ${product.id}`);
+   361→    return blogId;
+   362→  } catch (err) {
+   363→    console.error('generateAndSaveBlog error:', err);
+   364→    return null;
+   365→  }
+   366→}
+   367→
+   368→// ═══════════════════════════════════════════════════════════════
+   369→// PUBLIC API ROUTES
+   370→// ═══════════════════════════════════════════════════════════════
+   371→
+   372→// Health check
+   373→app.get('/api/health', (c) => c.json({ ok: true, ts: Date.now() }));
+   374→
+   375→// Get all products
+   376→app.get('/api/products', async (c) => {
+   377→  try {
+   378→    const { results } = await c.env.DB.prepare(
+   379→      'SELECT * FROM Product WHERE active = 1 ORDER BY featured DESC, name ASC'
+   380→    ).all();
+   381→    return c.json(results.map(deserializeProduct));
+   382→  } catch (e) {
+   383→    return c.json({ error: (e as Error).message }, 500);
+   384→  }
+   385→});
+   386→
+   387→// Get single product by slug
+   388→app.get('/api/products/:slug', async (c) => {
+   389→  try {
+   390→    const slug = c.req.param('slug');
+   391→    // Try by ID first
+   392→    let product = await c.env.DB.prepare('SELECT * FROM Product WHERE id = ?').bind(slug).first();
+   393→    // If not found, try by slugified name
+   394→    if (!product) {
+   395→      const { results } = await c.env.DB.prepare('SELECT * FROM Product WHERE active = 1').all();
+   396→      const match = results.find((p: any) => {
+   397→        const pSlug = p.name.toLowerCase().replace(/[^a-z0-9\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').trim().slice(0, 80);
+   398→        return pSlug === slug;
+   399→      });
+   400→      product = match || null;
+   401→    }
+   402→    if (!product) return c.json({ error: 'Not found' }, 404);
+   403→    return c.json(deserializeProduct(product));
+   404→  } catch (e) {
+   405→    return c.json({ error: (e as Error).message }, 500);
+   406→  }
+   407→});
+   408→
+   409→// Get all categories
+   410→app.get('/api/categories', async (c) => {
+   411→  try {
+   412→    const { results } = await c.env.DB.prepare(
+   413→      'SELECT * FROM Category ORDER BY name ASC'
+   414→    ).all();
+   415→    return c.json(results);
+   416→  } catch (e) {
+   417→    return c.json({ error: (e as Error).message }, 500);
+   418→  }
+   419→});
+   420→
+   421→// Get FAQs
+   422→app.get('/api/faqs', async (c) => {
+   423→  try {
+   424→    const { results } = await c.env.DB.prepare(
+   425→      'SELECT * FROM Faq WHERE active = 1 ORDER BY "order" ASC'
+   426→    ).all();
+   427→    return c.json(results);
+   428→  } catch (e) {
+   429→    return c.json({ error: (e as Error).message }, 500);
+   430→  }
+   431→});
+   432→
+   433→// Get certificates
+   434→app.get('/api/certificates', async (c) => {
+   435→  try {
+   436→    const { results } = await c.env.DB.prepare(
+   437→      'SELECT * FROM Certificate WHERE active = 1 ORDER BY "order" ASC'
+   438→    ).all();
+   439→    return c.json(results);
+   440→  } catch (e) {
+   441→    return c.json({ error: (e as Error).message }, 500);
+   442→  }
+   443→});
+   444→
+   445→// Get clients
+   446→app.get('/api/clients', async (c) => {
+   447→  try {
+   448→    const { results } = await c.env.DB.prepare(
+   449→      'SELECT * FROM Client WHERE active = 1 ORDER BY "order" ASC'
+   450→    ).all();
+   451→    return c.json(results);
+   452→  } catch (e) {
+   453→    return c.json({ error: (e as Error).message }, 500);
+   454→  }
+   455→});
+   456→
+   457→// Get approved reviews
+   458→app.get('/api/reviews', async (c) => {
+   459→  try {
+   460→    const { results } = await c.env.DB.prepare(
+   461→      'SELECT * FROM Review WHERE approved = 1 ORDER BY rating DESC'
+   462→    ).all();
+   463→    return c.json(results);
+   464→  } catch (e) {
+   465→    return c.json({ error: (e as Error).message }, 500);
+   466→  }
+   467→});
+   468→
+   469→// Get blogs
+   470→app.get('/api/blogs', async (c) => {
+   471→  try {
+   472→    const take = c.req.query('take');
+   473→    let sql = 'SELECT * FROM Blog WHERE active = 1 ORDER BY id DESC';
+   474→    if (take) sql += ` LIMIT ${Number(take)}`;
+   475→    const { results } = await c.env.DB.prepare(sql).all();
+   476→    return c.json(results.map((b: any) => ({
+   477→      ...b,
+   478→      images: parseJSON('images', b.images),
+   479→      specs: parseJSON('specs', b.specs),
+   480→      features: parseJSON('features', b.features),
+   481→      tags: parseJSON('tags', b.tags),
+   482→    })));
+   483→  } catch (e) {
+   484→    return c.json({ error: (e as Error).message }, 500);
+   485→  }
+   486→});
+   487→
+   488→// Get single blog by ID
+   489→app.get('/api/blogs/:id', async (c) => {
+   490→  try {
+   491→    const blog = await c.env.DB.prepare('SELECT * FROM Blog WHERE id = ?').bind(c.req.param('id')).first();
+   492→    if (!blog) return c.json({ error: 'Not found' }, 404);
+   493→    return c.json({
+   494→      ...blog,
+   495→      images: parseJSON('images', blog.images),
+   496→      specs: parseJSON('specs', blog.specs),
+   497→      features: parseJSON('features', blog.features),
+   498→      tags: parseJSON('tags', blog.tags),
+   499→    });
+   500→  } catch (e) {
+   501→    return c.json({ error: (e as Error).message }, 500);
+   502→  }
+   503→});
+   504→
+   505→// Get social links
+   506→app.get('/api/social-links', async (c) => {
+   507→  try {
+   508→    const { results } = await c.env.DB.prepare(
+   509→      'SELECT * FROM SocialLink WHERE active = 1 ORDER BY "order" ASC'
+   510→    ).all();
+   511→    return c.json(results);
+   512→  } catch (e) {
+   513→    return c.json({ error: (e as Error).message }, 500);
+   514→  }
+   515→});
+   516→
+   517→// Get footer contacts
+   518→app.get('/api/footer-contacts', async (c) => {
+   519→  try {
+   520→    const { results } = await c.env.DB.prepare(
+   521→      'SELECT * FROM FooterContact WHERE active = 1 ORDER BY "order" ASC'
+   522→    ).all();
+   523→    return c.json(results);
+   524→  } catch (e) {
+   525→    return c.json({ error: (e as Error).message }, 500);
+   526→  }
+   527→});
+   528→
+   529→// Get site content
+   530→app.get('/api/content', async (c) => {
+   531→  try {
+   532→    const content = await c.env.DB.prepare('SELECT * FROM SiteContent WHERE id = ?').bind('content-1').first();
+   533→    return c.json(content || {});
+   534→  } catch (e) {
+   535→    return c.json({ error: (e as Error).message }, 500);
+   536→  }
+   537→});
+   538→
+   539→// Submit quote request
+   540→app.post('/api/quote', async (c) => {
+   541→  try {
+   542→    const body = await c.req.json();
+   543→    const id = 'quote-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+   544→    await c.env.DB.prepare(
+   545→      'INSERT INTO QuoteRequest (id, name, company, email, mobile, gst, city, message, productId, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+   546→    ).bind(id, body.name || '', body.company || '', body.email || '', body.mobile || '', body.gst || '', body.city || '', body.message || '', body.productId || '', 'pending').run();
+   547→    return c.json({ ok: true, id });
+   548→  } catch (e) {
+   549→    return c.json({ error: (e as Error).message }, 500);
+   550→  }
+   551→});
+   552→
+   553→// Submit cart request
+   554→app.post('/api/cart', async (c) => {
+   555→  try {
+   556→    const body = await c.req.json();
+   557→    const id = 'cart-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+   558→    const items = JSON.stringify(body.items || []);
+   559→    await c.env.DB.prepare(
+   560→      'INSERT INTO CartRequest (id, customerName, companyName, mobile, email, gstNumber, items, totalItems, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+   561→    ).bind(id, body.customerName || '', body.companyName || '', body.mobile || '', body.email || '', body.gstNumber || '', items, body.totalItems || 0, 'pending').run();
+   562→    return c.json({ ok: true, id });
+   563→  } catch (e) {
+   564→    return c.json({ error: (e as Error).message }, 500);
+   565→  }
+   566→});
+   567→
+   568→// AI Chat
+   569→app.post('/api/ai/chat', async (c) => {
+   570→  try {
+   571→    const body = await c.req.json();
+   572→    const messages = body.messages || [];
+   573→    const lastMsg = messages[messages.length - 1]?.content?.toLowerCase() || '';
+   574→
+   575→    // Greeting detection
+   576→    if (/^(hello|hi|hey|namaste|namaskar|vanakkam)/.test(lastMsg.trim())) {
+   577→      return c.json({
+   578→        reply: "Namaste! 🙏 Welcome to VTSE. I can help you find the right commercial kitchen equipment. What type of machine are you looking for?",
+   579→        chips: [
+   580→          { label: "Show cooking kettles" },
+   581→          { label: "Show fryers" },
+   582→          { label: "Show namkeen machines" },
+   583→          { label: "Get quote on WhatsApp" },
+   584→        ]
+   585→      });
+   586→    }
+   587→
+   588→    // Product search
+   589→    const { results } = await c.env.DB.prepare('SELECT * FROM Product WHERE active = 1').all();
+   590→    const products = results.map(deserializeProduct);
+   591→
+   592→    const searchTerms = lastMsg.split(/\s+/).filter((w: string) => w.length > 2);
+   593→    const scored = products.map((p: any) => {
+   594→      let score = 0;
+   595→      const haystack = `${p.name} ${p.model} ${p.shortDesc || ''} ${(p.seoHashtags || []).join(' ')}`.toLowerCase();
+   596→      for (const term of searchTerms) {
+   597→        if (haystack.includes(term)) score += 5;
+   598→      }
+   599→      if (p.featured) score += 1;
+   600→      return { p, score };
+   601→    }).filter((x: any) => x.score > 0).sort((a: any, b: any) => b.score - a.score).slice(0, 5);
+   602→
+   603→    if (scored.length > 0) {
+   604→      const topProducts = scored.map((s: any) => s.p);
+   605→      const reply = `I found ${topProducts.length} machine${topProducts.length > 1 ? 's' : ''} matching your query:\n\n` +
+   606→        topProducts.map((p: any, i: number) => `${i + 1}. **${p.name}** (${p.model})\n   ${p.shortDesc}\n   Capacity: ${p.capacity} | Power: ${p.power}`).join('\n\n');
+   607→      return c.json({
+   608→        reply,
+   609→        chips: topProducts.slice(0, 3).map((p: any) => ({ label: `View ${p.name}` })),
+   610→      });
+   611→    }
+   612→
+   613→    return c.json({
+   614→      reply: "I can help you find commercial kitchen equipment. Try asking about cooking kettles, fryers, namkeen machines, or any specific equipment you need.",
+   615→      chips: [
+   616→        { label: "Show all products" },
+   617→        { label: "Cooking kettles" },
+   618→        { label: "Fryers" },
+   619→        { label: "Namkeen machines" },
+   620→      ]
+   621→    });
+   622→  } catch (e) {
+   623→    return c.json({ error: (e as Error).message }, 500);
+   624→  }
+   625→});
+   626→
+   627→// ═══════════════════════════════════════════════════════════════
+   628→// ADMIN AUTH
+   629→// ═══════════════════════════════════════════════════════════════
+   630→app.post('/api/admin/auth', async (c) => {
+   631→  try {
+   632→    const body = await c.req.json();
+   633→    const { email, password, accessCode } = body;
+   634→
+   635→    const admin = await c.env.DB.prepare(
+   636→      'SELECT * FROM Admin WHERE email = ?'
+   637→    ).bind(email?.toLowerCase()).first();
+   638→
+   639→    if (!admin) return c.json({ error: 'Invalid credentials' }, 401);
+   640→
+   641→    // Simple password check (in production, use bcrypt)
+   642→    const { default: bcrypt } = await import('bcryptjs');
+   643→    const pwOk = bcrypt.compareSync(password, admin.passwordHash);
+   644→    const codeOk = accessCode === admin.accessCode;
+   645→
+   646→    if (!pwOk || !codeOk) return c.json({ error: 'Invalid credentials' }, 401);
+   647→
+   648→    // TOTP verification (4th factor) — only if admin has TOTP enabled
+   649→    if (admin.totpEnabled === 1 && admin.totpSecret) {
+   650→      const { totpCode } = body;
+   651→      if (!totpCode) {
+   652→        return c.json({
+   653→          error: 'Hardware token required. Please enter the 6-digit code from your Arduino.',
+   654→          totpRequired: true,
+   655→        }, 401);
+   656→      }
+   657→      // Check backup codes first
+   658→      const backupCodes = admin.totpBackupCodes ? JSON.parse(admin.totpBackupCodes) : [];
+   659→      const backupIdx = backupCodes.indexOf(String(totpCode).toUpperCase().trim());
+   660→      if (backupIdx >= 0) {
+   661→        backupCodes.splice(backupIdx, 1);
+   662→        await c.env.DB.prepare('UPDATE Admin SET totpBackupCodes = ? WHERE id = ?')
+   663→          .bind(JSON.stringify(backupCodes), admin.id).run();
+   664→      } else {
+   665→        const totpOk = await verifyTOTP(admin.totpSecret, String(totpCode));
+   666→        if (!totpOk) {
+   667→          return c.json({
+   668→            error: 'Invalid TOTP code. Please check your Arduino and try again.',
+   669→            totpRequired: true,
+   670→          }, 401);
+   671→        }
+   672→      }
+   673→    }
+   674→
+   675→    // Generate JWT
+   676→    const { default: jwt } = await import('jsonwebtoken');
+   677→    const token = jwt.sign(
+   678→      { id: admin.id, email: admin.email, name: admin.name },
+   679→      c.env.ADMIN_JWT_SECRET || 'fallback-dev-secret',
+   680→      { expiresIn: '7d' }
+   681→    );
+   682→
+   683→    return c.json({ ok: true, token, name: admin.name });
+   684→  } catch (e) {
+   685→    return c.json({ error: (e as Error).message }, 500);
+   686→  }
+   687→});
+   688→
+   689→// Admin middleware — verify JWT
+   690→async function adminAuth(c: any, next: any) {
+   691→  const auth = c.req.header('Authorization') || '';
+   692→  const token = auth.replace('Bearer ', '');
+   693→  if (!token) return c.json({ error: 'Unauthorized' }, 401);
+   694→  try {
+   695→    const { default: jwt } = await import('jsonwebtoken');
+   696→    const decoded = jwt.verify(token, c.env.ADMIN_JWT_SECRET || 'fallback-dev-secret');
+   697→    c.set('admin', decoded);
+   698→    await next();
+   699→  } catch {
+   700→    return c.json({ error: 'Unauthorized' }, 401);
+   701→  }
+   702→}
+   703→
+   704→// ═══════════════════════════════════════════════════════════════
+   705→// ADMIN CRUD — PRODUCTS
+   706→// ═══════════════════════════════════════════════════════════════
+   707→app.get('/api/admin/products', adminAuth, async (c) => {
+   708→  try {
+   709→    const { results } = await c.env.DB.prepare('SELECT * FROM Product ORDER BY name ASC').all();
+   710→    return c.json(results.map(deserializeProduct));
+   711→  } catch (e) {
+   712→    return c.json({ error: (e as Error).message }, 500);
+   713→  }
+   714→});
+   715→
+   716→app.post('/api/admin/products', adminAuth, async (c) => {
+   717→  try {
+   718→    const body = await c.req.json();
+   719→    // Strip non-DB fields: generateBlog (UI-only), relatedIds (stored in relatedFrom),
+   720→    // youtubeUrl2..10 (frontend-only fields; the `videos` JSON array is used instead)
+   721→    const {
+   722→      id, generateBlog, relatedIds,
+   723→      youtubeUrl2, youtubeUrl3, youtubeUrl4, youtubeUrl5,
+   724→      youtubeUrl6, youtubeUrl7, youtubeUrl8, youtubeUrl9, youtubeUrl10,
+   725→      ...data
+   726→    } = body;
+   727→    const newId = id || 'prod-' + Date.now().toString(36);
+   728→    
+   729→    // Serialize JSON fields (D1 only supports primitives)
+   730→    const jsonFields = ['images', 'techSpecs', 'keyFeatures', 'seoHashtags', 'additionalCategories', 'faqs', 'videos', 'arImages'];
+   731→    jsonFields.forEach(f => {
+   732→      if (Array.isArray(data[f])) data[f] = JSON.stringify(data[f]);
+   733→    });
+   734→
+   735→    // Store relatedIds as comma-separated string in relatedFrom column
+   736→    if (Array.isArray(relatedIds)) {
+   737→      data.relatedFrom = relatedIds.filter(Boolean).join(',');
+   738→    }
+   739→
+   740→    // Convert booleans
+   741→    if (typeof data.featured === 'boolean') data.featured = data.featured ? 1 : 0;
+   742→    if (typeof data.active === 'boolean') data.active = data.active ? 1 : 0;
+   743→
+   744→    const keys = ['id', ...Object.keys(data)];
+   745→    const vals = [newId, ...Object.values(data)];
+   746→    const placeholders = keys.map(() => '?').join(', ');
+   747→    const colNames = keys.map(k => `"${k}"`).join(', ');
+   748→
+   749→    await c.env.DB.prepare(
+   750→      `INSERT INTO Product (${colNames}) VALUES (${placeholders})`
+   751→    ).bind(...vals).run();
+   752→
+   753→    const product = await c.env.DB.prepare('SELECT * FROM Product WHERE id = ?').bind(newId).first();
+   754→
+   755→    // Auto-generate blog if admin checked "Generate Blog Post"
+   756→    if (generateBlog === true) {
+   757→      const blogId = await generateAndSaveBlog(c, deserializeProduct(product));
+   758→      const result = deserializeProduct(product);
+   759→      if (blogId) result._blogGenerated = blogId;
+   760→      return c.json(result);
+   761→    }
+   762→
+   763→    return c.json(deserializeProduct(product));
+   764→  } catch (e) {
+   765→    return c.json({ error: (e as Error).message }, 500);
+   766→  }
+   767→});
+   768→
+   769→app.put('/api/admin/products', adminAuth, async (c) => {
+   770→  try {
+   771→    const body = await c.req.json();
+   772→    // Strip non-DB fields: generateBlog (UI-only), relatedIds (stored in relatedFrom),
+   773→    // youtubeUrl2..10 (frontend-only fields; the `videos` JSON array is used instead)
+   774→    const {
+   775→      id, generateBlog, relatedIds,
+   776→      youtubeUrl2, youtubeUrl3, youtubeUrl4, youtubeUrl5,
+   777→      youtubeUrl6, youtubeUrl7, youtubeUrl8, youtubeUrl9, youtubeUrl10,
+   778→      ...data
+   779→    } = body;
+   780→    if (!id) return c.json({ error: 'ID required' }, 400);
+   781→
+   782→    // Serialize JSON fields (D1 only supports primitives)
+   783→    const jsonFields = ['images', 'techSpecs', 'keyFeatures', 'seoHashtags', 'additionalCategories', 'faqs', 'videos', 'arImages'];
+   784→    jsonFields.forEach(f => {
+   785→      if (Array.isArray(data[f])) data[f] = JSON.stringify(data[f]);
+   786→    });
+   787→
+   788→    // Store relatedIds as comma-separated string in relatedFrom column.
+   789→    // Only touch relatedFrom when relatedIds is an array (allows clearing with []).
+   790→    if (Array.isArray(relatedIds)) {
+   791→      data.relatedFrom = relatedIds.filter(Boolean).join(',');
+   792→    }
+   793→
+   794→    if (typeof data.featured === 'boolean') data.featured = data.featured ? 1 : 0;
+   795→    if (typeof data.active === 'boolean') data.active = data.active ? 1 : 0;
+   796→
+   797→    const dataKeys = Object.keys(data);
+   798→    if (dataKeys.length === 0) {
+   799→      // Nothing to update (only relatedIds sent but it was undefined)
+   800→      const product = await c.env.DB.prepare('SELECT * FROM Product WHERE id = ?').bind(id).first();
+   801→      return c.json(deserializeProduct(product));
+   802→    }
+   803→
+   804→    const setClauses = dataKeys.map(k => `"${k}" = ?`).join(', ');
+   805→    const vals = Object.values(data);
+   806→
+   807→    await c.env.DB.prepare(
+   808→      `UPDATE Product SET ${setClauses} WHERE id = ?`
+   809→    ).bind(...vals, id).run();
+   810→
+   811→    const product = await c.env.DB.prepare('SELECT * FROM Product WHERE id = ?').bind(id).first();
+   812→
+   813→    // Auto-generate blog if admin checked "Generate Blog Post"
+   814→    if (generateBlog === true) {
+   815→      const blogId = await generateAndSaveBlog(c, deserializeProduct(product));
+   816→      const result = deserializeProduct(product);
+   817→      if (blogId) result._blogGenerated = blogId;
+   818→      return c.json(result);
+   819→    }
+   820→
+   821→    return c.json(deserializeProduct(product));
+   822→  } catch (e) {
+   823→    return c.json({ error: (e as Error).message }, 500);
+   824→  }
+   825→});
+   826→
+   827→app.delete('/api/admin/products', adminAuth, async (c) => {
+   828→  try {
+   829→    const id = c.req.query('id');
+   830→    if (!id) return c.json({ error: 'ID required' }, 400);
+   831→    await c.env.DB.prepare('DELETE FROM Product WHERE id = ?').bind(id).run();
+   832→    return c.json({ ok: true });
+   833→  } catch (e) {
+   834→    return c.json({ error: (e as Error).message }, 500);
+   835→  }
+   836→});
+   837→
+   838→// ═══════════════════════════════════════════════════════════════
+   839→// ADMIN CRUD — CATEGORIES
+   840→// ═══════════════════════════════════════════════════════════════
+   841→app.get('/api/admin/categories', adminAuth, async (c) => {
+   842→  try {
+   843→    const { results } = await c.env.DB.prepare('SELECT * FROM Category ORDER BY name ASC').all();
+   844→    return c.json(results);
+   845→  } catch (e) {
+   846→    return c.json({ error: (e as Error).message }, 500);
+   847→  }
+   848→});
+   849→
+   850→app.post('/api/admin/categories', adminAuth, async (c) => {
+   851→  try {
+   852→    const body = await c.req.json();
+   853→    const { id, ...data } = body;
+   854→    const newId = id || 'cat-' + Date.now().toString(36);
+   855→    const keys = ['id', ...Object.keys(data)];
+   856→    const vals = [newId, ...Object.values(data)];
+   857→    const placeholders = keys.map(() => '?').join(', ');
+   858→    const colNames = keys.map(k => `"${k}"`).join(', ');
+   859→    await c.env.DB.prepare(`INSERT INTO Category (${colNames}) VALUES (${placeholders})`).bind(...vals).run();
+   860→    const cat = await c.env.DB.prepare('SELECT * FROM Category WHERE id = ?').bind(newId).first();
+   861→    return c.json(cat);
+   862→  } catch (e) {
+   863→    return c.json({ error: (e as Error).message }, 500);
+   864→  }
+   865→});
+   866→
+   867→app.put('/api/admin/categories', adminAuth, async (c) => {
+   868→  try {
+   869→    const body = await c.req.json();
+   870→    const { id, generateBlog, ...data } = body;
+   871→    if (!id) return c.json({ error: 'ID required' }, 400);
+   872→    const setClauses = Object.keys(data).map(k => `"${k}" = ?`).join(', ');
+   873→    const vals = Object.values(data);
+   874→    await c.env.DB.prepare(`UPDATE Category SET ${setClauses} WHERE id = ?`).bind(...vals, id).run();
+   875→    const cat = await c.env.DB.prepare('SELECT * FROM Category WHERE id = ?').bind(id).first();
+   876→    return c.json(cat);
+   877→  } catch (e) {
+   878→    return c.json({ error: (e as Error).message }, 500);
+   879→  }
+   880→});
+   881→
+   882→app.delete('/api/admin/categories', adminAuth, async (c) => {
+   883→  try {
+   884→    const id = c.req.query('id');
+   885→    if (!id) return c.json({ error: 'ID required' }, 400);
+   886→    await c.env.DB.prepare('DELETE FROM Category WHERE id = ?').bind(id).run();
+   887→    return c.json({ ok: true });
+   888→  } catch (e) {
+   889→    return c.json({ error: (e as Error).message }, 500);
+   890→  }
+   891→});
+   892→
+   893→// ═══════════════════════════════════════════════════════════════
+   894→// ADMIN — CONTENT, BLOG, CLIENTS, etc. (Generic CRUD)
+   895→// ═══════════════════════════════════════════════════════════════
+   896→
+   897→// Map plural/singular/alias URL params to actual D1 table names.
+   898→// e.g. "clients" -> "Client", "footerContacts" -> "FooterContact".
+   899→const TABLE_ALIASES: Record<string, string> = {
+   900→  blog: 'Blog',
+   901→  blogs: 'Blog',
+   902→  client: 'Client',
+   903→  clients: 'Client',
+   904→  certificate: 'Certificate',
+   905→  certificates: 'Certificate',
+   906→  socialLink: 'SocialLink',
+   907→  socialLinks: 'SocialLink',
+   908→  footerContact: 'FooterContact',
+   909→  footerContacts: 'FooterContact',
+   910→  faq: 'Faq',
+   911→  faqs: 'Faq',
+   912→  review: 'Review',
+   913→  reviews: 'Review',
+   914→  cartRequest: 'CartRequest',
+   915→  cartRequests: 'CartRequest',
+   916→  socialPost: 'SocialPost',
+   917→  socialPosts: 'SocialPost',
+   918→  seoSetting: 'SeoSetting',
+   919→  seoSettings: 'SeoSetting',
+   920→  customSection: 'CustomSection',
+   921→  customSections: 'CustomSection',
+   922→  content: 'SiteContent',
+   923→  aiTraining: 'AITraining',
+   924→  aiTrainings: 'AITraining',
+   925→};
+   926→
+   927→// Fields that are JSON-encoded in the DB and must be serialized on write
+   928→const JSON_FIELDS_BY_TABLE: Record<string, string[]> = {
+   929→  Product: ['images', 'techSpecs', 'keyFeatures', 'seoHashtags', 'additionalCategories', 'faqs', 'videos', 'arImages'],
+   930→  Blog: ['images', 'specs', 'features', 'tags'],
+   931→  CartRequest: ['items'],
+   932→  SiteContent: ['sectionAlignments'],
+   933→};
+   934→
+   935→// Boolean (INTEGER 0/1) fields per table
+   936→const BOOL_FIELDS_BY_TABLE: Record<string, string[]> = {
+   937→  Product: ['featured', 'active'],
+   938→  Blog: ['featured', 'active'],
+   939→  Client: ['active'],
+   940→  SocialLink: ['active'],
+   941→  SocialPost: [],
+   942→  Certificate: ['active'],
+   943→  FooterContact: ['active'],
+   944→  Faq: ['active'],
+   945→  Review: ['approved'],
+   946→  CustomSection: ['active'],
+   947→  AITraining: ['active'],
+   948→};
+   949→
+   950→function resolveTable(raw: string): string | null {
+   951→  return TABLE_ALIASES[raw] || null;
+   952→}
+   953→
+   954→function serializeRowForDB(tableName: string, data: any): any {
+   955→  const out: any = {};
+   956→  const jsonFields = JSON_FIELDS_BY_TABLE[tableName] || [];
+   957→  const boolFields = BOOL_FIELDS_BY_TABLE[tableName] || [];
+   958→  for (const [k, v] of Object.entries(data || {})) {
+   959→    if (jsonFields.includes(k) && Array.isArray(v)) {
+   960→      out[k] = JSON.stringify(v);
+   961→    } else if (jsonFields.includes(k) && v !== null && typeof v === 'object') {
+   962→      out[k] = JSON.stringify(v);
+   963→    } else if (boolFields.includes(k) && typeof v === 'boolean') {
+   964→      out[k] = v ? 1 : 0;
+   965→    } else {
+   966→      out[k] = v;
+   967→    }
+   968→  }
+   969→  return out;
+   970→}
+   971→
+   972→function deserializeRow(tableName: string, row: any): any {
+   973→  const r: any = { ...row };
+   974→  const jsonFields = JSON_FIELDS_BY_TABLE[tableName] || [];
+   975→  const boolFields = BOOL_FIELDS_BY_TABLE[tableName] || [];
+   976→  for (const f of jsonFields) {
+   977→    if (typeof r[f] === 'string') {
+   978→      try { r[f] = JSON.parse(r[f]); } catch { r[f] = []; }
+   979→    }
+   980→  }
+   981→  for (const f of boolFields) {
+   982→    r[f] = r[f] === 1 || r[f] === true || r[f] === '1' || r[f] === 'true';
+   983→  }
+   984→  return r;
+   985→}
+   986→
+   987→app.get('/api/admin/stats', adminAuth, async (c) => {
+   988→  try {
+   989→    const [products, categories, blogs, reviews, clients, quotes] = await Promise.all([
+   990→      c.env.DB.prepare('SELECT COUNT(*) as c FROM Product').first(),
+   991→      c.env.DB.prepare('SELECT COUNT(*) as c FROM Category').first(),
+   992→      c.env.DB.prepare('SELECT COUNT(*) as c FROM Blog').first(),
+   993→      c.env.DB.prepare('SELECT COUNT(*) as c FROM Review WHERE approved = 1').first(),
+   994→      c.env.DB.prepare('SELECT COUNT(*) as c FROM Client').first(),
+   995→      c.env.DB.prepare('SELECT COUNT(*) as c FROM QuoteRequest').first(),
+   996→    ]);
+   997→    return c.json({
+   998→      products: products?.c || 0,
+   999→      categories: categories?.c || 0,
+  1000→      blogs: blogs?.c || 0,
+  1001→      reviews: reviews?.c || 0,
+  1002→      clients: clients?.c || 0,
+  1003→      quotes: quotes?.c || 0,
+  1004→    });
+  1005→  } catch (e) {
+  1006→    return c.json({ error: (e as Error).message }, 500);
+  1007→  }
+  1008→});
+  1009→
+  1010→app.post('/api/admin/totp-setup', adminAuth, async (c) => {
+  1011→  try {
+  1012→    const body = await c.req.json();
+  1013→    const { action, code } = body;
+  1014→    const admin = c.get('admin');
+  1015→
+  1016→    const adminRow = await c.env.DB.prepare('SELECT * FROM Admin WHERE id = ?').bind(admin.id).first();
+  1017→
+  1018→    if (action === 'generate') {
+  1019→      const secret = generateSecret();
+  1020→      const backupCodes = generateBackupCodes();
+  1021→      await c.env.DB.prepare('UPDATE Admin SET totpSecret = ?, totpBackupCodes = ? WHERE id = ?')
+  1022→        .bind(secret, JSON.stringify(backupCodes), admin.id).run();
+  1023→      return c.json({ secret, backupCodes, message: 'Secret generated. Program your Arduino with this secret, then verify with a code.' });
+  1024→    }
+  1025→
+  1026→    if (action === 'verify') {
+  1027→      if (!adminRow.totpSecret) return c.json({ error: 'Generate a secret first' }, 400);
+  1028→      if (!code) return c.json({ error: 'Code required' }, 400);
+  1029→      const valid = await verifyTOTP(adminRow.totpSecret, String(code));
+  1030→      if (!valid) return c.json({ error: 'Invalid code' }, 401);
+  1031→      await c.env.DB.prepare('UPDATE Admin SET totpEnabled = 1 WHERE id = ?').bind(admin.id).run();
+  1032→      return c.json({ ok: true, message: 'TOTP enabled!' });
+  1033→    }
+  1034→
+  1035→    if (action === 'disable') {
+  1036→      if (!adminRow.totpEnabled) return c.json({ error: 'TOTP not enabled' }, 400);
+  1037→      if (!code) return c.json({ error: 'Current code required' }, 400);
+  1038→      const valid = await verifyTOTP(adminRow.totpSecret, String(code));
+  1039→      if (!valid) return c.json({ error: 'Invalid code' }, 401);
+  1040→      await c.env.DB.prepare('UPDATE Admin SET totpEnabled = 0, totpSecret = NULL, totpBackupCodes = NULL WHERE id = ?').bind(admin.id).run();
+  1041→      return c.json({ ok: true, message: 'TOTP disabled' });
+  1042→    }
+  1043→
+  1044→    if (action === 'status') {
+  1045→      return c.json({
+  1046→        enabled: adminRow.totpEnabled === 1,
+  1047→        hasSecret: !!adminRow.totpSecret,
+  1048→        backupCodes: adminRow.totpBackupCodes ? JSON.parse(adminRow.totpBackupCodes).length : 0,
+  1049→      });
+  1050→    }
+  1051→
+  1052→    return c.json({ error: 'Invalid action' }, 400);
+  1053→  } catch (e) {
+  1054→    return c.json({ error: (e as Error).message }, 500);
+  1055→  }
+  1056→});
+  1057→
+  1058→app.get('/api/admin/totp-status', adminAuth, async (c) => {
+  1059→  try {
+  1060→    const admin = c.get('admin');
+  1061→    const adminRow = await c.env.DB.prepare('SELECT totpEnabled, totpSecret, totpBackupCodes FROM Admin WHERE id = ?').bind(admin.id).first();
+  1062→    return c.json({
+  1063→      enabled: adminRow?.totpEnabled === 1,
+  1064→      hasSecret: !!adminRow?.totpSecret,
+  1065→      backupCodes: adminRow?.totpBackupCodes ? JSON.parse(adminRow.totpBackupCodes).length : 0,
+  1066→    });
+  1067→  } catch (e) {
+  1068→    return c.json({ error: (e as Error).message }, 500);
+  1069→  }
+  1070→});
+  1071→
+  1072→app.get('/api/admin/:table', adminAuth, async (c) => {
+  1073→  try {
+  1074→    const raw = c.req.param('table');
+  1075→    const tableName = resolveTable(raw);
+  1076→    if (!tableName) return c.json({ error: 'Invalid table' }, 400);
+  1077→    const { results } = await c.env.DB.prepare(`SELECT * FROM "${tableName}"`).all();
+  1078→    return c.json((results || []).map((row: any) => deserializeRow(tableName, row)));
+  1079→  } catch (e) {
+  1080→    return c.json({ error: (e as Error).message }, 500);
+  1081→  }
+  1082→});
+  1083→
+  1084→app.post('/api/admin/:table', adminAuth, async (c) => {
+  1085→  try {
+  1086→    const raw = c.req.param('table');
+  1087→    const tableName = resolveTable(raw);
+  1088→    if (!tableName) return c.json({ error: 'Invalid table' }, 400);
+  1089→
+  1090→    const body = await c.req.json();
+  1091→    const { id, ...rest } = body;
+  1092→
+  1093→    // SiteContent has a single fixed row (id="content-1"). POST => UPSERT.
+  1094→    if (tableName === 'SiteContent') {
+  1095→      const fixedId = 'content-1';
+  1096→      const serialized = serializeRowForDB(tableName, { ...rest, id: fixedId });
+  1097→      const existing = await c.env.DB.prepare('SELECT id FROM "SiteContent" WHERE id = ?').bind(fixedId).first();
+  1098→      if (existing) {
+  1099→        const keys = Object.keys(serialized).filter(k => k !== 'id');
+  1100→        const setClauses = keys.map(k => `"${k}" = ?`).join(', ');
+  1101→        const vals = keys.map(k => serialized[k]);
+  1102→        if (keys.length > 0) {
+  1103→          await c.env.DB.prepare(`UPDATE "SiteContent" SET ${setClauses} WHERE id = ?`).bind(...vals, fixedId).run();
+  1104→        }
+  1105→      } else {
+  1106→        const keys = Object.keys(serialized);
+  1107→        const placeholders = keys.map(() => '?').join(', ');
+  1108→        const colNames = keys.map(k => `"${k}"`).join(', ');
+  1109→        const vals = keys.map(k => serialized[k]);
+  1110→        await c.env.DB.prepare(`INSERT INTO "SiteContent" (${colNames}) VALUES (${placeholders})`).bind(...vals).run();
+  1111→      }
+  1112→      const row = await c.env.DB.prepare('SELECT * FROM "SiteContent" WHERE id = ?').bind(fixedId).first();
+  1113→      return c.json(deserializeRow(tableName, row));
+  1114→    }
+  1115→
+  1116→    const newId = id || `${raw}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  1117→    const serialized = serializeRowForDB(tableName, { ...rest, id: newId });
+  1118→    const keys = Object.keys(serialized);
+  1119→    const placeholders = keys.map(() => '?').join(', ');
+  1120→    const colNames = keys.map(k => `"${k}"`).join(', ');
+  1121→    const vals = keys.map(k => serialized[k]);
+  1122→    await c.env.DB.prepare(`INSERT INTO "${tableName}" (${colNames}) VALUES (${placeholders})`).bind(...vals).run();
+  1123→    const row = await c.env.DB.prepare(`SELECT * FROM "${tableName}" WHERE id = ?`).bind(newId).first();
+  1124→    return c.json(deserializeRow(tableName, row));
+  1125→  } catch (e) {
+  1126→    return c.json({ error: (e as Error).message }, 500);
+  1127→  }
+  1128→});
+  1129→
+  1130→app.put('/api/admin/:table', adminAuth, async (c) => {
+  1131→  try {
+  1132→    const raw = c.req.param('table');
+  1133→    const tableName = resolveTable(raw);
+  1134→    if (!tableName) return c.json({ error: 'Invalid table' }, 400);
+  1135→
+  1136→    const body = await c.req.json();
+  1137→    const { id, ...rest } = body;
+  1138→    if (!id) return c.json({ error: 'ID required' }, 400);
+  1139→
+  1140→    const serialized = serializeRowForDB(tableName, rest);
+  1141→    const keys = Object.keys(serialized);
+  1142→    if (keys.length === 0) return c.json({ error: 'No fields to update' }, 400);
+  1143→    const setClauses = keys.map(k => `"${k}" = ?`).join(', ');
+  1144→    const vals = keys.map(k => serialized[k]);
+  1145→    await c.env.DB.prepare(`UPDATE "${tableName}" SET ${setClauses} WHERE id = ?`).bind(...vals, id).run();
+  1146→    const row = await c.env.DB.prepare(`SELECT * FROM "${tableName}" WHERE id = ?`).bind(id).first();
+  1147→    return c.json(deserializeRow(tableName, row));
+  1148→  } catch (e) {
+  1149→    return c.json({ error: (e as Error).message }, 500);
+  1150→  }
+  1151→});
+  1152→
+  1153→app.delete('/api/admin/:table', adminAuth, async (c) => {
+  1154→  try {
+  1155→    const raw = c.req.param('table');
+  1156→    const tableName = resolveTable(raw);
+  1157→    if (!tableName) return c.json({ error: 'Invalid table' }, 400);
+  1158→
+  1159→    // For SiteContent, "delete" is a no-op (single fixed row).
+  1160→    if (tableName === 'SiteContent') {
+  1161→      return c.json({ ok: true, note: 'SiteContent row is reserved — use PUT to update' });
+  1162→    }
+  1163→
+  1164→    const id = c.req.query('id');
+  1165→    if (!id) return c.json({ error: 'ID required' }, 400);
+  1166→    await c.env.DB.prepare(`DELETE FROM "${tableName}" WHERE id = ?`).bind(id).run();
+  1167→    return c.json({ ok: true });
+  1168→  } catch (e) {
+  1169→    return c.json({ error: (e as Error).message }, 500);
+  1170→  }
+  1171→});
+  1172→
+  1173→// ═══════════════════════════════════════════════════════════════
+  1174→// STATS
+  1175→// ═══════════════════════════════════════════════════════════════
+  1176→
+  1177→
+  1178→// ═══════════════════════════════════════════════════════════════
+  1179→// EXPORT
+  1180→// ═══════════════════════════════════════════════════════════════
+  1181→export default app;
+  1182→
+  1183→// ═══════════════════════════════════════════════════════════════
+  1184→// TOTP — Hardware Token (Arduino)
+  1185→// ═══════════════════════════════════════════════════════════════
+  1186→
+  1187→// Base32 decode
+  1188→function base32Decode(input: string): Uint8Array {
+  1189→  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  1190→  const cleaned = input.toUpperCase().replace(/[^A-Z2-7]/g, "");
+  1191→  const bytes: number[] = [];
+  1192→  let buffer = 0, bitsLeft = 0;
+  1193→  for (const c of cleaned) {
+  1194→    const val = chars.indexOf(c);
+  1195→    if (val === -1) continue;
+  1196→    buffer = (buffer << 5) | val;
+  1197→    bitsLeft += 5;
+  1198→    if (bitsLeft >= 8) {
+  1199→      bytes.push((buffer >> (bitsLeft - 8)) & 0xff);
+  1200→      bitsLeft -= 8;
+  1201→    }
+  1202→  }
+  1203→  return new Uint8Array(bytes);
+  1204→}
+  1205→
+  1206→// Generate TOTP code using Web Crypto API
+  1207→async function generateTOTP(secret: string, timestamp: number = Date.now()): Promise<string> {
+  1208→  const timeStep = Math.floor(timestamp / 1000 / 30);
+  1209→  const timeBuffer = new ArrayBuffer(8);
+  1210→  const timeView = new DataView(timeBuffer);
+  1211→  timeView.setUint32(0, Math.floor(timeStep / 0x100000000));
+  1212→  timeView.setUint32(4, timeStep & 0xffffffff);
+  1213→
+  1214→  const keyBytes = base32Decode(secret);
+  1215→  const cryptoKey = await crypto.subtle.importKey(
+  1216→    "raw", keyBytes, { name: "HMAC", hash: "SHA-1" }, false, ["sign"]
+  1217→  );
+  1218→  const hmac = await crypto.subtle.sign("HMAC", cryptoKey, timeBuffer);
+  1219→  const hmacBytes = new Uint8Array(hmac);
+  1220→  const offset = hmacBytes[hmacBytes.length - 1] & 0x0f;
+  1221→  const binary = ((hmacBytes[offset] & 0x7f) << 24) | ((hmacBytes[offset + 1] & 0xff) << 16) | ((hmacBytes[offset + 2] & 0xff) << 8) | (hmacBytes[offset + 3] & 0xff);
+  1222→  const code = binary % 1000000;
+  1223→  return code.toString().padStart(6, "0");
+  1224→}
+  1225→
+  1226→// Verify TOTP with ±2 min window (±4 windows)
+  1227→async function verifyTOTP(secret: string, code: string): Promise<boolean> {
+  1228→  const now = Date.now();
+  1229→  for (let offset = -4; offset <= 4; offset++) {
+  1230→    const testTime = now + offset * 30 * 1000;
+  1231→    const expected = await generateTOTP(secret, testTime);
+  1232→    if (expected === code) return true;
+  1233→  }
+  1234→  return false;
+  1235→}
+  1236→
+  1237→// Generate random Base32 secret (32 chars)
+  1238→function generateSecret(): string {
+  1239→  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  1240→  let secret = "";
+  1241→  const bytes = new Uint8Array(32);
+  1242→  crypto.getRandomValues(bytes);
+  1243→  for (let i = 0; i < 32; i++) secret += chars[bytes[i] % 32];
+  1244→  return secret;
+  1245→}
+  1246→
+  1247→// Generate backup codes
+  1248→function generateBackupCodes(): string[] {
+  1249→  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  1250→  const codes: string[] = [];
+  1251→  for (let i = 0; i < 10; i++) {
+  1252→    let code = "";
+  1253→    const bytes = new Uint8Array(8);
+  1254→    crypto.getRandomValues(bytes);
+  1255→    for (let j = 0; j < 8; j++) code += chars[bytes[j] % chars.length];
+  1256→    codes.push(code);
+  1257→  }
+  1258→  return codes;
+  1259→}
+  1260→
+  1261→// TOTP Setup — generate secret, verify, disable
+  1262→
+  1263→
+  1264→// TOTP status
+  1265→
+  1266→
+  1267→// Submit feedback/review from popup
+  1268→app.post("/api/feedback", async (c) => {
+  1269→  try {
+  1270→    const body = await c.req.json();
+  1271→    const id = "rev-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  1272→    await c.env.DB.prepare(
+  1273→      "INSERT INTO Review (id, customerName, companyName, rating, displayRating, reviewText, email, mobile, city, approved, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+  1274→    ).bind(id, body.name || "", body.company || "", body.rating || 5, body.rating || 5, body.reviewText || "", "", "", "", 0, body.source || "popup").run();
+  1275→    return c.json({ ok: true, id });
+  1276→  } catch (e) {
+  1277→    return c.json({ error: (e as Error).message }, 500);
+  1278→  }
+  1279→});
+  1280→
+  1281→

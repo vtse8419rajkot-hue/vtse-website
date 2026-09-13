@@ -550,3 +550,82 @@ Route (app):
 - Files that were listed in the spec's `git add` block but had no changes (`layout.tsx`, `Hero.tsx`, `ProductsSection.tsx`, `app/page.tsx`, `machines/page.tsx`, `lib/api.ts`, `ProductGallery.tsx`, `CategoryClient.tsx`) were `git add`-ed without error but produced no diff — the GA4 ID change in `layout.tsx` from the previous external commit `f86803b` was already preserved in `HEAD`.
 - Used `fetchAPI("/api/products/list").catch(() => fetchAPI("/api/products"))` pattern in the new sub-sub and updated sub clients so the page works whether or not the `/list` endpoint exists on the Worker.
 - ImageUploader is reused (1-image limit) for the new client-logo form field; the collapsed URL string is sent to the backend (matching the existing single-URL storage shape).
+
+---
+## Task new-features-3: 3 New VTSE Features (Subscription, Floating Search, Review Popup Redirect)
+**Date:** 2025-07-27
+**Agent:** main (no subagents)
+**Task ID:** new-features-3
+
+### Summary
+Implemented 3 new features on the VTSE website (frontend in `vtse-static/` and API in `vtse-api/`). All existing features preserved — no removals.
+
+### Feature 1: Footer Subscription Box + Admin Subscriber Management
+- **Backend** (`vtse-api/src/index.ts`):
+  - Added `/api/subscribe` POST endpoint (public) — accepts `{email}`, INSERTs into new `Subscriber` table.
+  - Added `/api/admin/subscribers` GET (admin-auth) — lists all subscribers ordered by `subscribedAt DESC`.
+  - Added `/api/admin/subscribers` DELETE (admin-auth) — deletes by `id` query param.
+  - Added temporary `/api/admin/migrate-subscribers` GET endpoint that creates the `Subscriber` table if missing.
+  - **Important**: The three admin subscriber routes are registered BEFORE the catch-all `app.get('/api/admin/:table', ...)` so Hono matches them first (otherwise `:table` would consume them).
+- **Migration run**: After the first API deploy, the migration endpoint was called with a JWT-secured admin bearer token. Response: `{"ok":true,"message":"Subscriber table created"}`. Migration endpoint was then removed and API redeployed.
+- **Footer** (`vtse-static/src/components/site/Footer.tsx`):
+  - Added subscription state (`subEmail`, `subscribing`, `subMsg`, `subMsgType`) and `handleSubscribe` async handler that POSTs to `/api/subscribe`.
+  - Added a full-width subscription box below the existing 4-column footer grid: "Stay Updated" heading, description, email input + Subscribe button, and a success/error message area.
+  - Existing footer auto-fetch logic for `contacts`, `socials`, and `siteContent` is untouched.
+- **Admin** (`vtse-static/src/components/admin/AdminDashboard.tsx`):
+  - Added `Mail` icon import from `lucide-react`.
+  - Added `"subscribers"` to the `TabId` union type.
+  - Added `{ id: "subscribers", label: "Subscribers", icon: Mail }` to the `TABS` array.
+  - Added new `SubscribersTab` component (defined before `TOTPTab`): lists subscribers in a 1/2/3-column responsive grid, shows email + subscribedAt date + per-row delete button, plus a "Copy All Emails" button in the header. Uses `adminFetch`/`adminDelete` like the other tabs.
+  - Added `{tab === "subscribers" && <SubscribersTab toast={toast} />}` render branch.
+
+### Feature 2: Floating Search Button on Homepage (scroll-triggered)
+- **File**: `vtse-static/src/app/page.tsx`
+- Added `Link` from `next/link`, `Search`, `X`, `ArrowRight` from `lucide-react`, and `createSlug` from `@/lib/api` to imports.
+- Added state: `showSearch` (boolean — whether the FAB is visible), `searchOpen` (boolean — whether the overlay is open), `searchQuery` (string).
+- Added a scroll listener that toggles `showSearch` based on `window.scrollY > 600`.
+- Added a fixed-position floating action button (bottom-right, gradient teal, `w-14 h-14`, `z-40`) that appears only when `showSearch && !searchOpen`.
+- Added a full-screen search overlay (`z-[9999]`) with backdrop blur, a search input with autofocus, and a live-filtered list of products (filtered by `name` or `model`, sliced to 10). Clicking a result navigates via `Link` to `/product/{slug}/` using `createSlug(p.name)`. Empty-state messages shown for "no query" and "no results".
+
+### Feature 3: Review Popup → Direct Review Page with Pre-filled 5 Stars
+- **File 1** (`vtse-static/src/components/site/ReviewPopup.tsx`):
+  - Updated `handleSubmitRating`: for ratings 4-5, instead of showing the Google review button (`showGoogleBtn=true; setStep("submitted")`), it now closes the popup (`handleClose()`) and redirects via `window.location.href = \`/reviews?rating=${rating}\``.
+  - Ratings 1-3 still trigger the inline feedback form (unchanged).
+- **File 2** (`vtse-static/src/app/reviews/page.tsx`):
+  - Refactored to a Suspense-wrapped client component so `useSearchParams()` works (Next.js 16 requires Suspense boundary for `useSearchParams` in statically-prerendered pages).
+  - Reads `rating` from URL search params; clamps to 1-5 (default 5).
+  - Added a review submission form at the top with: pre-filled star rating (interactive, hover effects), Name input (required), Company input (optional), review textarea (required), Submit button → POSTs to `/api/feedback` with `source: "reviews-page"`. Shows "Thank you for your review!" success state with "Write Another Review" button. Existing reviews are still displayed below in the same grid layout as before.
+
+### Build, Deploy, Commit
+1. **Build**: `npm run build` — succeeded. Output: 12 static routes + SSG routes for product/category/blog. Only warning was the standard `turbopack.root` workspace warning. No errors.
+2. **API Deploy #1** (with migration endpoint): `npx wrangler deploy` — Version ID `c07556e8...`. 
+3. **Run migration**: `curl -H "Authorization: Bearer $TOKEN" "https://vtse-api.vtse-rjt.workers.dev/api/admin/migrate-subscribers"` → `{"ok":true,"message":"Subscriber table created"}`. Verified subscribers list returns `[]`.
+4. **Remove migration endpoint + redeploy API**: Version ID `6093652e...`.
+5. **Verify post-migration**: 
+   - `/api/admin/migrate-subscribers` returns 400 (now falls through to `/:table` catch-all which rejects "migrate-subscribers" as invalid table — expected).
+   - `/api/admin/subscribers` returns 200 with array (empty initially, populated with test entry after a subscribe POST).
+   - Public `/api/subscribe` POST returns `{"ok":true,"message":"Subscribed successfully"}`.
+6. **Static deploy**: `npx wrangler pages deploy out --project-name=vtse-static --branch=main` — uploaded 124 new files, deployment URL `https://89e5c226.vtse-static.pages.dev`.
+7. **Commit**: 6 files changed, 506 insertions(+), 21 deletions(-). Commit hash `fe29e65`.
+
+### Files in commit
+- `vtse-api/src/index.ts` (+46 lines)
+- `vtse-static/src/app/page.tsx` (+95 lines)
+- `vtse-static/src/app/reviews/page.tsx` (+236 lines)
+- `vtse-static/src/components/admin/AdminDashboard.tsx` (+80 lines)
+- `vtse-static/src/components/site/Footer.tsx` (+64 lines)
+- `vtse-static/src/components/site/ReviewPopup.tsx` (+6 lines)
+
+### Preserved existing features
+- Bulk paste (`ClipboardPaste` icon and bulk-paste flow in `AdminDashboard.tsx`) — untouched.
+- 3-level category (`subSubCategoryId` field in `Product` interface, `CategoriesTab`) — untouched.
+- Edit button (`editingId` state across `ProductsTab` and `GenericListTab`) — untouched.
+- Footer auto-fetch content (`siteContent` effect in `Footer.tsx`) — untouched.
+- Related machines 8 (`slice(0, 8)` in `ProductDetailClient.tsx`) — untouched.
+- `getBadgeClass` in `helpers.tsx` — untouched.
+- "Upcoming" badge in `BADGES` array — untouched.
+
+### Notes / Deviations
+- **Hono route ordering**: New admin subscriber routes had to be registered BEFORE `app.get('/api/admin/:table', adminAuth, ...)` because Hono matches the first route that fits the path. If registered after, `:table` would catch `/api/admin/subscribers` (returning "Invalid table" since "subscribers" isn't in `TABLE_ALIASES`). The public `/api/subscribe` POST is at the end of the file because there's no conflicting `/api/:something` route above it.
+- The `useSearchParams()` hook in Next.js 16 requires a Suspense boundary during prerender — the reviews page now wraps its content in `<Suspense fallback={...}>` with a default export that renders the inner component.
+- Removed the temporary `migrate-subscribers` endpoint from `vtse-api/src/index.ts` after the migration was confirmed successful. Verified the table persists by subscribing a test entry and listing it via the admin endpoint.
