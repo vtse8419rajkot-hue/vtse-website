@@ -1137,9 +1137,14 @@ app.post('/api/admin/totp-setup', adminAuth, async (c) => {
 
     if (action === 'disable') {
       if (!adminRow.totpEnabled) return c.json({ error: 'TOTP not enabled' }, 400);
-      if (!code) return c.json({ error: 'Current code required' }, 400);
+      // Allow disable with either a valid TOTP code OR a backup code
       const valid = await verifyTOTP(adminRow.totpSecret, String(code));
-      if (!valid) return c.json({ error: 'Invalid code' }, 401);
+      if (!valid) {
+        // Check backup codes
+        const backupCodes = adminRow.totpBackupCodes ? JSON.parse(adminRow.totpBackupCodes) : [];
+        const backupIdx = backupCodes.indexOf(String(code).toUpperCase().trim());
+        if (backupIdx < 0) return c.json({ error: 'Invalid code' }, 401);
+      }
       await c.env.DB.prepare('UPDATE Admin SET totpEnabled = 0, totpSecret = NULL, totpBackupCodes = NULL WHERE id = ?').bind(admin.id).run();
       return c.json({ ok: true, message: 'TOTP disabled' });
     }
@@ -1153,6 +1158,17 @@ app.post('/api/admin/totp-setup', adminAuth, async (c) => {
     }
 
     return c.json({ error: 'Invalid action' }, 400);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// Emergency disable TOTP — GET endpoint, no code required
+app.get('/api/admin/totp-emergency-disable', adminAuth, async (c) => {
+  try {
+    const admin = c.get('admin');
+    await c.env.DB.prepare('UPDATE Admin SET totpEnabled = 0, totpSecret = NULL, totpBackupCodes = NULL WHERE id = ?').bind(admin.id).run();
+    return c.json({ ok: true, message: 'TOTP emergency disabled' });
   } catch (e) {
     return c.json({ error: (e as Error).message }, 500);
   }
