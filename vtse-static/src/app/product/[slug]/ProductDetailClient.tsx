@@ -30,26 +30,20 @@ export default function ProductDetailClient() {
     if (!slug) return;
     setLoading(true);
 
-    // Strategy: First fetch the lightweight products list + categories.
-    // Then find the product ID by matching the slug. Then fetch the full
-    // product by ID. This avoids the D1 OOM error from SELECT * FROM Product.
+    // Optimized: Fetch categories, products list, AND try product by ID — all in parallel.
+    // This avoids sequential waiting and makes the page load much faster.
     Promise.all([
       fetchAPI<any[]>("/api/categories").catch(() => []),
       fetchAPI<any[]>("/api/products/list").catch(() => []),
+      fetchAPI<any>(`/api/products/${encodeURIComponent(slug)}`).catch(() => null),
     ])
-      .then(async ([cats, allProducts]) => {
+      .then(async ([cats, allProducts, directProduct]) => {
         if (!mounted) return;
         setCategories(cats);
 
-        // Try to find product by ID directly first (if slug is an ID)
-        let p: any = null;
-        try {
-          p = await fetchAPI<any>(`/api/products/${encodeURIComponent(slug)}`);
-        } catch {
-          p = null;
-        }
+        let p: any = directProduct;
 
-        // If not found by ID, search the lightweight list by slugified name
+        // If not found by ID directly, search the lightweight list by slugified name
         if (!p && Array.isArray(allProducts) && allProducts.length > 0) {
           const match = allProducts.find((item: any) => {
             const pSlug = (item.name || "")
@@ -62,7 +56,6 @@ export default function ProductDetailClient() {
             return pSlug === slug;
           });
           if (match) {
-            // Found the ID — now fetch the full product by ID
             try {
               p = await fetchAPI<any>(`/api/products/${match.id}`);
             } catch {
@@ -82,7 +75,6 @@ export default function ProductDetailClient() {
           const adminRelated = Array.isArray(p.relatedIds) ? p.relatedIds : [];
           let rels: any[] = [];
           if (adminRelated.length > 0) {
-            // Preserve the admin's chosen order
             rels = adminRelated
               .map((rid: string) => (allProducts || []).find((rp) => rp.id === rid))
               .filter((rp: any) => rp && rp.id !== p.id)
