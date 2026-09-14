@@ -1209,6 +1209,129 @@ app.get('/api/reset-admin', async (c) => {
   }
 });
 
+// ═══════════════════════════════════════════════════════════════
+// BULK HASHTAG ADDER — adds generic + machine-specific hashtags
+// to all blog content (at the end)
+// ═══════════════════════════════════════════════════════════════
+app.post('/api/admin/blog/bulk-hashtags', adminAuth, async (c) => {
+  try {
+    const admin = c.get('admin');
+    const { results: blogs } = await c.env.DB.prepare('SELECT id, title, content, machineName FROM Blog').all();
+
+    // Generic hashtags that apply to ALL blogs (132 tags)
+    const genericHashtags = [
+      '#FoodProcessingMachine', '#FoodProcessingEquipment', '#FoodIndustryEquipment',
+      '#IndustrialEquipment', '#ProcessEquipment', '#ManufacturingEquipment',
+      '#FactoryEquipment', '#ProductionMachine', '#ProductionEquipment',
+      '#MadeInIndia', '#MadeInIndiaMachinery', '#IndianManufacturing',
+      '#IndianMachinery', '#IndiaManufacturer', '#IndianManufacturer',
+      '#MachineManufacturerIndia', '#IndustrialEquipmentManufacturer',
+      '#GujaratManufacturer', '#RajkotManufacturer', '#VTSE',
+      '#VishvakarmaTechnoSteel', '#VishvakarmaTechnoSteelEquipments',
+      '#QualityFoodMachinery', '#IndustrialFoodMachinery',
+      '#ExportQualityMachine', '#ExportMachinery', '#IndustrialMachinery',
+      '#GlobalMachinery', '#GlobalManufacturing',
+      '#FoodProcessingMachinery', '#CommercialFoodProcessing',
+      '#IndustrialSolutions', '#ProcessEngineering',
+      '#FoodProcessingSolutions', '#CustomEngineering',
+      '#IndustrialAutomation', '#FactorySolutions', '#ProductionSolutions',
+      '#ExportFromIndia', '#IndianExporters', '#ManufacturingInIndia',
+      '#B2BManufacturing', '#IndustrialB2B', '#B2BMachine',
+      '#FoodProcessingMachineExporter', '#IndustrialEquipmentExporter',
+      '#MachineryExporterIndia', '#IndianMachineryExporter', '#IndiaToGlobal',
+      '#GlobalFoodProcessing', '#InternationalMachinery', '#InternationalManufacturing',
+      '#GlobalIndustrialEquipment', '#IndustrialMachinerySupplier',
+      '#FoodProcessingEquipmentSupplier', '#B2BIndustrialEquipment',
+      '#B2BMachineSupplier', '#IndustrialEquipmentSupplier',
+      '#FoodIndustry', '#CommercialKitchenEquipment', '#CommercialKitchen',
+      '#RestaurantEquipment', '#HotelEquipment', '#CateringEquipment',
+      '#IndustrialKitchen', '#FoodServiceEquipment', '#KitchenMachinery',
+      '#SS304Equipment', '#StainlessSteelEquipment', '#FoodGradeEquipment',
+      '#HygienicEquipment', '#DurableEquipment', '#HeavyDutyEquipment',
+      '#CommercialFoodMachine', '#FoodMachineryIndia',
+      '#KitchenEquipmentManufacturer', '#FoodEquipmentManufacturer',
+      '#IndustrialFoodProcessing', '#FoodProcessingIndustry',
+      '#CommercialKitchenIndia', '#RestaurantKitchenEquipment',
+      '#HotelKitchenEquipment', '#CateringKitchenEquipment',
+      '#FoodProduction', '#FoodManufacturing', '#IndustrialFoodProduction',
+      '#CommercialCookingEquipment', '#BatchProcessing',
+      '#ContinuousProcessing', '#FoodProcessingPlant',
+      '#IndustrialFoodPlant', '#CommercialFoodPlant',
+      '#FoodProcessingUnit', '#FoodManufacturingUnit',
+      '#CommercialKitchenMachinery', '#IndustrialKitchenEquipment',
+      '#ProfessionalKitchenEquipment', '#FoodServiceMachinery',
+      '#KitchenProcessingEquipment', '#FoodPreparationEquipment',
+      '#CommercialFoodPreparation', '#IndustrialFoodEquipment',
+      '#FoodIndustrySolutions', '#CommercialFoodSolutions',
+      '#IndustrialFoodSolutions', '#KitchenEquipmentIndia',
+      '#FoodMachineryManufacturer', '#KitchenMachineryManufacturer',
+      '#IndustrialEquipmentIndia', '#FoodTech', '#FoodTechnology',
+      '#IndustrialFoodTech', '#FoodProcessingTechnology',
+      '#CommercialFoodTech', '#KitchenTechnology', '#FoodSafety',
+      '#FoodHygiene', '#IndustrialFoodSafety', '#CommercialFoodSafety',
+      '#QualityAssurance', '#ISO9001', '#ISO9001Certified',
+      '#QualityEquipment', '#ReliableEquipment', '#PrecisionEquipment',
+      '#EnergyEfficient', '#EnergySaving', '#CostEffective',
+      '#LowMaintenance', '#EasyToClean', '#FoodGradeConstruction',
+      '#SanitaryDesign', '#CommercialGrade', '#IndustrialGrade'
+    ];
+
+    let updated = 0;
+    let skipped = 0;
+
+    for (const blog of blogs) {
+      if (!blog.content) continue;
+
+      // Check if blog already has hashtags (has # at the end)
+      const alreadyHasTags = blog.content.trim().endsWith('#') ||
+        blog.content.includes('#MadeInIndia') ||
+        blog.content.includes('#VTSE') ||
+        (blog.content.match(/#[A-Za-z0-9]{5,}/g) || []).length > 20;
+
+      if (alreadyHasTags) {
+        skipped++;
+        continue;
+      }
+
+      // Generate machine-specific hashtags from blog title/machine name
+      const machineName = (blog.machineName || blog.title || '').toLowerCase();
+      const machineWords = machineName.replace(/[^a-z0-9\s]/g, '').split(/\s+/).filter(w => w.length > 2 && !['the', 'and', 'for', 'with', 'machine'].includes(w));
+
+      let machineTags = [];
+      // Add machine name as hashtag
+      const cleanName = (blog.machineName || blog.title || '').replace(/[^a-zA-Z0-9\s]/g, '').replace(/\s+/g, '');
+      if (cleanName.length > 3) machineTags.push('#' + cleanName);
+
+      // Add individual word combinations
+      machineWords.forEach(w => {
+        if (w.length > 3) machineTags.push('#' + w + 'Machine');
+      });
+
+      // Combine all hashtags
+      const allTags = [...new Set([...machineTags, ...genericHashtags])];
+      const hashtagBlock = '\n\n' + allTags.join(' ');
+
+      // Append hashtags to content
+      const newContent = blog.content + hashtagBlock;
+
+      await c.env.DB.prepare('UPDATE Blog SET content = ? WHERE id = ?')
+        .bind(newContent, blog.id).run();
+      updated++;
+    }
+
+    return c.json({
+      ok: true,
+      message: `Hashtags added to ${updated} blogs. ${skipped} blogs already had hashtags.`,
+      updated,
+      skipped,
+      total: blogs.length,
+      genericHashtagCount: genericHashtags.length,
+    });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
 app.get('/api/admin/totp-status', adminAuth, async (c) => {
   try {
     const admin = c.get('admin');
