@@ -35,9 +35,9 @@ export default function ReviewPopup() {
       // Low rating — show feedback form
       setStep("feedback");
     } else {
-      // High rating (4-5) — redirect directly to reviews page with rating pre-filled
+      // High rating (4-5) — DIRECT redirect to Google review page
       handleClose();
-      window.location.href = `/reviews?rating=${rating}`;
+      window.location.href = GOOGLE_REVIEW_URL;
     }
   };
 
