@@ -10,6 +10,7 @@ import { fetchAPI, postAPI, createSlug, toYouTubeEmbed, getProductImageUrl } fro
 import { VTSE } from "@/lib/constants";
 import Navbar from "@/components/site/Navbar";
 import Footer from "@/components/site/Footer";
+import AdSenseAd from "@/components/site/AdSenseAd";
 
 export default function ProductDetailClient() {
   
@@ -390,6 +391,10 @@ export default function ProductDetailClient() {
         </section>
       )}
 
+      {/* Google AdSense — auto ad placement */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
+        <AdSenseAd />
+      </div>
       <Footer socials={[]} contacts={[]} />
 
       {/* Product structured data (JSON-LD) */}

@@ -15,6 +15,7 @@ import FaqSection from "@/components/site/FaqSection";
 import ContactSection from "@/components/site/ContactSection";
 import AIChat from "@/components/site/AIChat";
 import Footer from "@/components/site/Footer";
+import AdSenseAd from "@/components/site/AdSenseAd";
 import type { ProductCardData } from "@/components/site/ProductCard";
 import { fetchAPI, createSlug } from "@/lib/api";
 
@@ -145,6 +146,10 @@ export default function Home() {
       <BlogPreview blogs={data.blogs} content={c} />
       <FaqSection faqs={data.faqs} content={c} />
       <AIChat />
+      {/* Google AdSense — auto ad placement */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
+        <AdSenseAd />
+      </div>
       <Footer socials={data.socials} contacts={data.footerContacts} content={c} />
 
       {error && (

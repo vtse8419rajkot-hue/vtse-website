@@ -123,6 +123,8 @@ export default function RootLayout({
         {/* GA4 Tracking */}
         <script async src="https://www.googletagmanager.com/gtag/js?id=G-PDBC44T9ZP"></script>
         <script dangerouslySetInnerHTML={{ __html: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-PDBC44T9ZP');` }} />
+        {/* Google AdSense */}
+        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2096618089787953" crossOrigin="anonymous"></script>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
