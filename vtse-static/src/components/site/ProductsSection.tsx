@@ -47,12 +47,15 @@ export default function ProductsSection({
   }, [products]);
 
   const filtered = useMemo(() => {
+    const q = query.toLowerCase().trim();
     return products.filter((p) => {
       const matchesQuery =
-        !query ||
-        p.name.toLowerCase().includes(query.toLowerCase()) ||
-        (p.model || "").toLowerCase().includes(query.toLowerCase()) ||
-        (p.shortDesc || "").toLowerCase().includes(query.toLowerCase());
+        !q ||
+        (p.name || "").toLowerCase().includes(q) ||
+        (p.model || "").toLowerCase().includes(q) ||
+        (p.shortDesc || "").toLowerCase().includes(q) ||
+        (p.capacity || "").toLowerCase().includes(q) ||
+        (p.power || "").toLowerCase().includes(q);
       const matchesFilter = filter === "all" || p.subcategoryName === filter;
       return matchesQuery && matchesFilter;
     });

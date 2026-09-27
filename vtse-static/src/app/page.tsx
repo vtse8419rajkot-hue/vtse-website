@@ -181,7 +181,7 @@ export default function Home() {
                 autoFocus
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search machines by name or model..."
+                placeholder="Search products, blogs, machines..."
                 className="flex-1 text-sm outline-none"
               />
               <button
@@ -194,37 +194,87 @@ export default function Home() {
             </div>
             <div className="max-h-96 overflow-y-auto">
               {searchQuery &&
-                data.products
-                  .filter(
-                    (p) =>
-                      p.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                      p.model?.toLowerCase().includes(searchQuery.toLowerCase()),
-                  )
-                  .slice(0, 10)
-                  .map((p) => (
-                    <Link
-                      key={p.id}
-                      href={`/product/${createSlug(p.name)}/`}
-                      onClick={() => setSearchOpen(false)}
-                      className="flex items-center gap-3 p-3 hover:bg-slate-50 border-b border-slate-50"
-                    >
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-slate-800 truncate">{p.name}</p>
-                        <p className="text-xs text-slate-400 font-mono">{p.model}</p>
-                      </div>
-                      <ArrowRight size={16} className="text-teal-600" />
-                    </Link>
-                  ))}
-              {searchQuery &&
-                data.products.filter(
-                  (p) =>
-                    p.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                    p.model?.toLowerCase().includes(searchQuery.toLowerCase()),
-                ).length === 0 && (
-                  <p className="text-center py-8 text-slate-400 text-sm">No machines found</p>
-                )}
+                (() => {
+                  const q = searchQuery.toLowerCase().trim();
+                  if (!q) return null;
+
+                  // Search products: name, model, shortDesc, capacity, power
+                  const productResults = data.products
+                    .filter(
+                      (p) =>
+                        (p.name || "").toLowerCase().includes(q) ||
+                        (p.model || "").toLowerCase().includes(q) ||
+                        (p.shortDesc || "").toLowerCase().includes(q) ||
+                        (p.capacity || "").toLowerCase().includes(q) ||
+                        (p.power || "").toLowerCase().includes(q),
+                    )
+                    .slice(0, 8);
+
+                  // Search blogs: title, subtitle, machineName
+                  const blogResults = (data.blogs || [])
+                    .filter(
+                      (b: any) =>
+                        (b.title || "").toLowerCase().includes(q) ||
+                        (b.subtitle || "").toLowerCase().includes(q) ||
+                        (b.machineName || "").toLowerCase().includes(q),
+                    )
+                    .slice(0, 5);
+
+                  const total = productResults.length + blogResults.length;
+
+                  if (total === 0) {
+                    return (
+                      <p className="text-center py-8 text-slate-400 text-sm">
+                        No results for &quot;{searchQuery}&quot;. Try different keywords like &quot;fryer&quot;, &quot;mixer&quot;, &quot;grinder&quot;.
+                      </p>
+                    );
+                  }
+
+                  return (
+                    <>
+                      {productResults.length > 0 && (
+                        <div className="px-3 py-1.5 bg-slate-50 text-xs font-semibold text-slate-500 uppercase tracking-wide">
+                          Products ({productResults.length})
+                        </div>
+                      )}
+                      {productResults.map((p) => (
+                        <Link
+                          key={p.id}
+                          href={`/product/${createSlug(p.name)}/`}
+                          onClick={() => setSearchOpen(false)}
+                          className="flex items-center gap-3 p-3 hover:bg-slate-50 border-b border-slate-50"
+                        >
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-slate-800 truncate">{p.name}</p>
+                            <p className="text-xs text-slate-400 font-mono">{p.model}</p>
+                          </div>
+                          <ArrowRight size={16} className="text-teal-600" />
+                        </Link>
+                      ))}
+                      {blogResults.length > 0 && (
+                        <div className="px-3 py-1.5 bg-amber-50 text-xs font-semibold text-amber-600 uppercase tracking-wide">
+                          Blog Posts ({blogResults.length})
+                        </div>
+                      )}
+                      {blogResults.map((b: any) => (
+                        <Link
+                          key={b.id}
+                          href={`/blog/${b.id}/`}
+                          onClick={() => setSearchOpen(false)}
+                          className="flex items-center gap-3 p-3 hover:bg-amber-50 border-b border-slate-50"
+                        >
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-slate-800 truncate">{b.title}</p>
+                            <p className="text-xs text-slate-400">{b.subtitle || b.machineName}</p>
+                          </div>
+                          <ArrowRight size={16} className="text-amber-600" />
+                        </Link>
+                      ))}
+                    </>
+                  );
+                })()}
               {!searchQuery && (
-                <p className="text-center py-8 text-slate-400 text-sm">Start typing to search...</p>
+                <p className="text-center py-8 text-slate-400 text-sm">Search products, blogs, machines... e.g. &quot;fryer&quot;, &quot;mixer&quot;, &quot;grinder&quot;</p>
               )}
             </div>
           </div>
