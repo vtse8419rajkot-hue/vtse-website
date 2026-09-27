@@ -939,6 +939,293 @@ app.delete('/api/admin/products', adminAuth, async (c) => {
 });
 
 // ═══════════════════════════════════════════════════════════════
+// ADMIN — BILINGUAL KEYWORDS BATCH UPDATE
+// ═══════════════════════════════════════════════════════════════
+// POST /api/admin/products/bilingual-keywords
+//   Body: { onlyIds?: string[], dryRun?: boolean }
+//
+// For every Product (or only those in `onlyIds`), scans the product name +
+// capacity + power against KEYWORD_MAP and appends a single
+//   "Also searched as: term1, term2, …"
+// line to `shortDesc`. Idempotent: any pre-existing "Also searched as:" block
+// is stripped first, then re-built from the latest map. The block contains
+// English / Hindi (Devanagari) / Gujarati / romanized synonyms so that
+// searching "badam" matches the Almond Cutting Machine.
+//
+// Returns: { ok, total, updated, skipped, failed, totalKeywords, samples }
+// ───────────────────────────────────────────────────────────────────
+const BILINGUAL_KEYWORD_MAP: Record<string, string[]> = {
+  // ── Dry fruits & nuts ─────────────────────────────────────
+  almond: ["badam", "बादाम", "બદામ", "almond slicer", "almond cutter", "almond chips"],
+  cashew: ["kaju", "काजू", "કજુ", "kaju katli", "cashew cutter", "cashew slicer", "kaju barfi"],
+  kaju: ["cashew", "काजू", "કજુ", "kaju katli", "kaju barfi", "cashew cutter"],
+  "kaju katli": ["kaju barfi", "cashew sweet", "काजू कतली", "કજુ કટલી"],
+  "kaju masti": ["kaju musti", "cashew sweet", "काजू मस्ती", "કજુ મસ્તી"],
+  walnut: ["akhrot", "अखरोट", "અખરોટ"],
+  pistachio: ["pista", "पिस्ता", "પિસ્તા"],
+  dates: ["khajoor", "खजूर", "ખજૂર", "dry dates"],
+  "dry dates": ["khajoor", "सूखी खजूर", "સૂકા ખજૂર"],
+  apricot: ["khubani", "खुबानी", "ખુબાની"],
+  peanut: ["moongphali", "मूंगफली", "મગફળી", "groundnut"],
+  "dry fruit": ["sookha phal", "सूखा फल", "સૂકા મેવા", "dry fruits", "मेवा", "મેવો"],
+  "nut roaster": ["dry fruit roaster", "नट रोस्टर", "નટ રોસ્ટર"],
+  anjeer: ["fig", "अंजीर", "અંજીર"],
+  coconut: ["nariyal", "नारियल", "નાળિયેરી", "khopra", "खोपरा"],
+
+  // ── Food items / sweets / snacks ─────────────────────────
+  namkeen: ["नमकीन", "નમકીન", "savory snack", "farsan", "फरसाण", "ફરસાણ", "namkin"],
+  bhujia: ["भुजिया", "ભુજીયા", "bikaneri bhujia"],
+  sev: ["सेव", "સેવ", "sev bhujia", "सेव भुजिया"],
+  khoya: ["mava", "मावा", "खोया", "ખોયા", "માવા", "khoya maker"],
+  mava: ["khoya", "मावा", "માવા", "खोया"],
+  mawa: ["khoya", "मावा", "માવા", "खोया"],
+  chakli: ["चकली", "ચકલી", "murukku"],
+  "farsi puri": ["फरसी पुरी", "ફરસી પુરી"],
+  dhokla: ["ढोकला", "ઢોકળા", "dhokla steamer"],
+  khaman: ["खमन", "ખમણ", "khaman dhokla"],
+  chapati: ["rotli", "roti", "रोटी", "રોટલી", "फुलका", "phulka", "chapati maker"],
+  roti: ["rotli", "chapati", "રોટલી", "चपाती", "roti maker"],
+  dosa: ["दोसा", "દોસા", "dosa batter", "dosa maker"],
+  idli: ["इडली", "ઇડલી", "idli steamer", "idli batter"],
+  besan: ["चना बेसन", "ચણા બેસન", "gram flour"],
+  ghee: ["घी", "ઘી", "clarified butter"],
+  jaggery: ["gud", "गुड़", "ગોળ"],
+  gud: ["jaggery", "गुड़", "ગોળ"],
+  halwa: ["हलवा", "હલવો", "halwa maker"],
+  laddu: ["ladoo", "लड्डू", "લાડુ"],
+  barfi: ["बर्फी", "બરફી", "burfi"],
+  katli: ["कतली", "કટલી"],
+  papad: ["पापड", "પાપડ", "papad maker"],
+  samosa: ["समोसा", "સમોસા", "samosa maker"],
+  fafda: ["फाफडा", "ફાફડા", "fafda maker"],
+  chorafali: ["चोराफली", "ચોરાફળી"],
+  mattho: ["मथ्ठो", "મથ્ઠો", "mattha"],
+  shrikhand: ["श्रीखंड", "શ્રીખંડ"],
+  chhas: ["छाछ", "છાશ", "buttermilk"],
+  pani: ["पानी", "પાણી", "water"],
+  pav: ["पाव", "પાવ", "pav maker"],
+  mango: ["aam", "आम", "કેરી", "aam papad"],
+  aam: ["mango", "आम", "કેરી"],
+  guava: ["amrood", "अमरूद", "જામફળ"],
+  papaya: ["papita", "पपीता", "પપૈયા"],
+  milk: ["doodh", "दूध", "દૂધ"],
+  dairy: ["डेयरी", "ડેરી", "milk product"],
+  batter: ["बैटर", "બેટર", "idli dosa batter"],
+
+  // ── Spices & masala ──────────────────────────────────────
+  masala: ["मसाला", "મસાલો", "spice", "spices", "ground masala", "मसाले"],
+  turmeric: ["haldi", "हल्दी", "હળદર"],
+  coriander: ["dhania", "धनिया", "ધનિયા"],
+  cumin: ["jeera", "जीरा", "જીરું"],
+  pepper: ["kalimirch", "कालीमिर्च", "મરી"],
+  chilli: ["mirch", "मिर्च", "મરચા"],
+  "garam masala": ["गरम मसाला", "ગરમ મસાલો"],
+
+  // ── Vegetables ──────────────────────────────────────────
+  vegetable: ["sabzi", "सब्जी", "શાકભાજી", "veg", "भाजी"],
+  onion: ["pyaaz", "प्याज", "ડુંગળી"],
+  potato: ["aloo", "आलू", "બટાકા"],
+  tomato: ["tamatar", "टमाटर", "ટમેટા"],
+  carrot: ["gajar", "गाजर", "ગાજર"],
+  cabbage: ["patta gobi", "पत्ता गोभी", "કોબી"],
+
+  // ── Equipment types ─────────────────────────────────────
+  fryer: ["karahi", "कड़ाही", "કડાઈ", "frying", "deep fry", "तलने वाली मशीन", "fryer machine"],
+  "frying pan": ["kadai", "कड़ाही", "કડાઈ", "karahi"],
+  mixer: ["मिक्सर", "મિક્સર", "grinder", "मिक्सिंग", "mixing machine"],
+  grinder: ["पीसने वाली मशीन", "પીસવાની મશીન", "pulverizer", "crusher"],
+  "wet grinder": ["गीली पीसने वाली मशीन", "ભીની પીસવાની મશીન"],
+  blender: ["ब्लेंडर", "બ્લેન્ડર", "ribbon mixer", "powder mixer"],
+  cooker: ["प्रेशर कुकर", "પ્રેશર કૂકર", "cooking kettle", "boiler"],
+  steamer: ["स्टीमर", "સ્ટીમર", "idli steamer", "dhokla steamer"],
+  tandoor: ["तंदूर", "તંદૂર", "clay oven", "tandoori"],
+  oven: ["ओवन", "ઓવન", "baking", "baker"],
+  "cooking range": ["कुकिंग रेंज", "કુકિંગ રેંજ", "gas stove", "burner"],
+  "gas range": ["कुकिंग रेंज", "કુકિંગ રેંજ", "gas stove", "burner"],
+  "display counter": ["डिस्प्ले काउंटर", "ડિસ્પ્લે કાઉન્ટર", "showcase"],
+  refrigerator: ["फ्रिज", "ફ્રીજ", "cooler", "chiller", "freezer"],
+  juicer: ["जूसर", "જ્યુસર", "juice extractor"],
+  sugarcane: ["गन्ना", "શેરડી", "ganna", "sugarcane crusher"],
+  "potato peeler": ["आलू छीलने वाली मशीन", "બટાકા છાલવાની મશીન"],
+  peeler: ["छीलने वाली मशीन", "છાલવાની મશીન", "peeling machine"],
+  "vegetable cutter": ["सब्जी काटने वाली मशीन", "શાકભાજી કાપવાની મશીન"],
+  cutter: ["काटने वाली मशीन", "કાપવાની મશીન", "cutting machine"],
+  slicer: ["स्लाइसर", "સ્લાઇસર", "slicing machine"],
+  chopper: ["चोपर", "ચોપર", "chopping machine"],
+  shredder: ["श्रेडर", "શ્રેડર", "shredding machine"],
+  grater: ["ग्रेटर", "ગ્રેટર", "grating machine"],
+  "dough mixer": ["आटा गूंथने वाली मशीन", "લોટ ગાળવાની મશીન", "atta kneader"],
+  "dough kneader": ["आटा गूंथने वाली मशीन", "લોટ ગાળવાની મશીન", "dough kneading machine"],
+  kneader: ["आटा गूंथने वाली मशीन", "લોટ ગાળવાની મશીન"],
+  "namkeen machine": ["नमकीन मशीन", "નમકીન મશીન", "farsan machine", "sev machine"],
+  pulverizer: ["पल्वराइजर", "પલ્વરાઇઝર", "masala grinder", "spice grinder"],
+  "ribbon blender": ["रिबन ब्लेंडर", "રિબન બ્લેન્ડર", "powder blender", "powder mixer", "ribbon mixer"],
+  "ribbon mixer": ["रिबन मिक्सर", "રિબન મિક્સર", "powder blender", "ribbon blender"],
+  "cooking kettle": ["कुकिंग केटल", "કુકિંગ કેટલ", "jacketed kettle", "boiling pan", "kettle"],
+  "jacketed kettle": ["कुकिंग केटल", "કુકિંગ કેટલ", "cooking kettle", "boiling pan"],
+  planetary: ["प्लैनेटरी मिक्सर", "પ્લેનેટરી મિક્સર", "planetary mixer"],
+  stirrer: ["स्टिरर", "સ્ટિરર", "चर्नर", "ચર્નર", "liquid stirrer"],
+  churner: ["चर्नर", "ચર્નર", "बटर मिल्क चर्नर", "છાશ ચર્નર"],
+  roaster: ["रोस्टर", "રોસ્ટર", "roasting machine"],
+  "dining table": ["डाइनिंग टेबल", "ડાઇનિંગ ટેબલ", "dining table"],
+  "cooking stove": ["कुकिंग स्टोव", "કુકિંગ સ્ટોવ", "gas stove"],
+  "pressure cooker": ["प्रेशर कुकर", "પ્રેશર કૂકર", "industrial cooker"],
+  "deck oven": ["डेक ओवन", "ડેક ઓવન", "bakery oven"],
+  pressure: ["दबाव", "દબાણ"],
+  steaming: ["भाप", "વરાળ"],
+  washing: ["धुलाई", "ધોવાની"],
+  washer: ["धोने वाली मशीन", "ધોવાની મશીન"],
+  "waste bin": ["डस्टबिन", "ડસ્ટબિન", "dustbin"],
+  dustbin: ["डस्टबिन", "ડસ્ટબિન", "waste bin"],
+  "warm pot": ["वार्म पॉट", "વોર્મ પોટ", "food warmer", "hot pot"],
+  warmer: ["वार्मर", "વોર્મર", "food warmer"],
+  "food container": ["फूड कंटेनर", "ફૂડ કન્ટેનર", "insulated container"],
+  trolley: ["ट्रॉली", "ટ્રોલી", "trolley cart"],
+  rack: ["रैक", "રેક", "shelf rack"],
+  shelf: ["शेल्फ", "શેલ્ફ", "undershelf"],
+  sink: ["सिंक", "સિંક", "wash sink"],
+  table: ["टेबल", "ટેબલ", "working table"],
+  counter: ["काउंटर", "કાઉન્ટર"],
+  vibro: ["वाइब्रो", "વાઇબ્રો", "vibro sifter"],
+  "vibro shifter": ["वाइब्रो शिफ्टर", "વાઇબ્રો શિફ્ટર", "vibro sifter", "sifter machine"],
+  "vibro sifter": ["वाइब्रो सिफ्टर", "વાઇબ્રો સિફ્ટર", "vibro shifter"],
+  sifter: ["सिफ्टर", "સિફ્ટર", "siever"],
+  shifter: ["शिफ्टर", "શિફ્ટર", "sifter"],
+  crusher: ["क्रशर", "ક્રશર", "crushing machine"],
+  pulper: ["पल्पर", "પલ્પર", "pulp machine"],
+  mill: ["मिल", "મિલ", "grinding mill"],
+  press: ["प्रेस", "પ્રેસ", "pressing machine"],
+  "steam cooker": ["स्टीम कुकर", "સ્ટીમ કૂકર", "steam cooking machine"],
+  generator: ["जेनरेटर", "જનરેટર"],
+  "ozone generator": ["ओजोन जेनरेटर", "ઓઝોન જનરેટર"],
+
+  // ── Materials & specs ───────────────────────────────────
+  "stainless steel": ["स्टेनलेस स्टील", "ss 304", "food grade steel", "stainless"],
+  "ss 304": ["stainless steel 304", "food grade", "hygienic", "स्टेनलेस स्टील 304"],
+  ss304: ["stainless steel 304", "food grade", "hygienic"],
+  "heavy duty": ["हेवी ड्यूटी", "હેવી ડ્યુટી", "industrial grade", "मजबूत"],
+  "food grade": ["फूड ग्रेड", "ફૂડ ગ્રેડ", "hygienic steel"],
+  tilting: ["टिल्टिंग", "ટિલ્ટિંગ", "tiltable"],
+  insulated: ["इंसुलेटेड", "ઇન્સ્યુલેટેડ"],
+  "double jacket": ["डबल जैकेट", "ડબલ જેકેટ", "jacketed"],
+  jacketed: ["जैकेटेड", "જેકેટેડ", "double jacket"],
+  "thermic oil": ["थर्मिक ऑयल", "થર્મિક ઓઇલ"],
+  lpg: ["एलपीजी", "એલપીજી"],
+  png: ["पीएनजी", "પીએનજી"],
+  electric: ["इलेक्ट्रिक", "ઇલેક્ટ્રિક"],
+  automatic: ["ऑटोमैटिक", "ઓટોમેટિક"],
+  manual: ["मैनुअल", "મેન્યુઅલ"],
+  "copper motor": ["कॉपर मोटर", "કોપર મોટર"],
+
+  // ── Business terms ───────────────────────────────────────
+  commercial: ["व्यावसायिक", "વ્યાવસાયિક", "industrial", "heavy duty"],
+  industrial: ["औद्योगिक", "ઔદ્યોગિક", "factory", "large scale"],
+  hotel: ["होटल", "હોટેલ", "restaurant", "catering"],
+  restaurant: ["रेस्टोरेंट", "રેસ્ટોરન્ટ", "hotel", "dining"],
+  catering: ["केटरिंग", "કેટરિંગ", "event catering", "bulk cooking"],
+  bakery: ["बेकरी", "બેકરી", "baking"],
+  "sweet shop": ["मिठाई दुकान", "મિઠાઈ ની દુકાન", "halwai"],
+  factory: ["कारखाना", "કારખાનું", "manufacturing", "production"],
+  canteen: ["कैंटीन", "કેન્ટીન"],
+  "bulk cooking": ["बल्क कुकिंग", "બલ્ક કુકિંગ"],
+};
+
+// Sorted longest-first so multi-word phrases match before their single-word
+// components ("dry fruit" before "fruit", "potato peeler" before "potato"…)
+const BILINGUAL_SORTED_KEYS = Object.keys(BILINGUAL_KEYWORD_MAP).sort((a, b) => b.length - a.length);
+
+function normalizeBilingualText(s: string): string {
+  return (s || "")
+    .toLowerCase()
+    .replace(/[–—-]/g, " ")
+    .replace(/[^a-z0-9\u0900-\u097f\u0a80-\u0aff\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function matchesBilingualKey(text: string, key: string): boolean {
+  const k = key.toLowerCase();
+  if (k.includes(" ")) return text.includes(k);
+  const re = new RegExp(`(?:^|[^a-z0-9])${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:[^a-z0-9]|$)`);
+  return re.test(text);
+}
+
+function computeBilingualKeywords(p: any): string[] {
+  const haystack = normalizeBilingualText([p.name || "", p.model || "", p.capacity || "", p.power || ""].join(" "));
+  const collected: string[] = [];
+  const seen = new Set<string>();
+  const alreadyInHaystack = new Set(haystack.split(" ").filter(Boolean));
+  for (const key of BILINGUAL_SORTED_KEYS) {
+    if (matchesBilingualKey(haystack, key)) {
+      for (const syn of BILINGUAL_KEYWORD_MAP[key]) {
+        const synL = syn.toLowerCase().trim();
+        if (!synL || alreadyInHaystack.has(synL) || seen.has(synL)) continue;
+        seen.add(synL);
+        collected.push(syn);
+      }
+    }
+  }
+  return collected;
+}
+
+function stripExistingSearchBlock(shortDesc: string): string {
+  if (!shortDesc) return "";
+  return shortDesc
+    .replace(/\s*\n*\s*Also searched as:[\s\S]*$/i, "")
+    .replace(/\s+$/, "")
+    .trim();
+}
+
+app.post('/api/admin/products/bilingual-keywords', adminAuth, async (c) => {
+  try {
+    const body = await c.req.json().catch(() => ({}));
+    const onlyIds: string[] | null = Array.isArray(body?.onlyIds) && body.onlyIds.length > 0 ? body.onlyIds : null;
+    const dryRun: boolean = body?.dryRun === true;
+
+    const { results } = await c.env.DB.prepare(
+      'SELECT id, name, model, shortDesc, capacity, power FROM Product' + (onlyIds ? ` WHERE id IN (${onlyIds.map(() => '?').join(',')})` : '')
+    ).bind(...(onlyIds || [])).all();
+
+    let updated = 0, skipped = 0, failed = 0, totalKeywords = 0;
+    const samples: any[] = [];
+
+    for (const row of results) {
+      const kws = computeBilingualKeywords(row);
+      const base = stripExistingSearchBlock(row.shortDesc || "");
+      const newShort = kws.length ? `${base}\n\nAlso searched as: ${kws.join(", ")}` : base;
+
+      if (newShort === (row.shortDesc || "").trim()) { skipped++; continue; }
+      totalKeywords += kws.length;
+      if (dryRun) {
+        updated++;
+        if (samples.length < 5) samples.push({ id: row.id, name: row.name, keywordsAdded: kws.length, sample: kws.slice(0, 8) });
+        continue;
+      }
+      try {
+        await c.env.DB.prepare('UPDATE Product SET shortDesc = ? WHERE id = ?').bind(newShort, row.id).run();
+        updated++;
+        if (samples.length < 5) samples.push({ id: row.id, name: row.name, keywordsAdded: kws.length, sample: kws.slice(0, 8) });
+      } catch (e) {
+        failed++;
+      }
+    }
+
+    return c.json({
+      ok: true,
+      total: results.length,
+      updated,
+      skipped,
+      failed,
+      totalKeywords,
+      dryRun,
+      samples,
+    });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// ═══════════════════════════════════════════════════════════════
 // ADMIN CRUD — CATEGORIES
 // ═══════════════════════════════════════════════════════════════
 app.get('/api/admin/categories', adminAuth, async (c) => {
