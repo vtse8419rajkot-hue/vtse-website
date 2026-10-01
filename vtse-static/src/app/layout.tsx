@@ -36,12 +36,16 @@ export const metadata: Metadata = {
     "deep fryer",
     "cooking kettle",
     "VTSE",
-    "Vishvakarma Techno Steel",
+    "Vishvakarma Techno Steel Equipments",
     "SS 304 equipment india",
   ],
   authors: [{ name: VTSE.name }],
   creator: VTSE.name,
   publisher: VTSE.name,
+  metadataBase: new URL("https://vke-vidhi.com"),
+  alternates: {
+    canonical: "https://vke-vidhi.com/",
+  },
   icons: {
     icon: "/vtse-logo-opt.png",
     apple: "/vtse-logo-opt.png",
@@ -53,14 +57,15 @@ export const metadata: Metadata = {
     siteName: VTSE.shortName,
     type: "website",
     locale: "en_IN",
-    images: [{ url: "/images/hero-bg.jpg", width: 1344, height: 768 }],
+    url: "https://vke-vidhi.com/",
+    images: [{ url: "https://vke-vidhi.com/images/hero-bg.jpg", width: 1344, height: 768, alt: "VTSE Commercial Kitchen Equipment Manufacturing" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "VTSE | Commercial Kitchen Equipment Manufacturer",
     description:
       "ISO 9001:2015 certified manufacturer in Rajkot, India. 25+ years, 500+ machines installed.",
-    images: ["/images/hero-bg.jpg"],
+    images: ["https://vke-vidhi.com/images/hero-bg.jpg"],
   },
   robots: {
     index: true,

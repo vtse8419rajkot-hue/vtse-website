@@ -10,7 +10,6 @@ import ProductGallery from "@/components/product/ProductGallery";
 import ProductLongDescription from "@/components/product/ProductLongDescription";
 import ProductTags from "@/components/product/ProductTags";
 
-export const dynamic = "force-dynamic";
 
 // Helper: create SEO-friendly slug from product name
 function createSlug(name: string): string {
@@ -441,3 +440,4 @@ export default async function ProductSlugPage({ params }: { params: Promise<{ sl
     </main>
   );
 }
+export function generateStaticParams() { return [{ slug: "__any__" }]; }

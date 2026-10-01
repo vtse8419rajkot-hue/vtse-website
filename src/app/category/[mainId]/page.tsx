@@ -1,6 +1,5 @@
 import Link from "next/link";
 
-export const dynamic = "force-dynamic";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { getAllCategories, getProducts } from "@/lib/data";
@@ -123,3 +122,4 @@ export default async function CategoryPage({ params }: { params: Promise<{ mainI
     </main>
   );
 }
+export function generateStaticParams() { return [{ mainId: "__any__" }]; }

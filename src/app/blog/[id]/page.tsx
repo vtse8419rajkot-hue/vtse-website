@@ -1,6 +1,5 @@
 import Link from "next/link";
 
-export const dynamic = "force-dynamic";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import Navbar from "@/components/site/Navbar";
@@ -154,3 +153,4 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ id:
     </main>
   );
 }
+export function generateStaticParams() { return [{ id: "__any__" }]; }

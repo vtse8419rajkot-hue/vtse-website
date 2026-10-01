@@ -4,7 +4,6 @@ import Footer from "@/components/site/Footer";
 import ProductsSection from "@/components/site/ProductsSection";
 import type { ProductCardData } from "@/components/site/ProductCard";
 
-export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "All Machines — Commercial Kitchen & Food Processing Equipment",

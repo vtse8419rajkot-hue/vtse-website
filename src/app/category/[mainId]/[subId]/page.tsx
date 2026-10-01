@@ -7,7 +7,6 @@ import Navbar from "@/components/site/Navbar";
 import Footer from "@/components/site/Footer";
 import { getSocialLinks, getFooterContacts } from "@/lib/data";
 
-export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ mainId: string; subId: string }> }) {
   const { mainId, subId } = await params;
@@ -149,3 +148,4 @@ export default async function SubCategoryPage({ params }: { params: Promise<{ ma
     </main>
   );
 }
+export function generateStaticParams() { return [{ mainId: "__any__", subId: "__any__" }]; }
