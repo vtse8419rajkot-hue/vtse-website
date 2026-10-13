@@ -121,52 +121,105 @@ function isAdmin(cookies, authHeader) {
   return false;
 }
 
-// Site content image API — returns the custom image (from KV) or redirects to default
+// Site content image API — returns the custom image (from KV) or redirects to default.
+// Images are stored as RAW BINARY in KV (not base64) for reliability + smaller size.
+// Content-type is stored in KV metadata so we serve the correct type.
 async function handleSiteImage(request, env, key) {
   if (!ALLOWED_KEYS.includes(key)) {
     return new Response('Invalid image key', { status: 400, headers: { 'Content-Type': 'text/plain' } });
   }
-  const kvValue = env.SITE_IMAGES ? await env.SITE_IMAGES.get(`image:${key}`) : null;
-  if (kvValue) {
-    // Custom image stored as base64 data URI
-    return new Response(kvValue, {
-      status: 200,
-      headers: {
-        'Content-Type': 'image/jpeg',
-        'Cache-Control': 'public, max-age=300',
-        'Access-Control-Allow-Origin': '*',
-      },
-    });
+  if (env.SITE_IMAGES) {
+    // get() with cacheTtl — KV returns an ArrayBuffer (raw binary) or null
+    const value = await env.SITE_IMAGES.get(`image:${key}`, { type: 'arrayBuffer' });
+    if (value) {
+      // Read the content-type from a parallel metadata key
+      const contentType = (await env.SITE_IMAGES.get(`type:${key}`)) || 'image/jpeg';
+      return new Response(value, {
+        status: 200,
+        headers: {
+          'Content-Type': contentType,
+          'Cache-Control': 'public, max-age=300',
+          'Access-Control-Allow-Origin': '*',
+        },
+      });
+    }
   }
   // No custom image — redirect to default static file
   const defaultPath = DEFAULTS[key];
   return Response.redirect(`${SITE_URL}${defaultPath}`, 302);
 }
 
-// Admin upload endpoint — stores base64 image in KV
+// Admin upload endpoint — stores RAW BINARY image in KV (not base64).
+// Accepts multipart/form-data with a "file" field. Much more reliable than base64:
+// - No 33% size overhead
+// - No encoding/decoding errors
+// - Browser handles the file natively
+// - KV stores raw bytes directly (up to 25MB per value)
 async function handleUpload(request, env, key) {
   if (!ALLOWED_KEYS.includes(key)) {
-    return new Response('Invalid image key', { status: 400, headers: { 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify({ error: 'Invalid image key' }), { status: 400, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
   }
   if (!env.SITE_IMAGES) {
-    return new Response(JSON.stringify({ error: 'KV not configured' }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify({ error: 'KV not configured' }), { status: 500, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
   }
   try {
-    const body = await request.json();
-    const imageData = body.image; // base64 data URI: data:image/jpeg;base64,...
-    if (!imageData || !imageData.startsWith('data:image/')) {
-      return new Response(JSON.stringify({ error: 'Invalid image data' }), { status: 400, headers: { 'Content-Type': 'application/json' } });
+    const contentType = request.headers.get('content-type') || '';
+    let imageBuffer = null;
+    let imageContentType = 'image/jpeg';
+
+    if (contentType.includes('multipart/form-data')) {
+      // Direct binary upload (multipart/form-data) — PREFERRED
+      const formData = await request.formData();
+      const file = formData.get('file');
+      if (!file || typeof file === 'string') {
+        return new Response(JSON.stringify({ error: 'No file uploaded' }), { status: 400, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
+      }
+      imageContentType = file.type || 'image/jpeg';
+      if (!imageContentType.startsWith('image/')) {
+        return new Response(JSON.stringify({ error: 'File is not an image' }), { status: 400, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
+      }
+      imageBuffer = await file.arrayBuffer();
+    } else if (contentType.includes('application/json')) {
+      // Legacy base64 path — kept for backwards compat but discouraged
+      const body = await request.json();
+      const imageData = body.image;
+      if (!imageData || !imageData.startsWith('data:image/')) {
+        return new Response(JSON.stringify({ error: 'Invalid image data' }), { status: 400, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
+      }
+      const match = imageData.match(/^data:(image\/[a-z+]+);base64,(.*)$/);
+      if (!match) {
+        return new Response(JSON.stringify({ error: 'Invalid data URI' }), { status: 400, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
+      }
+      imageContentType = match[1];
+      // Decode base64 to raw binary
+      const base64 = match[2];
+      const binaryString = atob(base64);
+      const bytes = new Uint8Array(binaryString.length);
+      for (let i = 0; i < binaryString.length; i++) bytes[i] = binaryString.charCodeAt(i);
+      imageBuffer = bytes.buffer;
+    } else {
+      return new Response(JSON.stringify({ error: 'Unsupported content type. Use multipart/form-data.' }), { status: 400, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
     }
-    // Limit to 2MB (WhatsApp og:image limit is 5MB, keep smaller for KV storage)
-    if (imageData.length > 2 * 1024 * 1024) {
-      return new Response(JSON.stringify({ error: 'Image too large (max 2MB)' }), { status: 400, headers: { 'Content-Type': 'application/json' } });
+
+    if (!imageBuffer) {
+      return new Response(JSON.stringify({ error: 'No image data' }), { status: 400, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
     }
-    await env.SITE_IMAGES.put(`image:${key}`, imageData);
-    return new Response(JSON.stringify({ success: true, key }), {
+    // Limit to 5MB (WhatsApp og:image limit; KV supports up to 25MB)
+    if (imageBuffer.byteLength > 5 * 1024 * 1024) {
+      return new Response(JSON.stringify({ error: 'Image too large (max 5MB)' }), { status: 400, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
+    }
+    if (imageBuffer.byteLength < 100) {
+      return new Response(JSON.stringify({ error: 'Image too small (corrupt?)' }), { status: 400, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
+    }
+
+    // Store RAW BINARY in KV + content-type in a separate key
+    await env.SITE_IMAGES.put(`image:${key}`, imageBuffer);
+    await env.SITE_IMAGES.put(`type:${key}`, imageContentType);
+    return new Response(JSON.stringify({ success: true, key, size: imageBuffer.byteLength, type: imageContentType }), {
       status: 200, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
     });
   } catch (e) {
-    return new Response(JSON.stringify({ error: e.message }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify({ error: e.message }), { status: 500, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
   }
 }
 
@@ -180,6 +233,7 @@ async function handleReset(request, env, key) {
   }
   try {
     await env.SITE_IMAGES.delete(`image:${key}`);
+    await env.SITE_IMAGES.delete(`type:${key}`);
     return new Response(JSON.stringify({ success: true, key, reset: true }), {
       status: 200, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
     });

@@ -2677,9 +2677,16 @@ function ImagesTab({ toast }: { toast: ToastFn }) {
   const [resetting, setResetting] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
-  // Get admin token from localStorage (set on login) — sent as Bearer header for auth
-  const getAuthHeaders = () => {
+  // Get admin auth headers — sends Bearer token so the worker auth check passes.
+  // Note: for multipart/form-data uploads we DON'T set Content-Type (browser sets it
+  // with the boundary automatically). This returns headers WITHOUT Content-Type when
+  // a token is present.
+  const getAuthHeaders = (isFormData = false) => {
     const token = typeof window !== "undefined" ? localStorage.getItem("vtse_admin_token") : null;
+    if (isFormData) {
+      // multipart/form-data: browser sets Content-Type with boundary — don't override
+      return token ? { Authorization: `Bearer ${token}` } : {};
+    }
     return token ? { "Content-Type": "application/json", Authorization: `Bearer ${token}` } : { "Content-Type": "application/json" };
   };
 
@@ -2699,23 +2706,20 @@ function ImagesTab({ toast }: { toast: ToastFn }) {
       toast("Please select an image file (JPG, PNG, WebP)", "error");
       return;
     }
-    if (file.size > 2 * 1024 * 1024) {
-      toast("Image too large. Max 2MB. Please compress it first.", "error");
+    if (file.size > 5 * 1024 * 1024) {
+      toast("Image too large. Max 5MB. Please compress it first.", "error");
       return;
     }
     setUploading(key);
     try {
-      // Convert file to base64 data URI
-      const reader = new FileReader();
-      const dataUri = await new Promise<string>((resolve, reject) => {
-        reader.onload = () => resolve(reader.result as string);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
+      // Direct binary upload (multipart/form-data) — more reliable than base64.
+      // Browser handles the file natively, no encoding overhead, no JSON size limits.
+      const formData = new FormData();
+      formData.append("file", file);
       const resp = await fetch(`/api/admin/upload/${key}`, {
         method: "POST",
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ image: dataUri }),
+        headers: getAuthHeaders(true), // no Content-Type for FormData
+        body: formData,
       });
       const data = await resp.json();
       if (!resp.ok || data.error) throw new Error(data.error || "Upload failed");
