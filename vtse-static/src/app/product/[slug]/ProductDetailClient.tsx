@@ -88,6 +88,24 @@ export default function ProductDetailClient() {
           setProduct(null);
         } else {
           setProduct(p);
+          // If this product has a custom slug AND the current URL doesn't use it,
+          // update the browser address bar to show the custom URL (without page reload).
+          // This ensures users see the clean custom URL (e.g. /product/chapati-machine-1000)
+          // even if they clicked a link using the product ID or auto-slug.
+          if (p.id && typeof window !== "undefined") {
+            try {
+              const slugResp = await fetch(`/api/admin/slug-lookup-by-id/${p.id}`).catch(() => null);
+              if (slugResp && slugResp.ok) {
+                const slugData = await slugResp.json();
+                if (slugData.slug && slugData.slug !== slug) {
+                  const newUrl = `/product/${slugData.slug}`;
+                  if (window.location.pathname !== newUrl) {
+                    window.history.replaceState(null, "", newUrl);
+                  }
+                }
+              }
+            } catch {}
+          }
           // Related = admin-selected relatedIds if present, otherwise fallback to same subcategory
           const adminRelated = Array.isArray(p.relatedIds) ? p.relatedIds : [];
           let rels: any[] = [];
@@ -377,7 +395,7 @@ export default function ProductDetailClient() {
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               {related.map((rp) => {
                 const rsub = catMap.get(rp.subcategoryId);
-                const slug = createSlug(rp.name);
+                const slug = rp.id; // use product ID — worker resolves it + redirects to custom slug if set
                 return (
                   <Link
                     key={rp.id}

@@ -192,7 +192,7 @@ export default function SubCategoryClient() {
         ) : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {subProducts.map((p) => {
-              const slug = createSlug(p.name || "");
+              const slug = p.id; // use product ID — worker resolves it + redirects to custom slug if set
               // Build image URL — try imageUrl field first, then images[0], then construct from ID
               const img = p.imageUrl
                 ? `https://vtse-api.vtse-rjt.workers.dev${p.imageUrl}`

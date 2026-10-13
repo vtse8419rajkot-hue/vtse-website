@@ -5,7 +5,7 @@ import { ShoppingCart, Eye, CheckCircle2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { VTSE } from "@/lib/constants";
 import { PlaceholderImage, Stars, getBadgeClass } from "./helpers";
-import { createSlug, getProductImageUrl } from "@/lib/api";
+import { createSlug, getProductImageUrl, useProductSlug } from "@/lib/api";
 
 export interface ProductCardData {
   id: string;
@@ -27,7 +27,9 @@ export interface ProductCardData {
 }
 
 export default function ProductCard({ p, index = 0 }: { p: ProductCardData; index?: number }) {
-  const slug = createSlug(p.name);
+  // useProductSlug returns the custom slug (admin-set) if one exists, else auto-generated.
+  // This ensures the SAME custom URL shows everywhere (category, search, related, etc.)
+  const slug = useProductSlug(p);
   // Build image URL — try imageUrl field, then images[0], then construct from ID
   const imgUrl = p.imageUrl
     ? `https://vtse-api.vtse-rjt.workers.dev${p.imageUrl}`

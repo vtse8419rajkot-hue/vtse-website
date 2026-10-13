@@ -94,7 +94,7 @@ export default function CategoryClient() {
           {products.filter(p => p.mainCategoryId === mainId).map(p => {
             const sub = categories.find(c => c.id === p.subcategoryId);
             return (
-              <Link key={p.id} href={`/product/${p.name?.toLowerCase().replace(/[^a-z0-9\s-]/g,"").replace(/\s+/g,"-").replace(/-+/g,"-").trim().slice(0,80)}`} className="group glass-card rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300">
+              <Link key={p.id} href={`/product/${p.id}/`} className="group glass-card rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300">
                 <div className="aspect-[4/3] bg-slate-100 overflow-hidden">
                   {(() => {
                     const pImg = p.imageUrl

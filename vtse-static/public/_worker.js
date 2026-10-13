@@ -416,7 +416,7 @@ export default {
       }
     }
 
-    // Public slug lookup — returns the product ID for a given custom slug.
+    // Public slug lookup by URL slug — returns the product ID for a given custom slug.
     // This is NOT admin-protected (no auth required) because the client-side
     // ProductDetailClient needs to look up custom slugs to fetch the right product.
     // GET /api/admin/slug-lookup/<slug> → { productId: "prod-xxx" } or { productId: null }
@@ -425,6 +425,19 @@ export default {
       if (slug) {
         const productId = await getProductIdByCustomSlug(env, slug);
         return new Response(JSON.stringify({ productId: productId || null }), {
+          status: 200, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=60' },
+        });
+      }
+    }
+
+    // Public slug lookup by product ID — returns the custom slug for a given product.
+    // Used by ProductCard to show the custom URL in links (category pages, search, etc.)
+    // GET /api/admin/slug-lookup-by-id/<productId> → { slug: "my-custom-name" } or { slug: null }
+    if (path.startsWith('/api/admin/slug-lookup-by-id/') && method === 'GET') {
+      const productId = path.slice('/api/admin/slug-lookup-by-id/'.length).replace(/\/+$/, '');
+      if (productId) {
+        const slug = await getCustomSlugForProduct(env, productId);
+        return new Response(JSON.stringify({ slug: slug || null }), {
           status: 200, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=60' },
         });
       }

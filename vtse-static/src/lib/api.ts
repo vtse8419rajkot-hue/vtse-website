@@ -47,6 +47,29 @@ export function createSlug(name: string): string {
 }
 
 // ─────────────────────────────────────────────────────────────
+// useProductSlug — React hook that returns the BEST slug for a product.
+// Returns the custom slug (admin-set) if one exists, else the auto-generated slug.
+// Used by ProductCard, CategoryClient, and other places that render product links
+// so that everywhere shows the SAME custom URL the admin set.
+// ─────────────────────────────────────────────────────────────
+import { useEffect, useState } from "react";
+export function useProductSlug(product: { id?: string; name?: string }): string {
+  const auto = createSlug(product.name || "");
+  const [slug, setSlug] = useState<string>(auto);
+  useEffect(() => {
+    if (!product.id) return;
+    let mounted = true;
+    fetch(`/api/admin/slug-lookup-by-id/${product.id}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => { if (mounted && data && data.slug) setSlug(data.slug); })
+      .catch(() => {})
+      .finally(() => { if (mounted) {} });
+    return () => { mounted = false; };
+  }, [product.id]);
+  return slug;
+}
+
+// ─────────────────────────────────────────────────────────────
 // YouTube URL → embed URL (handles watch?v=, youtu.be, /embed/, /shorts/)
 // ─────────────────────────────────────────────────────────────
 export function toYouTubeEmbed(raw: string): string | null {

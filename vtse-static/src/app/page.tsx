@@ -247,7 +247,7 @@ export default function Home() {
                       {productResults.map((p) => (
                         <Link
                           key={p.id}
-                          href={`/product/${createSlug(p.name)}/`}
+                          href={`/product/${p.id}/`}
                           onClick={() => setSearchOpen(false)}
                           className="flex items-center gap-3 p-3 hover:bg-slate-50 border-b border-slate-50"
                         >
