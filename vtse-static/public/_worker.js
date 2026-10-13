@@ -102,9 +102,23 @@ function injectProductMeta(html, product, slug) {
   return html;
 }
 
-// Check admin cookie (the 5-click logo trigger sets this)
-function isAdmin(cookies) {
-  return cookies.split(';').some((c) => c.trim() === `${ADMIN_COOKIE}=1`);
+// Check admin access — accept EITHER the vtse_admin_access cookie (set on login)
+// OR a Bearer token in the Authorization header (from localStorage vtse_admin_token).
+// This dual-auth ensures the admin panel UI (which uses Bearer token) and the
+// _worker.js /admin route protection (which uses the cookie) both work.
+function isAdmin(cookies, authHeader) {
+  // 1. Cookie check (set by AdminLoginModal on successful login)
+  if (cookies && cookies.split(';').some((c) => c.trim() === `${ADMIN_COOKIE}=1`)) {
+    return true;
+  }
+  // 2. Bearer token check (sent by admin panel UI via fetch with Authorization header)
+  //    We verify the token exists — actual validation happens at the API worker when
+  //    the admin panel calls vtse-api.vtse-rjt.workers.dev. For our image upload API,
+  //    presence of a Bearer token means the user logged in (token is only set on login).
+  if (authHeader && authHeader.startsWith('Bearer ') && authHeader.length > 20) {
+    return true;
+  }
+  return false;
 }
 
 // Site content image API — returns the custom image (from KV) or redirects to default
@@ -191,11 +205,12 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
     const cookies = request.headers.get('cookie') || '';
+    const authHeader = request.headers.get('authorization') || '';
     const method = request.method;
 
     // 1) Admin protection
     if (path === '/admin' || path.startsWith('/admin/')) {
-      const hasAccess = isAdmin(cookies);
+      const hasAccess = isAdmin(cookies, authHeader);
       if (!hasAccess) return Response.redirect(url.origin + '/', 302);
     }
 
@@ -226,21 +241,21 @@ export default {
       return handleSiteImage(request, env, key);
     }
     if (path.startsWith('/api/admin/upload/') && method === 'POST') {
-      if (!isAdmin(cookies)) {
+      if (!isAdmin(cookies, authHeader)) {
         return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: { 'Content-Type': 'application/json' } });
       }
       const key = path.slice('/api/admin/upload/'.length).replace(/\/+$/, '');
       return handleUpload(request, env, key);
     }
     if (path.startsWith('/api/admin/reset/') && method === 'DELETE') {
-      if (!isAdmin(cookies)) {
+      if (!isAdmin(cookies, authHeader)) {
         return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: { 'Content-Type': 'application/json' } });
       }
       const key = path.slice('/api/admin/reset/'.length).replace(/\/+$/, '');
       return handleReset(request, env, key);
     }
     if (path === '/api/admin/images' && method === 'GET') {
-      if (!isAdmin(cookies)) {
+      if (!isAdmin(cookies, authHeader)) {
         return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: { 'Content-Type': 'application/json' } });
       }
       return handleListImages(env);

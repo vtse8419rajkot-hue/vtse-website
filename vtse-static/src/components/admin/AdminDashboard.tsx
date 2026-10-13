@@ -2677,10 +2677,16 @@ function ImagesTab({ toast }: { toast: ToastFn }) {
   const [resetting, setResetting] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
+  // Get admin token from localStorage (set on login) — sent as Bearer header for auth
+  const getAuthHeaders = () => {
+    const token = typeof window !== "undefined" ? localStorage.getItem("vtse_admin_token") : null;
+    return token ? { "Content-Type": "application/json", Authorization: `Bearer ${token}` } : { "Content-Type": "application/json" };
+  };
+
   useEffect(() => {
     let mounted = true;
     setLoading(true);
-    fetch("/api/admin/images")
+    fetch("/api/admin/images", { headers: getAuthHeaders() })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error("Failed to load image status"))))
       .then((data) => { if (mounted) setStatus(data); })
       .catch(() => { if (mounted) setStatus({}); })
@@ -2708,7 +2714,7 @@ function ImagesTab({ toast }: { toast: ToastFn }) {
       });
       const resp = await fetch(`/api/admin/upload/${key}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders(),
         body: JSON.stringify({ image: dataUri }),
       });
       const data = await resp.json();
@@ -2726,7 +2732,7 @@ function ImagesTab({ toast }: { toast: ToastFn }) {
     if (!confirm(`Reset this image to default? The custom image will be removed.`)) return;
     setResetting(key);
     try {
-      const resp = await fetch(`/api/admin/reset/${key}`, { method: "DELETE" });
+      const resp = await fetch(`/api/admin/reset/${key}`, { method: "DELETE", headers: getAuthHeaders() });
       const data = await resp.json();
       if (!resp.ok || data.error) throw new Error(data.error || "Reset failed");
       toast(`${SITE_IMAGES.find((s) => s.key === key)?.label} reset to default.`, "success");
