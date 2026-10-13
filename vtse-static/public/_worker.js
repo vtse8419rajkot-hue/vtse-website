@@ -50,14 +50,66 @@ async function getProductList() {
   } catch { return []; }
 }
 
-function findProductBySlug(products, slug) {
+// Custom slug management — store/retrieve custom URL slugs per product in KV.
+// This lets the admin set a custom link name (e.g. "/product/my-custom-name")
+// instead of the auto-generated slug from the product name.
+// KV keys: slug:<custom-slug> → <product-id>  (for lookup by URL)
+//          product-slug:<product-id> → <custom-slug>  (for listing/editing)
+async function getCustomSlugForProduct(env, productId) {
+  if (!env.SITE_IMAGES) return null;
+  return env.SITE_IMAGES.get(`product-slug:${productId}`);
+}
+
+async function getProductIdByCustomSlug(env, slug) {
+  if (!env.SITE_IMAGES) return null;
+  return env.SITE_IMAGES.get(`slug:${slug}`);
+}
+
+async function setCustomSlug(env, productId, customSlug) {
+  if (!env.SITE_IMAGES) throw new Error('KV not configured');
+  // Sanitize: lowercase, no special chars, max 100 chars
+  const clean = customSlug.toLowerCase().replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '').substring(0, 100);
+  if (!clean) throw new Error('Invalid slug');
+  // Remove old slug if it exists
+  const oldSlug = await env.SITE_IMAGES.get(`product-slug:${productId}`);
+  if (oldSlug) await env.SITE_IMAGES.delete(`slug:${oldSlug}`);
+  // Set new slug
+  await env.SITE_IMAGES.put(`slug:${clean}`, productId);
+  await env.SITE_IMAGES.put(`product-slug:${productId}`, clean);
+  return clean;
+}
+
+async function deleteCustomSlug(env, productId) {
+  if (!env.SITE_IMAGES) return;
+  const oldSlug = await env.SITE_IMAGES.get(`product-slug:${productId}`);
+  if (oldSlug) {
+    await env.SITE_IMAGES.delete(`slug:${oldSlug}`);
+    await env.SITE_IMAGES.delete(`product-slug:${productId}`);
+  }
+}
+
+async function findProductBySlug(products, slug, env) {
   if (!slug || !products || products.length === 0) return null;
+
+  // 0. Check custom slug FIRST (admin-set custom URL name)
+  if (env && env.SITE_IMAGES) {
+    const customProductId = await getProductIdByCustomSlug(env, slug);
+    if (customProductId) {
+      const found = products.find((p) => p.id === customProductId);
+      if (found) return found;
+    }
+  }
+
+  // 1. Exact auto-generated slug match
   for (const p of products) { if (createSlug(p.name) === slug) return p; }
+  // 2. Product ID match
   for (const p of products) { if (p.id === slug) return p; }
+  // 3. Partial match
   for (const p of products) {
     const ps = createSlug(p.name);
     if (ps.length > 10 && slug.includes(ps.slice(0, 30))) return p;
   }
+  // 4. Reverse partial
   for (const p of products) {
     const ps = createSlug(p.name);
     if (slug.length > 10 && ps.includes(slug.slice(0, 30))) return p;
@@ -80,8 +132,17 @@ function injectProductMeta(html, product, slug) {
   html = html.replace(/<meta property="og:description" content="[^"]*"/, `<meta property="og:description" content="${escDesc}"`);
   html = html.replace(/<meta property="og:url" content="[^"]*"/, `<meta property="og:url" content="${canonicalUrl}"`);
   html = html.replace(/<meta property="og:image" content="[^"]*"/, `<meta property="og:image" content="${productImage}"`);
+
+  // Facebook REQUIRES og:image:width and og:image:height to show the image preview.
+  // Without these, Facebook often shows a broken/empty preview card.
+  // We use 1200x630 (the recommended OG image aspect ratio) — Facebook will fetch
+  // the actual image and adjust. If the real image has different dimensions, Facebook
+  // still displays it (these tags are hints, not strict validators).
+  // First remove any existing width/height tags, then add correct ones.
   html = html.replace(/<meta property="og:image:width" content="[^"]*"\s*\/?>/g, '');
   html = html.replace(/<meta property="og:image:height" content="[^"]*"\s*\/?>/g, '');
+  html = html.replace(/<meta property="og:image" content="[^"]*"/, `<meta property="og:image" content="${productImage}" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:alt" content="${escAlt}" /><meta property="og:image:secure_url" content="${productImage}" />`);
+
   html = html.replace(/<meta property="og:image:alt" content="[^"]*"/, `<meta property="og:image:alt" content="${escAlt}"`);
   html = html.replace(/<meta property="og:type" content="[^"]*"/, `<meta property="og:type" content="product"`);
   html = html.replace(/<meta name="twitter:title" content="[^"]*"/, `<meta name="twitter:title" content="${escTitle}"`);
@@ -315,6 +376,46 @@ export default {
       return handleListImages(env);
     }
 
+    // Custom slug API — admin can set/get/delete custom URL slugs per product.
+    // GET  /api/admin/slug/<productId>     → get custom slug for a product
+    // POST /api/admin/slug/<productId>     → set custom slug (body: { slug: "my-custom-name" })
+    // DELETE /api/admin/slug/<productId>   → remove custom slug (revert to auto-generated)
+    if (path.startsWith('/api/admin/slug/')) {
+      if (!isAdmin(cookies, authHeader)) {
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
+      }
+      const productId = path.slice('/api/admin/slug/'.length).replace(/\/+$/, '');
+      if (!productId) {
+        return new Response(JSON.stringify({ error: 'Product ID required' }), { status: 400, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
+      }
+      if (method === 'GET') {
+        const slug = await getCustomSlugForProduct(env, productId);
+        return new Response(JSON.stringify({ productId, slug: slug || null, autoSlug: null }), {
+          status: 200, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+        });
+      }
+      if (method === 'POST') {
+        try {
+          const body = await request.json();
+          if (!body.slug || typeof body.slug !== 'string') {
+            return new Response(JSON.stringify({ error: 'slug field required' }), { status: 400, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
+          }
+          const clean = await setCustomSlug(env, productId, body.slug);
+          return new Response(JSON.stringify({ success: true, productId, slug: clean }), {
+            status: 200, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+          });
+        } catch (e) {
+          return new Response(JSON.stringify({ error: e.message }), { status: 500, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
+        }
+      }
+      if (method === 'DELETE') {
+        await deleteCustomSlug(env, productId);
+        return new Response(JSON.stringify({ success: true, productId, reset: true }), {
+          status: 200, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+        });
+      }
+    }
+
     // Handle CORS preflight for admin API
     if (method === 'OPTIONS' && path.startsWith('/api/admin/')) {
       return new Response(null, {
@@ -362,7 +463,7 @@ export default {
           const contentType = resp.headers.get('content-type') || '';
           if (contentType.includes('text/html')) {
             const products = await getProductList();
-            const product = findProductBySlug(products, productSlug);
+            const product = await findProductBySlug(products, productSlug, env);
             if (product) {
               let html = await resp.text();
               html = injectProductMeta(html, product, productSlug);

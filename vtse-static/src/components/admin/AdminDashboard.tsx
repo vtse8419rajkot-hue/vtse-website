@@ -472,6 +472,129 @@ function ProductsTab({ toast }: { toast: ToastFn }) {
 // Product editor — full screen drawer with ALL fields
 // ───────────────────────────────────────────────────────────────
 
+// Custom URL Slug field — lets admin set a custom link name for each product.
+// Fetches the current custom slug from KV (via _worker.js API), lets the admin
+// edit it, and saves it back. If empty, the product uses the auto-generated slug
+// (from the product name). The slug is stored in Cloudflare KV, not the product API.
+function ProductSlugField({ productId, productName, toast }: { productId?: string; productName: string; toast: ToastFn }) {
+  const [customSlug, setCustomSlug] = useState<string>("");
+  const [autoSlug, setAutoSlug] = useState<string>("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  // Auto-generate slug preview from product name (for display only)
+  useEffect(() => {
+    const s = productName.toLowerCase().replace(/[^a-z0-9\s-]/g, "").replace(/\s+/g, "-").replace(/-+/g, "-").trim().slice(0, 80);
+    setAutoSlug(s);
+  }, [productName]);
+
+  // Fetch custom slug from KV (only if product is saved — has an ID)
+  useEffect(() => {
+    if (!productId) {
+      setLoading(false);
+      return;
+    }
+    let mounted = true;
+    setLoading(true);
+    const token = typeof window !== "undefined" ? localStorage.getItem("vtse_admin_token") : null;
+    fetch(`/api/admin/slug/${productId}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => { if (mounted && data) setCustomSlug(data.slug || ""); })
+      .catch(() => {})
+      .finally(() => { if (mounted) setLoading(false); });
+    return () => { mounted = false; };
+  }, [productId]);
+
+  const handleSave = async () => {
+    if (!productId) {
+      toast("Save the product first, then set a custom slug", "error");
+      return;
+    }
+    setSaving(true);
+    try {
+      const token = typeof window !== "undefined" ? localStorage.getItem("vtse_admin_token") : null;
+      const resp = await fetch(`/api/admin/slug/${productId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ slug: customSlug.trim() }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || data.error) throw new Error(data.error || "Failed to save slug");
+      toast(`Custom URL saved! Link: /product/${data.slug}`, "success");
+    } catch (e: any) {
+      toast(e.message || "Failed to save slug", "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleReset = async () => {
+    if (!productId) return;
+    if (!confirm("Remove custom slug? The URL will revert to the auto-generated name.")) return;
+    setSaving(true);
+    try {
+      const token = typeof window !== "undefined" ? localStorage.getItem("vtse_admin_token") : null;
+      const resp = await fetch(`/api/admin/slug/${productId}`, {
+        method: "DELETE",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      const data = await resp.json();
+      if (!resp.ok || data.error) throw new Error(data.error || "Failed to reset slug");
+      setCustomSlug("");
+      toast("Custom slug removed. Using auto-generated URL.", "success");
+    } catch (e: any) {
+      toast(e.message || "Failed to reset slug", "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const previewSlug = customSlug.trim() || autoSlug;
+
+  return (
+    <div className="flex flex-col gap-1">
+      <label className="block text-xs font-semibold text-slate-600 mb-1">Custom URL Slug (link name)</label>
+      <div className="flex gap-1.5">
+        <Input
+          value={customSlug}
+          onChange={(e) => setCustomSlug(e.target.value)}
+          placeholder={autoSlug || "auto-generated-from-name"}
+          disabled={loading || saving || !productId}
+        />
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={loading || saving || !productId}
+          className="px-3 py-2 rounded-lg bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700 disabled:opacity-50 whitespace-nowrap"
+          title={productId ? "Save custom slug" : "Save product first"}
+        >
+          {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Save"}
+        </button>
+        {customSlug && (
+          <button
+            type="button"
+            onClick={handleReset}
+            disabled={saving}
+            className="px-2 py-2 rounded-lg border border-slate-300 text-slate-600 text-xs hover:bg-slate-50 disabled:opacity-50"
+            title="Reset to auto-generated slug"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </div>
+      <p className="text-[10px] text-slate-400 mt-0.5">
+        {productId ? (
+          <>Link: <code className="bg-slate-50 px-1 rounded text-teal-700">/product/{previewSlug}</code></>
+        ) : (
+          <span className="text-amber-600">Save product first to set custom URL</span>
+        )}
+      </p>
+    </div>
+  );
+}
+
 function ProductEditor({
   product, categories, products, onClose, onSaved, toast,
 }: {
@@ -709,6 +832,9 @@ function ProductEditor({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <Field label="Name"><Input value={form.name || ""} onChange={e => set("name", e.target.value)} placeholder="Product name" /></Field>
               <Field label="Model"><Input value={form.model || ""} onChange={e => set("model", e.target.value)} placeholder="VTSE-XX-001" /></Field>
+              {/* Custom URL Slug — lets admin set a custom link name for the product.
+                  Stored in KV (not the API). The _worker.js checks custom slugs first. */}
+              <ProductSlugField productId={form.id} productName={form.name || ""} toast={toast} />
               <Field label="Short Description" full><Textarea rows={2} value={form.shortDesc || ""} onChange={e => set("shortDesc", e.target.value)} /></Field>
               <Field label="Full Description" full><Textarea rows={5} value={form.fullDesc || ""} onChange={e => set("fullDesc", e.target.value)} /></Field>
             </div>
