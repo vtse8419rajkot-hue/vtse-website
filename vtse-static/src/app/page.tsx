@@ -41,21 +41,8 @@ const CAT_IMAGES: Record<string, string> = {
   "cat-commercial-kitchen": "/images/cat-commercial.jpg",
   "cat-food-processing": "/images/cat-food-processing.jpg",
 };
-
-// Custom category images (fetched from API, falls back to defaults via 302 redirect)
-function useCategoryImage(catId: string, fallback: string): string {
-  const [img, setImg] = useState<string>(fallback);
-  useEffect(() => {
-    fetch(`/api/site-image/category-${catId}`, { redirect: "follow" })
-      .then((r) => {
-        if (r.ok && (r.headers.get("content-type") || "").includes("image")) {
-          setImg(r.url);
-        }
-      })
-      .catch(() => setImg(fallback));
-  }, [catId, fallback]);
-  return img;
-}
+// Note: Category images are fetched live by CategoriesSection via the site-image API
+// (supports admin uploads + falls back to the defaults above via 302 redirect).
 
 export default function Home() {
   const [data, setData] = useState<HomeData>(EMPTY);

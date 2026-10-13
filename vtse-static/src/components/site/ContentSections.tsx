@@ -182,16 +182,32 @@ export function CertificatesSection({ certificates, content = {} as any }: { cer
 }
 
 export function AboutSection({ content = {} as any }) {
-  // Fetch custom about image from API (falls back to default /images/about-factory.jpg via 302 redirect)
+  // Fetch custom about image from API. Uses r.url to detect if custom image is active
+  // (no redirect) or if it fell back to default (/images/about-factory.jpg redirect).
+  // Cache-busting via Date.now() ensures fresh image after admin uploads a new one.
   const [aboutImage, setAboutImage] = useState<string>("/images/about-factory.jpg");
+  const [imgKey, setImgKey] = useState<number>(0);
   useEffect(() => {
-    fetch("/api/site-image/about", { redirect: "follow" })
+    fetch("/api/site-image/about", { method: "GET", redirect: "follow" })
       .then((r) => {
         if (r.ok && (r.headers.get("content-type") || "").includes("image")) {
-          setAboutImage(r.url);
+          if (r.url.includes("/api/site-image/")) {
+            setAboutImage(`/api/site-image/about?t=${Date.now()}`);
+          } else {
+            setAboutImage("/images/about-factory.jpg");
+          }
         }
       })
       .catch(() => setAboutImage("/images/about-factory.jpg"));
+  }, [imgKey]);
+
+  // Listen for admin image changes
+  useEffect(() => {
+    const handler = (e: StorageEvent) => {
+      if (e.key === "vtse_image_updated") setImgKey((k) => k + 1);
+    };
+    window.addEventListener("storage", handler);
+    return () => window.removeEventListener("storage", handler);
   }, []);
 
   const ABOUT_STATS = [

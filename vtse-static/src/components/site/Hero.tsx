@@ -6,17 +6,41 @@ import { ArrowRight, MessageCircle, ShieldCheck, Factory, Wrench } from "lucide-
 import { VTSE } from "@/lib/constants";
 
 export default function Hero({ content = {} as any }: { content?: any }) {
-  // Fetch custom hero image from API (falls back to default /images/hero-bg.jpg via 302 redirect)
+  // Use the site-image API URL directly. When there's a custom image, it returns it
+  // (content-type: image/jpeg). When there's no custom, it 302-redirects to the default
+  // /images/hero-bg.jpg file. The browser follows the redirect transparently.
+  // Cache-busting via Date.now() ensures fresh image after admin uploads a new one.
   const [heroImage, setHeroImage] = useState<string>("/images/hero-bg.jpg");
+  const [imgKey, setImgKey] = useState<number>(0);
   useEffect(() => {
-    fetch("/api/site-image/hero", { redirect: "follow" })
+    // Check if there's a custom hero image (admin upload). We do a HEAD-like fetch
+    // to the site-image API; if it returns 200 with image content-type (not a 302
+    // redirect to default), we use the API URL directly as the img src.
+    fetch("/api/site-image/hero", { method: "GET", redirect: "follow" })
       .then((r) => {
         if (r.ok && (r.headers.get("content-type") || "").includes("image")) {
-          // r.url is the final URL (either /api/site-image/hero for custom, or /images/hero-bg.jpg for default)
-          setHeroImage(r.url);
+          // r.url is the FINAL url after redirect:
+          // - custom image → /api/site-image/hero (stayed, no redirect)
+          // - default → /images/hero-bg.jpg (redirected)
+          const finalUrl = r.url;
+          // If final URL contains "/api/site-image/", it means custom image is active
+          if (finalUrl.includes("/api/site-image/")) {
+            setHeroImage(`/api/site-image/hero?t=${Date.now()}`);
+          } else {
+            setHeroImage("/images/hero-bg.jpg");
+          }
         }
       })
       .catch(() => setHeroImage("/images/hero-bg.jpg"));
+  }, [imgKey]);
+
+  // Listen for admin image changes (when user uploads new image in another tab)
+  useEffect(() => {
+    const handler = (e: StorageEvent) => {
+      if (e.key === "vtse_image_updated") setImgKey((k) => k + 1);
+    };
+    window.addEventListener("storage", handler);
+    return () => window.removeEventListener("storage", handler);
   }, []);
 
   const STATS = [

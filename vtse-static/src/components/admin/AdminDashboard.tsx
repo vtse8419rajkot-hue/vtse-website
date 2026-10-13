@@ -2720,6 +2720,8 @@ function ImagesTab({ toast }: { toast: ToastFn }) {
       const data = await resp.json();
       if (!resp.ok || data.error) throw new Error(data.error || "Upload failed");
       toast(`${SITE_IMAGES.find((s) => s.key === key)?.label} image updated! Changes are live.`, "success");
+      // Notify other open tabs (e.g. homepage) that an image was updated so they refresh
+      try { localStorage.setItem("vtse_image_updated", String(Date.now())); } catch {}
       setReloadKey((k) => k + 1);
     } catch (e: any) {
       toast(e.message || "Upload failed", "error");
@@ -2736,6 +2738,7 @@ function ImagesTab({ toast }: { toast: ToastFn }) {
       const data = await resp.json();
       if (!resp.ok || data.error) throw new Error(data.error || "Reset failed");
       toast(`${SITE_IMAGES.find((s) => s.key === key)?.label} reset to default.`, "success");
+      try { localStorage.setItem("vtse_image_updated", String(Date.now())); } catch {}
       setReloadKey((k) => k + 1);
     } catch (e: any) {
       toast(e.message || "Reset failed", "error");

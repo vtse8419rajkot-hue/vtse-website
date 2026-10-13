@@ -1,10 +1,31 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { DynamicIcon } from "./helpers";
 import { CATEGORY_COLORS } from "@/lib/constants";
+
+// Per-category image fetcher hook (called inside the CategoryCard component)
+// Uses the site-image API; detects custom image via r.url; cache-busts on change.
+function useCategoryImageUrl(catId: string, fallback: string): string {
+  const [img, setImg] = useState<string>(fallback);
+  useEffect(() => {
+    fetch(`/api/site-image/category-${catId}`, { method: "GET", redirect: "follow" })
+      .then((r) => {
+        if (r.ok && (r.headers.get("content-type") || "").includes("image")) {
+          if (r.url.includes("/api/site-image/")) {
+            setImg(`/api/site-image/category-${catId}?t=${Date.now()}`);
+          } else {
+            setImg(fallback);
+          }
+        }
+      })
+      .catch(() => setImg(fallback));
+  }, [catId, fallback]);
+  return img;
+}
 
 export interface MainCategoryData {
   id: string;
@@ -15,6 +36,18 @@ export interface MainCategoryData {
   image: string;
   subcategories: { id: string; name: string }[];
   productCount: number;
+}
+
+// Category image with live fetch from site-image API (supports admin uploads)
+function CategoryImage({ cat }: { cat: MainCategoryData }) {
+  const img = useCategoryImageUrl(cat.id, cat.image);
+  return (
+    <div className="w-full h-40 mb-5 rounded-xl overflow-hidden bg-slate-100 relative">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={img} alt={cat.name} className="w-full h-full object-cover" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
+    </div>
+  );
 }
 
 export default function CategoriesSection({
@@ -75,12 +108,7 @@ export default function CategoriesSection({
                     className="group block bg-white rounded-2xl shadow-sm hover:shadow-xl border border-slate-100 p-6 sm:p-8 transition-all duration-300 h-full"
                   >
                     {cat.image ? (
-                      <div
-                        className="w-full h-40 mb-5 rounded-xl overflow-hidden bg-slate-100 relative"
-                      >
-                        <img src={cat.image} alt={cat.name} className="w-full h-full object-cover" />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
-                      </div>
+                      <CategoryImage cat={cat} />
                     ) : (
                       <div
                         className="w-14 h-14 rounded-xl flex items-center justify-center mb-5"
