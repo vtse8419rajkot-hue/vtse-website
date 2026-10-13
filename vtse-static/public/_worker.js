@@ -416,6 +416,20 @@ export default {
       }
     }
 
+    // Public slug lookup — returns the product ID for a given custom slug.
+    // This is NOT admin-protected (no auth required) because the client-side
+    // ProductDetailClient needs to look up custom slugs to fetch the right product.
+    // GET /api/admin/slug-lookup/<slug> → { productId: "prod-xxx" } or { productId: null }
+    if (path.startsWith('/api/admin/slug-lookup/') && method === 'GET') {
+      const slug = path.slice('/api/admin/slug-lookup/'.length).replace(/\/+$/, '');
+      if (slug) {
+        const productId = await getProductIdByCustomSlug(env, slug);
+        return new Response(JSON.stringify({ productId: productId || null }), {
+          status: 200, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=60' },
+        });
+      }
+    }
+
     // Handle CORS preflight for admin API
     if (method === 'OPTIONS' && path.startsWith('/api/admin/')) {
       return new Response(null, {

@@ -44,7 +44,23 @@ export default function ProductDetailClient() {
 
         let p: any = directProduct;
 
-        // If not found by ID directly, search the lightweight list by slugified name
+        // If not found by ID directly, check if there's a CUSTOM SLUG for this URL
+        // (admin-set custom link name stored in Cloudflare KV via _worker.js API).
+        // This MUST be checked before the auto-slug matching, because custom slugs
+        // are admin-defined and don't follow the createSlug(name) pattern.
+        if (!p && slug) {
+          try {
+            const slugResp = await fetch(`/api/admin/slug-lookup/${slug}`).catch(() => null);
+            if (slugResp && slugResp.ok) {
+              const slugData = await slugResp.json();
+              if (slugData.productId) {
+                p = await fetchAPI<any>(`/api/products/${slugData.productId}`).catch(() => null);
+              }
+            }
+          } catch {}
+        }
+
+        // If not found by custom slug, search the lightweight list by slugified name
         if (!p && Array.isArray(allProducts) && allProducts.length > 0) {
           const match = allProducts.find((item: any) => {
             const pSlug = (item.name || "")
