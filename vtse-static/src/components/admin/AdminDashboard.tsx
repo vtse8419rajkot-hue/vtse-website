@@ -479,6 +479,7 @@ function ProductsTab({ toast }: { toast: ToastFn }) {
 function ProductSlugField({ productId, productName, toast }: { productId?: string; productName: string; toast: ToastFn }) {
   const [customSlug, setCustomSlug] = useState<string>("");
   const [autoSlug, setAutoSlug] = useState<string>("");
+  const [savedSlug, setSavedSlug] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -501,7 +502,7 @@ function ProductSlugField({ productId, productName, toast }: { productId?: strin
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
       .then((r) => (r.ok ? r.json() : null))
-      .then((data) => { if (mounted && data) setCustomSlug(data.slug || ""); })
+      .then((data) => { if (mounted && data) { setCustomSlug(data.slug || ""); setSavedSlug(data.slug || ""); } })
       .catch(() => {})
       .finally(() => { if (mounted) setLoading(false); });
     return () => { mounted = false; };
@@ -522,7 +523,8 @@ function ProductSlugField({ productId, productName, toast }: { productId?: strin
       });
       const data = await resp.json();
       if (!resp.ok || data.error) throw new Error(data.error || "Failed to save slug");
-      toast(`Custom URL saved! Link: /product/${data.slug}`, "success");
+      setSavedSlug(data.slug); // show clickable link after save
+      toast(`Custom URL saved! Wait 5-10 seconds, then test: /product/${data.slug}`, "success");
     } catch (e: any) {
       toast(e.message || "Failed to save slug", "error");
     } finally {
@@ -543,6 +545,7 @@ function ProductSlugField({ productId, productName, toast }: { productId?: strin
       const data = await resp.json();
       if (!resp.ok || data.error) throw new Error(data.error || "Failed to reset slug");
       setCustomSlug("");
+      setSavedSlug("");
       toast("Custom slug removed. Using auto-generated URL.", "success");
     } catch (e: any) {
       toast(e.message || "Failed to reset slug", "error");
@@ -584,13 +587,27 @@ function ProductSlugField({ productId, productName, toast }: { productId?: strin
           </button>
         )}
       </div>
-      <p className="text-[10px] text-slate-400 mt-0.5">
+      <div className="flex flex-wrap items-center gap-2 mt-0.5">
         {productId ? (
-          <>Link: <code className="bg-slate-50 px-1 rounded text-teal-700">/product/{previewSlug}</code></>
+          <>
+            <span className="text-[10px] text-slate-400">
+              Link: <code className="bg-slate-50 px-1 rounded text-teal-700">/product/{previewSlug}</code>
+            </span>
+            {savedSlug && (
+              <a
+                href={`/product/${savedSlug}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[10px] text-teal-600 hover:text-teal-800 underline font-medium"
+              >
+                Test URL ↗
+              </a>
+            )}
+          </>
         ) : (
-          <span className="text-amber-600">Save product first to set custom URL</span>
+          <span className="text-[10px] text-amber-600">Save product first to set custom URL</span>
         )}
-      </p>
+      </div>
     </div>
   );
 }
