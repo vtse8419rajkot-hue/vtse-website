@@ -223,12 +223,6 @@ export default function Footer({
                   </Link>
                 </li>
               ))}
-              <li className="pt-2 border-t border-slate-700 mt-2">
-                <Link href="/privacy-policy/" className="text-slate-500 hover:text-teal-300 transition-colors text-xs">Privacy Policy</Link>
-              </li>
-              <li><Link href="/terms/" className="text-slate-500 hover:text-teal-300 transition-colors text-xs">Terms &amp; Conditions</Link></li>
-              <li><Link href="/refund-policy/" className="text-slate-500 hover:text-teal-300 transition-colors text-xs">Refund Policy</Link></li>
-              <li><Link href="/shipping-policy/" className="text-slate-500 hover:text-teal-300 transition-colors text-xs">Shipping Policy</Link></li>
             </ul>
           </div>
 

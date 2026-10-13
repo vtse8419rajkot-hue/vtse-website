@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard, Package, FolderTree, FileText, Award, Newspaper,
-  Users, Star, HelpCircle, Phone, Share2, LogOut, Plus, Trash2, Edit, Save, X, Loader2, RefreshCw, Check, Shield, Sparkles, Search, Cpu, Calendar, ClipboardPaste, Mail, Copy
+  Users, Star, HelpCircle, Phone, Share2, LogOut, Plus, Trash2, Edit, Save, X, Loader2, RefreshCw, Check, Shield, Sparkles, Search, Cpu, Calendar, ClipboardPaste, Mail, Copy, Image as ImageIcon, RotateCcw, Upload
 } from "lucide-react";
 import {
   adminFetch, adminPost, adminPut, adminDelete,
@@ -27,7 +27,7 @@ import ImageUploader from "./ImageUploader";
 // ═══════════════════════════════════════════════════════════════
 
 type TabId =
-  | "dashboard" | "products" | "categories" | "content"
+  | "dashboard" | "products" | "categories" | "content" | "images"
   | "certificates" | "blog" | "clients" | "reviews"
   | "faq" | "footer" | "social" | "totp" | "subscribers" | "quotes";
 
@@ -87,6 +87,7 @@ const TABS: { id: TabId; label: string; icon: any }[] = [
   { id: "products", label: "Products", icon: Package },
   { id: "categories", label: "Categories", icon: FolderTree },
   { id: "content", label: "Content", icon: FileText },
+  { id: "images", label: "Images", icon: ImageIcon },
   { id: "certificates", label: "Certificates", icon: Award },
   { id: "blog", label: "Blog", icon: Newspaper },
   { id: "clients", label: "Clients", icon: Users },
@@ -2657,6 +2658,181 @@ function TOTPTab({ toast }: { toast: ToastFn }) {
   );
 }
 
+// ═══════════════════════════════════════════════════════════════
+// Images Tab — manage hero, category, about section images
+// Upload custom image OR reset to default
+// ═══════════════════════════════════════════════════════════════
+
+const SITE_IMAGES = [
+  { key: "hero", label: "Hero / Landing Page", description: "Main background image on homepage hero section", defaultPath: "/images/hero-bg.jpg" },
+  { key: "about", label: "About VTSE Section", description: "Factory image shown in the About section on homepage", defaultPath: "/images/about-factory.jpg" },
+  { key: "category-cat-commercial-kitchen", label: "Category: Commercial Kitchen", description: "Image for the Commercial Kitchen Equipments category card", defaultPath: "/images/cat-commercial.jpg" },
+  { key: "category-cat-food-processing", label: "Category: Food Processing", description: "Image for the Food Processing Machinery category card", defaultPath: "/images/cat-food-processing.jpg" },
+] as const;
+
+function ImagesTab({ toast }: { toast: ToastFn }) {
+  const [status, setStatus] = useState<Record<string, { hasCustom: boolean; default: string }>>({});
+  const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState<string | null>(null);
+  const [resetting, setResetting] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let mounted = true;
+    setLoading(true);
+    fetch("/api/admin/images")
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("Failed to load image status"))))
+      .then((data) => { if (mounted) setStatus(data); })
+      .catch(() => { if (mounted) setStatus({}); })
+      .finally(() => { if (mounted) setLoading(false); });
+    return () => { mounted = false; };
+  }, [reloadKey]);
+
+  const handleUpload = async (key: string, file: File) => {
+    if (!file.type.startsWith("image/")) {
+      toast("Please select an image file (JPG, PNG, WebP)", "error");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toast("Image too large. Max 2MB. Please compress it first.", "error");
+      return;
+    }
+    setUploading(key);
+    try {
+      // Convert file to base64 data URI
+      const reader = new FileReader();
+      const dataUri = await new Promise<string>((resolve, reject) => {
+        reader.onload = () => resolve(reader.result as string);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      const resp = await fetch(`/api/admin/upload/${key}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image: dataUri }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || data.error) throw new Error(data.error || "Upload failed");
+      toast(`${SITE_IMAGES.find((s) => s.key === key)?.label} image updated! Changes are live.`, "success");
+      setReloadKey((k) => k + 1);
+    } catch (e: any) {
+      toast(e.message || "Upload failed", "error");
+    } finally {
+      setUploading(null);
+    }
+  };
+
+  const handleReset = async (key: string) => {
+    if (!confirm(`Reset this image to default? The custom image will be removed.`)) return;
+    setResetting(key);
+    try {
+      const resp = await fetch(`/api/admin/reset/${key}`, { method: "DELETE" });
+      const data = await resp.json();
+      if (!resp.ok || data.error) throw new Error(data.error || "Reset failed");
+      toast(`${SITE_IMAGES.find((s) => s.key === key)?.label} reset to default.`, "success");
+      setReloadKey((k) => k + 1);
+    } catch (e: any) {
+      toast(e.message || "Reset failed", "error");
+    } finally {
+      setResetting(null);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="w-8 h-8 text-teal-600 animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-teal-50 border border-teal-200 rounded-lg p-4">
+        <h3 className="font-semibold text-teal-900 text-sm mb-1 flex items-center gap-2">
+          <ImageIcon className="w-4 h-4" /> Site Images Management
+        </h3>
+        <p className="text-teal-700 text-xs">
+          Upload custom images for the homepage hero, category cards, and About section.
+          Changes are live instantly. If you don&apos;t like a change, click &quot;Reset to Default&quot;
+          to restore the original image.
+        </p>
+      </div>
+
+      <div className="grid gap-5">
+        {SITE_IMAGES.map((img) => {
+          const s = status[img.key] || { hasCustom: false, default: img.defaultPath };
+          const imageUrl = `/api/site-image/${img.key}?t=${reloadKey}`;
+          return (
+            <div key={img.key} className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+              <div className="grid md:grid-cols-[300px_1fr] gap-0">
+                {/* Image preview */}
+                <div className="relative bg-slate-100 aspect-video md:aspect-auto md:h-48">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={imageUrl}
+                    alt={img.label}
+                    className="w-full h-full object-cover"
+                  />
+                  {s.hasCustom && (
+                    <span className="absolute top-2 right-2 bg-teal-600 text-white text-[10px] font-semibold px-2 py-1 rounded-full shadow">
+                      Custom
+                    </span>
+                  )}
+                </div>
+                {/* Info + actions */}
+                <div className="p-4 flex flex-col">
+                  <h4 className="font-semibold text-slate-900 text-sm">{img.label}</h4>
+                  <p className="text-slate-500 text-xs mt-1 mb-3 flex-1">{img.description}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <label className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
+                      uploading === img.key ? "bg-slate-300 text-slate-500" : "bg-teal-600 text-white hover:bg-teal-700"
+                    }`}>
+                      {uploading === img.key ? (
+                        <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Uploading...</>
+                      ) : (
+                        <><Upload className="w-3.5 h-3.5" /> Upload New</>
+                      )}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="hidden"
+                        disabled={uploading === img.key}
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) handleUpload(img.key, f);
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
+                    {s.hasCustom && (
+                      <button
+                        onClick={() => handleReset(img.key)}
+                        disabled={resetting === img.key}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-slate-300 text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50"
+                      >
+                        {resetting === img.key ? (
+                          <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Resetting...</>
+                        ) : (
+                          <><RotateCcw className="w-3.5 h-3.5" /> Reset to Default</>
+                        )}
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-[10px] text-slate-400 mt-2">
+                    Default: <code className="bg-slate-50 px-1 rounded">{img.defaultPath}</code>
+                    {s.hasCustom ? " · Custom image is active" : " · Using default"}
+                  </p>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export default function AdminDashboard() {
   const [tab, setTab] = useState<TabId>("dashboard");
   const { toast, node: toastNode } = useToast();
@@ -2750,6 +2926,7 @@ export default function AdminDashboard() {
           {tab === "products" && <ProductsTab toast={toast} />}
           {tab === "categories" && <CategoriesTab toast={toast} />}
           {tab === "content" && <ContentTab toast={toast} />}
+          {tab === "images" && <ImagesTab toast={toast} />}
           {tab === "reviews" && <ReviewsTab toast={toast} />}
           {tab === "certificates" && (
             <GenericListTab {...GENERIC_TABS.certificates} toast={toast} />

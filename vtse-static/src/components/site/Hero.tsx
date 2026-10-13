@@ -1,10 +1,24 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowRight, MessageCircle, ShieldCheck, Factory, Wrench } from "lucide-react";
 import { VTSE } from "@/lib/constants";
 
 export default function Hero({ content = {} as any }: { content?: any }) {
+  // Fetch custom hero image from API (falls back to default /images/hero-bg.jpg via 302 redirect)
+  const [heroImage, setHeroImage] = useState<string>("/images/hero-bg.jpg");
+  useEffect(() => {
+    fetch("/api/site-image/hero", { redirect: "follow" })
+      .then((r) => {
+        if (r.ok && (r.headers.get("content-type") || "").includes("image")) {
+          // r.url is the final URL (either /api/site-image/hero for custom, or /images/hero-bg.jpg for default)
+          setHeroImage(r.url);
+        }
+      })
+      .catch(() => setHeroImage("/images/hero-bg.jpg"));
+  }, []);
+
   const STATS = [
     { value: content.stat1Value || "25+", label: content.stat1Label || "Years Experience" },
     { value: content.stat2Value || "500+", label: content.stat2Label || "Machines Installed" },
@@ -17,7 +31,7 @@ export default function Hero({ content = {} as any }: { content?: any }) {
       <div className="absolute inset-0 z-0">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/images/hero-bg.jpg"
+          src={heroImage}
           alt="VTSE manufacturing facility"
           className="w-full h-full object-cover"
         />

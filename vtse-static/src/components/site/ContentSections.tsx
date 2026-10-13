@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 
 import { motion } from "framer-motion";
@@ -181,6 +182,18 @@ export function CertificatesSection({ certificates, content = {} as any }: { cer
 }
 
 export function AboutSection({ content = {} as any }) {
+  // Fetch custom about image from API (falls back to default /images/about-factory.jpg via 302 redirect)
+  const [aboutImage, setAboutImage] = useState<string>("/images/about-factory.jpg");
+  useEffect(() => {
+    fetch("/api/site-image/about", { redirect: "follow" })
+      .then((r) => {
+        if (r.ok && (r.headers.get("content-type") || "").includes("image")) {
+          setAboutImage(r.url);
+        }
+      })
+      .catch(() => setAboutImage("/images/about-factory.jpg"));
+  }, []);
+
   const ABOUT_STATS = [
     { value: content.aboutStat1Value || "25+", label: content.aboutStat1Label || "Years of Excellence" },
     { value: content.aboutStat2Value || "500+", label: content.aboutStat2Label || "Machines Installed" },
@@ -200,7 +213,7 @@ export function AboutSection({ content = {} as any }) {
           >
             <div className="relative aspect-[4/3] rounded-3xl overflow-hidden shadow-2xl">
               <img
-                src="/images/about-factory.jpg"
+                src={aboutImage}
                 alt="VTSE Manufacturing Facility"
                 className="w-full h-full object-cover"
               />
