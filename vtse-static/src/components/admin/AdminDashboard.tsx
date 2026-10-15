@@ -1492,6 +1492,7 @@ function CategoryEditor({
 }) {
   const isNew = !category.id;
   const [form, setForm] = useState<Category>({
+    id: category.id,  // CRITICAL: must be in form state so PUT payload includes the ID
     name: category.name ?? "",
     description: category.description ?? "",
     icon: category.icon ?? "",
