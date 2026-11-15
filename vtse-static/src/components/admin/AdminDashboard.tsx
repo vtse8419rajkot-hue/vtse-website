@@ -437,7 +437,20 @@ function ProductsTab({ toast }: { toast: ToastFn }) {
                   </td>
                   <td className="p-3 text-right whitespace-nowrap">
                     <button
-                      onClick={() => setEditing(p)}
+                      onClick={async () => {
+                        // Fetch FULL product details (fullDesc, techSpecs, keyFeatures, faqs, seoHashtags, relatedIds).
+                        // The admin list endpoint only returns lightweight fields to stay under Cloudflare Worker's
+                        // response size limit. If we pass the list item directly, empty fields overwrite existing
+                        // data on save → fullDesc/techSpecs/keyFeatures get DELETED!
+                        try {
+                          const full = await adminFetch<Product>(`/api/products/${p.id}`);
+                          setEditing(full);
+                        } catch (e: any) {
+                          // Fallback to list item if full fetch fails
+                          setEditing(p);
+                          toast("Could not load full product details — some fields may be empty", "error");
+                        }
+                      }}
                       className="p-2 rounded-lg text-[#0d6b6b] hover:bg-[#0d6b6b]/10"
                       aria-label="Edit"
                     >
