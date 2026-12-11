@@ -66,11 +66,6 @@ export default function ProductCard({ p, index = 0 }: { p: ProductCardData; inde
             {p.badge}
           </span>
         )}
-        {p.homepageOrder && p.homepageOrder > 0 && (
-          <span className="absolute top-3 left-1/2 -translate-x-1/2 flex items-center justify-center w-9 h-9 rounded-full bg-gradient-to-br from-[#0d6b6b] to-[#0F2B23] text-white text-sm font-bold shadow-lg ring-2 ring-white z-10">
-            {p.homepageOrder}
-          </span>
-        )}
         {p.stockStatus === "In Stock" && (
           <span className="absolute top-3 right-3 flex items-center gap-1 px-2 py-1 rounded-full bg-green-600/90 text-white text-[10px] font-medium backdrop-blur">
             <CheckCircle2 size={10} /> In Stock
