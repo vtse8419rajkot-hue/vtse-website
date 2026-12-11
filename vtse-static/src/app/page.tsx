@@ -110,6 +110,7 @@ export default function Home() {
       images: Array.isArray(p.images) ? p.images : [],
       imageUrl: p.imageUrl || "",
       seoHashtags: Array.isArray(p.seoHashtags) ? p.seoHashtags : [],
+      homepageOrder: p.homepageOrder || 0,
       subcategoryName: sub?.name,
     };
   });

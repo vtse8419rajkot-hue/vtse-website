@@ -391,7 +391,7 @@ app.get('/api/products', async (c) => {
 app.get('/api/products/list', async (c) => {
   try {
     const { results } = await c.env.DB.prepare(
-      'SELECT id, name, model, shortDesc, mainCategoryId, subcategoryId, subSubCategoryId, additionalCategories, capacity, power, warranty, stockStatus, badge, featured, active, viewCount, rating, youtubeUrl, videoUrl, relatedFrom FROM Product WHERE active = 1 ORDER BY featured DESC, name ASC'
+      'SELECT id, name, model, shortDesc, mainCategoryId, subcategoryId, subSubCategoryId, additionalCategories, capacity, power, warranty, stockStatus, badge, featured, active, viewCount, rating, youtubeUrl, videoUrl, relatedFrom, homepageOrder FROM Product WHERE active = 1 ORDER BY homepageOrder ASC, featured DESC, name ASC'
     ).all();
     return c.json(results.map((row: any) => ({
       id: row.id,
@@ -415,6 +415,7 @@ app.get('/api/products/list', async (c) => {
       rating: row.rating || 4.5,
       youtubeUrl: row.youtubeUrl || '',
       videoUrl: row.videoUrl || '',
+      homepageOrder: row.homepageOrder || 0,
       relatedIds: row.relatedFrom
         ? String(row.relatedFrom).split(',').map((s: string) => s.trim()).filter(Boolean)
         : [],
@@ -1403,6 +1404,52 @@ function deserializeRow(tableName: string, row: any): any {
   }
   return r;
 }
+
+// Migration endpoint — adds homepageOrder column to Product table
+app.get('/api/admin/migrate-homepage-order', adminAuth, async (c) => {
+  try {
+    // Check if column already exists
+    const info = await c.env.DB.prepare('PRAGMA table_info(Product)').all();
+    const hasCol = info.results?.some((r: any) => r.name === 'homepageOrder');
+    if (!hasCol) {
+      await c.env.DB.prepare('ALTER TABLE Product ADD COLUMN homepageOrder INTEGER DEFAULT 0').run();
+      return c.json({ ok: true, message: 'homepageOrder column added successfully' });
+    }
+    return c.json({ ok: true, message: 'homepageOrder column already exists' });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// Batch update homepage order — accepts {orders: {productId: orderNumber, ...}}
+app.post('/api/admin/homepage-order', adminAuth, async (c) => {
+  try {
+    const body = await c.req.json();
+    const orders = body.orders || {};
+    // Reset all to 0 first
+    await c.env.DB.prepare('UPDATE Product SET homepageOrder = 0').run();
+    // Set each product's order
+    for (const [productId, order] of Object.entries(orders)) {
+      await c.env.DB.prepare('UPDATE Product SET homepageOrder = ? WHERE id = ?')
+        .bind(order as number, productId).run();
+    }
+    return c.json({ ok: true, updated: Object.keys(orders).length });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// Get homepage order mapping
+app.get('/api/admin/homepage-order', adminAuth, async (c) => {
+  try {
+    const { results } = await c.env.DB.prepare(
+      'SELECT id, name, model, homepageOrder FROM Product WHERE homepageOrder > 0 ORDER BY homepageOrder ASC'
+    ).all();
+    return c.json(results || []);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
 
 app.get('/api/admin/stats', adminAuth, async (c) => {
   try {

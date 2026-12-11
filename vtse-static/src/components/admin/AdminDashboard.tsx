@@ -15,22 +15,23 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard, Package, FolderTree, FileText, Award, Newspaper,
-  Users, Star, HelpCircle, Phone, Share2, LogOut, Plus, Trash2, Edit, Save, X, Loader2, RefreshCw, Check, Shield, Sparkles, Search, Cpu, Calendar, ClipboardPaste, Mail, Copy, Image as ImageIcon, Images, RotateCcw, Upload, Download, Eye, QrCode
+  Users, Star, HelpCircle, Phone, Share2, LogOut, Plus, Trash2, Edit, Save, X, Loader2, RefreshCw, Check, Shield, Sparkles, Search, Cpu, Calendar, ClipboardPaste, Mail, Copy, Image as ImageIcon, Images, RotateCcw, Upload, Download, Eye, QrCode, Home
 } from "lucide-react";
 import {
   adminFetch, adminPost, adminPut, adminDelete,
 } from "@/lib/admin-api";
 import ImageUploader from "./ImageUploader";
 import QRCodeTab from "./QRCodeTab";
+import HomepageProductsTab from "./HomepageProductsTab";
 
 // ═══════════════════════════════════════════════════════════════
 // Types
 // ═══════════════════════════════════════════════════════════════
 
 type TabId =
-  | "dashboard" | "products" | "categories" | "content" | "images" | "gallery"
+  | "dashboard" | "products" | "qr" | "homepage" | "categories" | "content" | "images" | "gallery"
   | "certificates" | "blog" | "clients" | "reviews"
-  | "faq" | "footer" | "social" | "totp" | "subscribers" | "quotes" | "qr";
+  | "faq" | "footer" | "social" | "totp" | "subscribers" | "quotes";
 
 interface Category {
   id?: string;
@@ -87,6 +88,7 @@ const TABS: { id: TabId; label: string; icon: any }[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "products", label: "Products", icon: Package },
   { id: "qr", label: "QR Codes", icon: QrCode },
+  { id: "homepage", label: "Homepage Products", icon: Home },
   { id: "categories", label: "Categories", icon: FolderTree },
   { id: "content", label: "Content", icon: FileText },
   { id: "images", label: "Images", icon: ImageIcon },
@@ -3419,6 +3421,7 @@ export default function AdminDashboard() {
           {tab === "dashboard" && <DashboardTab toast={toast} />}
           {tab === "products" && <ProductsTab toast={toast} />}
           {tab === "qr" && <QRCodeTab toast={toast} />}
+          {tab === "homepage" && <HomepageProductsTab toast={toast} />}
           {tab === "categories" && <CategoriesTab toast={toast} />}
           {tab === "content" && <ContentTab toast={toast} />}
           {tab === "images" && <ImagesTab toast={toast} />}

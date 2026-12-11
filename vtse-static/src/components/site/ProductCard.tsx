@@ -23,6 +23,7 @@ export interface ProductCardData {
   images?: string[];
   imageUrl?: string;
   seoHashtags?: string[];
+  homepageOrder?: number;
   [k: string]: any;
 }
 
@@ -63,6 +64,11 @@ export default function ProductCard({ p, index = 0 }: { p: ProductCardData; inde
         {p.badge && p.badge !== "None" && (
           <span className={`absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide shadow-md ${getBadgeClass(p.badge)}`}>
             {p.badge}
+          </span>
+        )}
+        {p.homepageOrder && p.homepageOrder > 0 && (
+          <span className="absolute top-3 left-1/2 -translate-x-1/2 flex items-center justify-center w-9 h-9 rounded-full bg-gradient-to-br from-[#0d6b6b] to-[#0F2B23] text-white text-sm font-bold shadow-lg ring-2 ring-white z-10">
+            {p.homepageOrder}
           </span>
         )}
         {p.stockStatus === "In Stock" && (
