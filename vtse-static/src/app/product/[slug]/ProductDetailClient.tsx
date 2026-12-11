@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 
-import { ArrowRight, ShoppingCart, MessageCircle, Phone, CheckCircle2, Loader2 } from "lucide-react";
+import { ArrowRight, ShoppingCart, MessageCircle, Phone, CheckCircle2, Loader2, QrCode, X, Download, Printer, Copy, Check, ExternalLink } from "lucide-react";
+import { QRCodeCanvas } from "qrcode.react";
 import ProductGallery from "@/components/product/ProductGallery";
 import { PlaceholderImage, Stars } from "@/components/site/helpers";
 import { fetchAPI, postAPI, createSlug, toYouTubeEmbed, getProductImageUrl } from "@/lib/api";
@@ -25,6 +26,7 @@ export default function ProductDetailClient() {
   const [submitted, setSubmitted] = useState(false);
   const [showFullDesc, setShowFullDesc] = useState(false);
   const [showAllTags, setShowAllTags] = useState(false);
+  const [showQR, setShowQR] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -278,6 +280,13 @@ export default function ProductDetailClient() {
             >
               <Phone size={18} /> Call Now
             </a>
+            <button
+              onClick={() => setShowQR(true)}
+              className="inline-flex items-center justify-center gap-2 bg-white border-2 border-slate-300 text-slate-700 font-semibold px-5 py-3.5 rounded-xl hover:border-teal-500 hover:text-teal-700 transition-colors"
+              title="Generate QR Code for this product"
+            >
+              <QrCode size={18} /> QR Code
+            </button>
           </div>
 
           {techSpecs.length > 0 && (
@@ -482,7 +491,219 @@ export default function ProductDetailClient() {
           }}
         />
       )}
+
+      {/* ─── QR Code Modal ─── */}
+      {showQR && (
+        <ProductQRModal
+          productName={product.name}
+          productModel={product.model}
+          productId={product.id}
+          onClose={() => setShowQR(false)}
+        />
+      )}
     </main>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Product QR Modal — generate / download / print QR for THIS product
+// ═══════════════════════════════════════════════════════════════
+
+function ProductQRModal({
+  productName,
+  productModel,
+  productId,
+  onClose,
+}: {
+  productName: string;
+  productModel: string;
+  productId: string;
+  onClose: () => void;
+}) {
+  const qrRef = useRef<HTMLDivElement>(null);
+  const [copied, setCopied] = useState(false);
+  const productUrl = `https://www.vke-vidhi.com/product/${productId}`;
+
+  const downloadPNG = () => {
+    const canvas = qrRef.current?.querySelector("canvas") as HTMLCanvasElement | null;
+    if (!canvas) return;
+
+    const size = 1024;
+    const padding = 80;
+    const qrSize = size - padding * 2;
+    const composite = document.createElement("canvas");
+    composite.width = size;
+    composite.height = size + 160;
+    const ctx = composite.getContext("2d");
+    if (!ctx) return;
+
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, composite.width, composite.height);
+
+    ctx.fillStyle = "#0F2B23";
+    ctx.font = "bold 44px Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("Scan for more details", composite.width / 2, 60);
+
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(canvas, padding, 120, qrSize, qrSize);
+
+    ctx.fillStyle = "#0d6b6b";
+    ctx.font = "bold 28px Arial, sans-serif";
+    const name = productName.length > 50 ? productName.substring(0, 47) + "..." : productName;
+    ctx.fillText(name, composite.width / 2, composite.height - 80);
+
+    ctx.fillStyle = "#666666";
+    ctx.font = "20px Arial, sans-serif";
+    ctx.fillText(productModel || "", composite.width / 2, composite.height - 40);
+
+    composite.toBlob((blob) => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `QR-${(productModel || productId).replace(/[^a-zA-Z0-9]/g, "_")}.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, "image/png");
+  };
+
+  const printQR = () => {
+    const canvas = qrRef.current?.querySelector("canvas") as HTMLCanvasElement | null;
+    if (!canvas) return;
+    const dataUrl = canvas.toDataURL("image/png");
+
+    const printWindow = window.open("", "_blank", "width=600,height=800");
+    if (!printWindow) return;
+
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>QR Code — ${productName}</title>
+        <style>
+          * { margin: 0; padding: 0; box-sizing: border-box; }
+          body { font-family: Arial, sans-serif; padding: 40px; text-align: center; }
+          .header { font-size: 28px; font-weight: bold; color: #0F2B23; margin-bottom: 20px; }
+          .qr-container { display: flex; justify-content: center; margin: 20px 0; }
+          .qr-container img { width: 400px; height: 400px; }
+          .product-name { font-size: 18px; font-weight: bold; color: #0d6b6b; margin-top: 20px; }
+          .product-model { font-size: 14px; color: #666; margin-top: 5px; }
+          .url { font-size: 12px; color: #999; margin-top: 15px; word-break: break-all; }
+          .footer { margin-top: 30px; font-size: 11px; color: #999; border-top: 1px solid #eee; padding-top: 15px; }
+        </style>
+      </head>
+      <body>
+        <div class="header">Scan for more details</div>
+        <div class="qr-container"><img src="${dataUrl}" alt="QR Code" /></div>
+        <div class="product-name">${productName}</div>
+        <div class="product-model">Model: ${productModel || "—"}</div>
+        <div class="url">${productUrl}</div>
+        <div class="footer">Vishvakarma Techno Steel Equipments (VTSE) — www.vke-vidhi.com</div>
+        <script>window.onload = function() { window.print(); };</script>
+      </body>
+      </html>
+    `);
+    printWindow.document.close();
+  };
+
+  const copyUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(productUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {}
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white rounded-3xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between p-5 border-b border-slate-100">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-teal-100 flex items-center justify-center">
+              <QrCode className="text-teal-700" size={20} />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">Product QR Code</h2>
+              <p className="text-xs text-slate-500">Lifetime validity · Scan to view</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-2 rounded-lg hover:bg-slate-100 text-slate-500" aria-label="Close">
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* QR Code */}
+        <div className="p-6">
+          <div
+            ref={qrRef}
+            className="flex flex-col items-center bg-gradient-to-br from-slate-50 to-white p-6 rounded-2xl border border-slate-200 mb-4"
+          >
+            <p className="text-lg font-bold text-slate-900 mb-3 text-center">
+              Scan for more details
+            </p>
+            <div className="bg-white p-3 rounded-xl shadow-sm">
+              <QRCodeCanvas
+                value={productUrl}
+                size={240}
+                level="H"
+                marginSize={2}
+                includeMargin={true}
+                fgColor="#0F2B23"
+                bgColor="#ffffff"
+              />
+            </div>
+            <p className="mt-3 text-sm font-semibold text-teal-700 text-center line-clamp-2">
+              {productName}
+            </p>
+            <p className="text-xs text-slate-500 mt-1 font-mono">{productModel}</p>
+          </div>
+
+          {/* URL */}
+          <div className="mb-4 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div className="flex items-center gap-2">
+              <code className="flex-1 text-xs text-slate-600 truncate">{productUrl}</code>
+              <button onClick={copyUrl} className="p-1.5 rounded-lg hover:bg-slate-200 text-slate-600 shrink-0" title="Copy URL">
+                {copied ? <Check size={12} className="text-green-600" /> : <Copy size={12} />}
+              </button>
+              <a href={productUrl} target="_blank" rel="noopener noreferrer" className="p-1.5 rounded-lg hover:bg-slate-200 text-slate-600 shrink-0" title="Open">
+                <ExternalLink size={12} />
+              </a>
+            </div>
+          </div>
+
+          {/* Actions */}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={downloadPNG}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700 transition-colors"
+            >
+              <Download size={14} /> Download PNG
+            </button>
+            <button
+              onClick={printQR}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-white border-2 border-teal-600 text-teal-700 text-xs font-semibold hover:bg-teal-50 transition-colors"
+            >
+              <Printer size={14} /> Print
+            </button>
+          </div>
+
+          <p className="mt-3 text-[11px] text-slate-400 text-center">
+            QR encodes the product URL — valid for lifetime. Page loads fast from Cloudflare CDN.
+          </p>
+        </div>
+      </div>
+    </div>
   );
 }
 

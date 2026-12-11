@@ -15,21 +15,22 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard, Package, FolderTree, FileText, Award, Newspaper,
-  Users, Star, HelpCircle, Phone, Share2, LogOut, Plus, Trash2, Edit, Save, X, Loader2, RefreshCw, Check, Shield, Sparkles, Search, Cpu, Calendar, ClipboardPaste, Mail, Copy, Image as ImageIcon, RotateCcw, Upload
+  Users, Star, HelpCircle, Phone, Share2, LogOut, Plus, Trash2, Edit, Save, X, Loader2, RefreshCw, Check, Shield, Sparkles, Search, Cpu, Calendar, ClipboardPaste, Mail, Copy, Image as ImageIcon, Images, RotateCcw, Upload, Download, Eye, QrCode
 } from "lucide-react";
 import {
   adminFetch, adminPost, adminPut, adminDelete,
 } from "@/lib/admin-api";
 import ImageUploader from "./ImageUploader";
+import QRCodeTab from "./QRCodeTab";
 
 // ═══════════════════════════════════════════════════════════════
 // Types
 // ═══════════════════════════════════════════════════════════════
 
 type TabId =
-  | "dashboard" | "products" | "categories" | "content" | "images"
+  | "dashboard" | "products" | "categories" | "content" | "images" | "gallery"
   | "certificates" | "blog" | "clients" | "reviews"
-  | "faq" | "footer" | "social" | "totp" | "subscribers" | "quotes";
+  | "faq" | "footer" | "social" | "totp" | "subscribers" | "quotes" | "qr";
 
 interface Category {
   id?: string;
@@ -85,9 +86,11 @@ interface ToastFn {
 const TABS: { id: TabId; label: string; icon: any }[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "products", label: "Products", icon: Package },
+  { id: "qr", label: "QR Codes", icon: QrCode },
   { id: "categories", label: "Categories", icon: FolderTree },
   { id: "content", label: "Content", icon: FileText },
   { id: "images", label: "Images", icon: ImageIcon },
+  { id: "gallery", label: "Gallery", icon: Images },
   { id: "certificates", label: "Certificates", icon: Award },
   { id: "blog", label: "Blog", icon: Newspaper },
   { id: "clients", label: "Clients", icon: Users },
@@ -1117,6 +1120,20 @@ function ProductEditor({
               onChange={(imgs) => setForm({...form, images: imgs})}
               label="Product Images (Upload from device or paste URL)"
               maxImages={15}
+            />
+            {/* Gallery Picker — pick images from existing products instead of uploading from device */}
+            <GalleryPicker
+              currentImages={Array.isArray(form.images) ? form.images : []}
+              onPick={(imgUrl) => {
+                const imgs = Array.isArray(form.images) ? [...form.images] : [];
+                if (!imgs.includes(imgUrl)) {
+                  imgs.push(imgUrl);
+                  setForm({ ...form, images: imgs });
+                  toast("Image added from gallery!", "success");
+                } else {
+                  toast("This image is already added", "error");
+                }
+              }}
             />
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
               <Field label="YouTube URL (Video 1)"><Input value={form.youtubeUrl || ""} onChange={e => set("youtubeUrl", e.target.value)} placeholder="https://youtube.com/watch?v=..." /></Field>
@@ -3003,6 +3020,313 @@ function ImagesTab({ toast }: { toast: ToastFn }) {
   );
 }
 
+// ═══════════════════════════════════════════════════════════════
+// Gallery Picker — modal that lets admin pick an image from existing products
+// instead of uploading from device. Shows a searchable grid of ALL product images.
+// ═══════════════════════════════════════════════════════════════
+
+function GalleryPicker({ currentImages, onPick }: { currentImages: string[]; onPick: (url: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [products, setProducts] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    if (!open || products.length > 0) return;
+    setLoading(true);
+    fetch("https://vtse-api.vtse-rjt.workers.dev/api/products/list")
+      .then((r) => r.ok ? r.json() : [])
+      .then((data) => { setProducts(data); setLoading(false); })
+      .catch(() => { setProducts([]); setLoading(false); });
+  }, [open, products.length]);
+
+  const getImageUrl = (p: any) => {
+    if (p.imageUrl) return `https://vtse-api.vtse-rjt.workers.dev${p.imageUrl}`;
+    if (Array.isArray(p.images) && p.images.length > 0 && p.images[0]) {
+      const img = p.images[0];
+      if (typeof img === "string") {
+        if (img.startsWith("http")) return img;
+        if (img.startsWith("data:")) return img;
+        return `https://vtse-api.vtse-rjt.workers.dev${img}`;
+      }
+    }
+    return `https://vtse-api.vtse-rjt.workers.dev/api/products/${p.id}/image`;
+  };
+
+  const filtered = products.filter((p) => {
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    return (p.name || "").toLowerCase().includes(q) || (p.model || "").toLowerCase().includes(q);
+  });
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="mt-2 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-purple-600 text-white text-xs font-semibold hover:bg-purple-700 transition-colors"
+      >
+        <Images size={14} /> Upload from Gallery
+      </button>
+
+      {open && (
+        <div className="fixed inset-0 z-[100] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+            {/* Header */}
+            <div className="flex items-center justify-between p-4 border-b border-slate-200">
+              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                <Images className="w-4 h-4 text-purple-600" /> Pick Image from Gallery
+              </h3>
+              <button onClick={() => setOpen(false)} className="p-1.5 rounded-lg hover:bg-slate-100">
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Search */}
+            <div className="p-3 border-b border-slate-100">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search product name or model..."
+                  className="w-full pl-9 pr-4 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/30"
+                />
+              </div>
+            </div>
+
+            {/* Image Grid */}
+            <div className="flex-1 overflow-y-auto p-3">
+              {loading ? (
+                <div className="flex items-center justify-center py-12">
+                  <Loader2 className="w-6 h-6 text-purple-600 animate-spin" />
+                </div>
+              ) : filtered.length === 0 ? (
+                <div className="text-center py-12 text-slate-400 text-sm">No images found.</div>
+              ) : (
+                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2">
+                  {filtered.map((p) => {
+                    const imgUrl = getImageUrl(p);
+                    const isAlreadyAdded = currentImages.includes(imgUrl);
+                    return (
+                      <div
+                        key={p.id}
+                        onClick={() => { if (!isAlreadyAdded) { onPick(imgUrl); } }}
+                        className={`group relative aspect-square rounded-lg overflow-hidden border-2 cursor-pointer transition-all ${
+                          isAlreadyAdded ? "border-green-500 opacity-60 cursor-not-allowed" : "border-transparent hover:border-purple-500"
+                        }`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={imgUrl} alt={p.name} className="w-full h-full object-cover" loading="lazy" />
+                        {/* Overlay with product name */}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-1.5">
+                          <p className="text-white text-[8px] font-medium truncate">{p.name}</p>
+                        </div>
+                        {/* Already added badge */}
+                        {isAlreadyAdded && (
+                          <div className="absolute top-1 right-1 bg-green-500 text-white text-[8px] font-bold px-1.5 py-0.5 rounded-full">
+                            Added
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="p-3 border-t border-slate-200 flex items-center justify-between">
+              <p className="text-[11px] text-slate-500">Click any image to add it to this product. Already added images are marked green.</p>
+              <button onClick={() => setOpen(false)} className="px-4 py-1.5 rounded-lg bg-slate-700 text-white text-xs font-medium hover:bg-slate-800">
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Gallery Tab — shows ALL product images in a grid.
+// Admin can browse, search, download, and copy image URLs.
+// When editing a product, images can be picked from this gallery.
+// ═══════════════════════════════════════════════════════════════
+
+function GalleryTab({ toast }: { toast: ToastFn }) {
+  const [products, setProducts] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [selectedImage, setSelectedImage] = useState<{ url: string; productName: string; productId: string } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    // Fetch all products — each has imageUrl field pointing to /api/products/:id/image
+    fetch("https://vtse-api.vtse-rjt.workers.dev/api/products/list")
+      .then((r) => r.ok ? r.json() : [])
+      .then((data) => { if (!cancelled) { setProducts(data); setLoading(false); } })
+      .catch(() => { if (!cancelled) { setProducts([]); setLoading(false); } });
+    return () => { cancelled = true; };
+  }, []);
+
+  // Filter products by search
+  const filtered = products.filter((p) => {
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    return (p.name || "").toLowerCase().includes(q) || (p.model || "").toLowerCase().includes(q);
+  });
+
+  // Build full image URL from product
+  const getImageUrl = (p: any) => {
+    if (p.imageUrl) return `https://vtse-api.vtse-rjt.workers.dev${p.imageUrl}`;
+    if (Array.isArray(p.images) && p.images.length > 0 && p.images[0]) {
+      const img = p.images[0];
+      if (typeof img === "string") {
+        if (img.startsWith("http")) return img;
+        if (img.startsWith("data:")) return img;
+        return `https://vtse-api.vtse-rjt.workers.dev${img}`;
+      }
+    }
+    return `https://vtse-api.vtse-rjt.workers.dev/api/products/${p.id}/image`;
+  };
+
+  const handleCopyUrl = (url: string) => {
+    navigator.clipboard?.writeText(url).then(() => toast("Image URL copied!", "success")).catch(() => toast("Copy failed", "error"));
+  };
+
+  const handleDownload = async (url: string, name: string) => {
+    try {
+      const resp = await fetch(url);
+      const blob = await resp.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objUrl;
+      a.download = `${name.replace(/[^a-z0-9]/gi, "_").toLowerCase()}.jpg`;
+      a.click();
+      URL.revokeObjectURL(objUrl);
+      toast("Image downloaded", "success");
+    } catch {
+      toast("Download failed", "error");
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="w-8 h-8 text-teal-600 animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Header + Search */}
+      <div className="bg-teal-50 border border-teal-200 rounded-lg p-4">
+        <h3 className="font-semibold text-teal-900 text-sm mb-1 flex items-center gap-2">
+          <Images className="w-4 h-4" /> Product Image Gallery
+        </h3>
+        <p className="text-teal-700 text-xs mb-3">
+          All product images in one place. Click to enlarge, copy URL, or download. {filtered.length} images shown.
+        </p>
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by product name or model..."
+            className="w-full pl-9 pr-4 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+          />
+        </div>
+      </div>
+
+      {/* Image Grid */}
+      {filtered.length === 0 ? (
+        <div className="text-center py-12 text-slate-400 text-sm">No products found.</div>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+          {filtered.map((p) => {
+            const imgUrl = getImageUrl(p);
+            return (
+              <div key={p.id} className="group relative bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition-shadow">
+                {/* Image */}
+                <div className="aspect-square bg-slate-100 overflow-hidden cursor-pointer" onClick={() => setSelectedImage({ url: imgUrl, productName: p.name, productId: p.id })}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={imgUrl} alt={p.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy" />
+                </div>
+                {/* Info */}
+                <div className="p-2">
+                  <p className="text-[10px] font-medium text-slate-700 truncate" title={p.name}>{p.name}</p>
+                  <p className="text-[9px] text-slate-400 font-mono">{p.model}</p>
+                </div>
+                {/* Hover actions */}
+                <div className="absolute top-1 right-1 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <button
+                    onClick={(e) => { e.stopPropagation(); handleCopyUrl(imgUrl); }}
+                    className="w-7 h-7 rounded-lg bg-black/60 hover:bg-black/80 text-white flex items-center justify-center"
+                    title="Copy URL"
+                  >
+                    <Copy size={12} />
+                  </button>
+                  <button
+                    onClick={(e) => { e.stopPropagation(); handleDownload(imgUrl, p.name); }}
+                    className="w-7 h-7 rounded-lg bg-black/60 hover:bg-black/80 text-white flex items-center justify-center"
+                    title="Download"
+                  >
+                    <Download size={12} />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Full-screen image preview modal */}
+      {selectedImage && (
+        <div
+          className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setSelectedImage(null)}
+        >
+          <div className="relative max-w-3xl max-h-[90vh] bg-white rounded-2xl overflow-hidden shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <button
+              onClick={() => setSelectedImage(null)}
+              className="absolute top-2 right-2 z-10 w-8 h-8 rounded-full bg-black/50 hover:bg-black/70 text-white flex items-center justify-center"
+            >
+              <X size={16} />
+            </button>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={selectedImage.url} alt={selectedImage.productName} className="max-w-full max-h-[70vh] object-contain" />
+            <div className="p-4 flex items-center justify-between gap-3">
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-slate-800 truncate">{selectedImage.productName}</p>
+                <p className="text-xs text-slate-400 font-mono truncate">{selectedImage.url}</p>
+              </div>
+              <div className="flex gap-2 shrink-0">
+                <button
+                  onClick={() => handleCopyUrl(selectedImage.url)}
+                  className="px-3 py-1.5 rounded-lg bg-teal-600 text-white text-xs font-medium hover:bg-teal-700 flex items-center gap-1.5"
+                >
+                  <Copy size={12} /> Copy URL
+                </button>
+                <button
+                  onClick={() => handleDownload(selectedImage.url, selectedImage.productName)}
+                  className="px-3 py-1.5 rounded-lg bg-slate-700 text-white text-xs font-medium hover:bg-slate-800 flex items-center gap-1.5"
+                >
+                  <Download size={12} /> Download
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function AdminDashboard() {
   const [tab, setTab] = useState<TabId>("dashboard");
   const { toast, node: toastNode } = useToast();
@@ -3094,9 +3418,11 @@ export default function AdminDashboard() {
         <main className="flex-1 p-4 lg:p-6 max-w-[1400px] mx-auto w-full overflow-y-auto" style={{ maxHeight: "calc(100vh - 57px)" }}>
           {tab === "dashboard" && <DashboardTab toast={toast} />}
           {tab === "products" && <ProductsTab toast={toast} />}
+          {tab === "qr" && <QRCodeTab toast={toast} />}
           {tab === "categories" && <CategoriesTab toast={toast} />}
           {tab === "content" && <ContentTab toast={toast} />}
           {tab === "images" && <ImagesTab toast={toast} />}
+          {tab === "gallery" && <GalleryTab toast={toast} />}
           {tab === "reviews" && <ReviewsTab toast={toast} />}
           {tab === "certificates" && (
             <GenericListTab {...GENERIC_TABS.certificates} toast={toast} />

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Search, X, ArrowRight } from "lucide-react";
 import Navbar from "@/components/site/Navbar";
 import Hero from "@/components/site/Hero";
+import ExhibitionBanner from "@/components/site/ExhibitionBanner";
 import {
   TrustBadges, WhyVTSE, SpecsShowcase, CertificatesSection,
   AboutSection, ClientsSection, TestimonialsSection, AICtaSection, BlogPreview,
@@ -134,6 +135,7 @@ export default function Home() {
     <main className="min-h-screen flex flex-col" style={{ background: "var(--background)" }}>
       <Navbar />
       <Hero content={c} />
+      <ExhibitionBanner />
       <TrustBadges content={c} />
       <CategoriesSection categories={mainCategoryData} content={c} />
       <ProductsSection products={productCards} content={c} />

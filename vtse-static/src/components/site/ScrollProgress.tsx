@@ -4,8 +4,10 @@ import { useState, useEffect } from "react";
 
 export default function ScrollProgress() {
   const [progress, setProgress] = useState(0);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
     let ticking = false;
     const updateProgress = () => {
       const scrollTop = window.scrollY;
@@ -29,5 +31,6 @@ export default function ScrollProgress() {
     };
   }, []);
 
+  if (!mounted) return null;
   return <div className="scroll-progress" style={{ width: `${progress}%` }} aria-hidden="true" />;
 }
