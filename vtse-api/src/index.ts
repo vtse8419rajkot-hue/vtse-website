@@ -391,7 +391,7 @@ app.get('/api/products', async (c) => {
 app.get('/api/products/list', async (c) => {
   try {
     const { results } = await c.env.DB.prepare(
-      'SELECT id, name, model, shortDesc, mainCategoryId, subcategoryId, subSubCategoryId, additionalCategories, capacity, power, warranty, stockStatus, badge, featured, active, viewCount, rating, youtubeUrl, videoUrl, relatedFrom, homepageOrder FROM Product WHERE active = 1 ORDER BY homepageOrder ASC, featured DESC, name ASC'
+      'SELECT id, name, model, shortDesc, mainCategoryId, subcategoryId, subSubCategoryId, additionalCategories, capacity, power, warranty, stockStatus, badge, featured, active, viewCount, rating, youtubeUrl, videoUrl, relatedFrom, homepageOrder FROM Product WHERE active = 1 ORDER BY CASE WHEN homepageOrder > 0 THEN 0 ELSE 1 END, homepageOrder ASC, featured DESC, name ASC'
     ).all();
     return c.json(results.map((row: any) => ({
       id: row.id,
