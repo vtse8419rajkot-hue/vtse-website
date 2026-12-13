@@ -15,8 +15,10 @@ export default function ReviewPopup() {
   const [reviewText, setReviewText] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [showGoogleBtn, setShowGoogleBtn] = useState(false);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
     // Show popup after 15 seconds
     const dismissed = sessionStorage.getItem("vtse_review_dismissed");
     if (dismissed) return;
@@ -64,7 +66,7 @@ export default function ReviewPopup() {
     }
   };
 
-  if (!show) return null;
+  if (!mounted || !show) return null;
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">

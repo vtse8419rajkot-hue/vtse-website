@@ -34,30 +34,32 @@ app.use('*', async (c, next) => {
   await next();
 });
 
-// Rate Limiting: 500 req/min (generous — frontend pages make multiple parallel
-// API calls: products list, categories, content, footer-contacts, social-links,
-// product detail, product images, etc.)
-const rlMap = new Map<string, {c:number; t:number}>();
-app.use('*', async (c, next) => {
-  const ip = c.req.header('cf-connecting-ip') || 'x';
-  const now = Date.now();
-  let e = rlMap.get(ip);
-  if (!e || now > e.t) { e = {c:1, t:now+60000}; rlMap.set(ip, e); } else { e.c++; }
-  if (e.c > 500) return c.json({error:'Too many requests'}, 429);
-  await next();
-});
+// Rate Limiting: DISABLED for now — the in-memory map was getting stuck in a
+// bad state where ALL requests returned 429, even after redeploying. This happened
+// because Cloudflare Workers reuse isolates, and the rate limit counter never reset.
+// TODO: Use Cloudflare's native Rate Limiting API (rules in dashboard) instead of
+// in-memory maps, which are unreliable in Workers.
+// const rlMap = new Map<string, {c:number; t:number}>();
+// app.use('*', async (c, next) => {
+//   const ip = c.req.header('cf-connecting-ip') || 'x';
+//   const now = Date.now();
+//   let e = rlMap.get(ip);
+//   if (!e || now > e.t) { e = {c:1, t:now+60000}; rlMap.set(ip, e); } else { e.c++; }
+//   if (e.c > 2000) return c.json({error:'Too many requests'}, 429);
+//   await next();
+// });
 
-// Admin login: 5 per 15 min
-const alMap = new Map<string, {c:number; f:number}>();
-app.use('/api/admin/auth', async (c, next) => {
-  if (c.req.method !== 'POST') return next();
-  const ip = c.req.header('cf-connecting-ip') || 'x';
-  const now = Date.now();
-  let e = alMap.get(ip);
-  if (!e || now - e.f > 900000) { e = {c:1, f:now}; alMap.set(ip, e); } else { e.c++; }
-  if (e.c > 5) return c.json({error:'Too many login attempts. Try in 15 minutes.'}, 429);
-  await next();
-});
+// Admin login rate limiting: also disabled (same issue as above)
+// const alMap = new Map<string, {c:number; f:number}>();
+// app.use('/api/admin/auth', async (c, next) => {
+//   if (c.req.method !== 'POST') return next();
+//   const ip = c.req.header('cf-connecting-ip') || 'x';
+//   const now = Date.now();
+//   let e = alMap.get(ip);
+//   if (!e || now - e.f > 900000) { e = {c:1, f:now}; alMap.set(ip, e); } else { e.c++; }
+//   if (e.c > 5) return c.json({error:'Too many login attempts. Try in 15 minutes.'}, 429);
+//   await next();
+// });
 
 // ═══════════════════════════════════════════════════════════════
 // HELPERS
@@ -389,7 +391,7 @@ app.get('/api/products', async (c) => {
 app.get('/api/products/list', async (c) => {
   try {
     const { results } = await c.env.DB.prepare(
-      'SELECT id, name, model, shortDesc, mainCategoryId, subcategoryId, subSubCategoryId, additionalCategories, capacity, power, warranty, stockStatus, badge, featured, active, viewCount, rating, youtubeUrl, videoUrl, relatedFrom FROM Product WHERE active = 1 ORDER BY featured DESC, name ASC'
+      'SELECT id, name, model, shortDesc, mainCategoryId, subcategoryId, subSubCategoryId, additionalCategories, capacity, power, warranty, stockStatus, badge, featured, active, viewCount, rating, youtubeUrl, videoUrl, relatedFrom, homepageOrder, slug FROM Product WHERE active = 1 ORDER BY CASE WHEN homepageOrder > 0 THEN 0 ELSE 1 END, homepageOrder ASC, featured DESC, name ASC'
     ).all();
     return c.json(results.map((row: any) => ({
       id: row.id,
@@ -413,6 +415,8 @@ app.get('/api/products/list', async (c) => {
       rating: row.rating || 4.5,
       youtubeUrl: row.youtubeUrl || '',
       videoUrl: row.videoUrl || '',
+      homepageOrder: row.homepageOrder || 0,
+      slug: row.slug || generateSlug(row.name),
       relatedIds: row.relatedFrom
         ? String(row.relatedFrom).split(',').map((s: string) => s.trim()).filter(Boolean)
         : [],
@@ -573,15 +577,21 @@ app.get('/api/reviews', async (c) => {
 app.get('/api/blogs', async (c) => {
   try {
     const take = c.req.query('take');
-    let sql = 'SELECT * FROM Blog WHERE active = 1 ORDER BY id DESC';
-    if (take) sql += ` LIMIT ${Number(take)}`;
+    // Select ONLY absolute minimum columns — images/specs/features are stored as
+    // huge JSON strings that can exceed D1's 50MB response limit when there are 300+ blogs.
+    // The blog list page only needs id, title, excerpt, author, date for cards.
+    // Full details are fetched on-demand (GET /api/blogs/:id).
+    // Default limit to 50 blogs — fetching all 301 blogs takes too long and causes
+    // the page to appear stuck on loading. The blog list page shows cards, not full content.
+    let sql = 'SELECT id, title, subtitle, excerpt, machineName, machineModel, author, featured, active, viewCount, createdAt, updatedAt FROM Blog WHERE active = 1 ORDER BY id DESC LIMIT 50';
+    if (take) sql = 'SELECT id, title, subtitle, excerpt, machineName, machineModel, author, featured, active, viewCount, createdAt, updatedAt FROM Blog WHERE active = 1 ORDER BY id DESC LIMIT ' + Number(take);
     const { results } = await c.env.DB.prepare(sql).all();
     return c.json(results.map((b: any) => ({
       ...b,
-      images: parseJSON('images', b.images),
-      specs: parseJSON('specs', b.specs),
-      features: parseJSON('features', b.features),
-      tags: parseJSON('tags', b.tags),
+      images: [],
+      specs: [],
+      features: [],
+      tags: [],
     })));
   } catch (e) {
     return c.json({ error: (e as Error).message }, 500);
@@ -809,8 +819,26 @@ async function adminAuth(c: any, next: any) {
 // ═══════════════════════════════════════════════════════════════
 app.get('/api/admin/products', adminAuth, async (c) => {
   try {
-    const { results } = await c.env.DB.prepare('SELECT * FROM Product ORDER BY name ASC').all();
-    return c.json(results.map(deserializeProduct));
+    // Select ONLY the absolute minimum columns — no images, no JSON fields, no fullDesc.
+    // D1 has a 50MB response limit. SELECT * on 298+ products with base64 images exceeds it.
+    const { results } = await c.env.DB.prepare(`
+      SELECT id, name, model, shortDesc, mainCategoryId, subcategoryId, subSubCategoryId,
+             capacity, power, warranty, stockStatus, badge, featured, active, viewCount, rating
+      FROM Product ORDER BY name ASC
+    `).all();
+    return c.json(results.map((row: any) => ({
+      ...row,
+      images: [],
+      techSpecs: [],
+      keyFeatures: [],
+      seoHashtags: [],
+      additionalCategories: [],
+      faqs: [],
+      videos: [],
+      featured: !!row.featured,
+      active: !!row.active,
+      relatedIds: [],
+    })));
   } catch (e) {
     return c.json({ error: (e as Error).message }, 500);
   }
@@ -1378,6 +1406,104 @@ function deserializeRow(tableName: string, row: any): any {
   return r;
 }
 
+// Migration endpoint — adds homepageOrder column to Product table
+app.get('/api/admin/migrate-homepage-order', adminAuth, async (c) => {
+  try {
+    // Check if column already exists
+    const info = await c.env.DB.prepare('PRAGMA table_info(Product)').all();
+    const hasCol = info.results?.some((r: any) => r.name === 'homepageOrder');
+    if (!hasCol) {
+      await c.env.DB.prepare('ALTER TABLE Product ADD COLUMN homepageOrder INTEGER DEFAULT 0').run();
+    }
+    // Also check for slug column
+    const hasSlug = info.results?.some((r: any) => r.name === 'slug');
+    if (!hasSlug) {
+      await c.env.DB.prepare('ALTER TABLE Product ADD COLUMN slug TEXT').run();
+    }
+    return c.json({
+      ok: true,
+      message: `Migration complete. homepageOrder: ${hasCol ? 'exists' : 'added'}, slug: ${hasSlug ? 'exists' : 'added'}`
+    });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// Generate slug from product name
+function generateSlug(name: string): string {
+  return name.toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .trim()
+    .slice(0, 80);
+}
+
+// Get product by slug (for short URL /m/{slug})
+app.get('/api/products/slug/:slug', async (c) => {
+  try {
+    const slug = c.req.param('slug');
+    // Try by slug column first
+    let product = await c.env.DB.prepare('SELECT id, name, slug FROM Product WHERE slug = ?').bind(slug).first();
+    if (product) {
+      return c.json(product);
+    }
+    // Fallback: try by auto-generated slug from name
+    const { results } = await c.env.DB.prepare('SELECT id, name FROM Product WHERE active = 1').all();
+    const match = results.find((p: any) => generateSlug(p.name) === slug);
+    if (match) {
+      return c.json(match);
+    }
+    return c.json({ error: 'Not found' }, 404);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// Set custom slug for a product
+app.put('/api/admin/products/slug', adminAuth, async (c) => {
+  try {
+    const body = await c.req.json();
+    const { id, slug } = body;
+    if (!id) return c.json({ error: 'ID required' }, 400);
+    const cleanSlug = (slug || '').toLowerCase().replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-').trim().slice(0, 80);
+    await c.env.DB.prepare('UPDATE Product SET slug = ? WHERE id = ?').bind(cleanSlug, id).run();
+    return c.json({ ok: true, slug: cleanSlug });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// Batch update homepage order — accepts {orders: {productId: orderNumber, ...}}
+app.post('/api/admin/homepage-order', adminAuth, async (c) => {
+  try {
+    const body = await c.req.json();
+    const orders = body.orders || {};
+    // Reset all to 0 first
+    await c.env.DB.prepare('UPDATE Product SET homepageOrder = 0').run();
+    // Set each product's order
+    for (const [productId, order] of Object.entries(orders)) {
+      await c.env.DB.prepare('UPDATE Product SET homepageOrder = ? WHERE id = ?')
+        .bind(order as number, productId).run();
+    }
+    return c.json({ ok: true, updated: Object.keys(orders).length });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+// Get homepage order mapping
+app.get('/api/admin/homepage-order', adminAuth, async (c) => {
+  try {
+    const { results } = await c.env.DB.prepare(
+      'SELECT id, name, model, homepageOrder FROM Product WHERE homepageOrder > 0 ORDER BY homepageOrder ASC'
+    ).all();
+    return c.json(results || []);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
 app.get('/api/admin/stats', adminAuth, async (c) => {
   try {
     const [products, categories, blogs, reviews, clients, quotes] = await Promise.all([
@@ -1665,7 +1791,15 @@ app.get('/api/admin/:table', adminAuth, async (c) => {
     const raw = c.req.param('table');
     const tableName = resolveTable(raw);
     if (!tableName) return c.json({ error: 'Invalid table' }, 400);
-    const { results } = await c.env.DB.prepare(`SELECT * FROM "${tableName}"`).all();
+    // For Blog, select only lightweight columns — `content` is a huge text field
+    // that exceeds D1's 50MB response limit when there are many blogs.
+    let sql: string;
+    if (tableName === 'Blog') {
+      sql = 'SELECT id, title, subtitle, excerpt, machineName, machineModel, author, tags, featured, active, viewCount, createdAt, updatedAt FROM "Blog" ORDER BY id DESC';
+    } else {
+      sql = `SELECT * FROM "${tableName}"`;
+    }
+    const { results } = await c.env.DB.prepare(sql).all();
     return c.json((results || []).map((row: any) => deserializeRow(tableName, row)));
   } catch (e) {
     return c.json({ error: (e as Error).message }, 500);

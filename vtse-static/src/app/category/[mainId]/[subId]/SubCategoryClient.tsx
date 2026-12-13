@@ -12,6 +12,9 @@ import {
   getProductImageUrl,
 } from "@/components/site/helpers";
 import { Loader2 } from "lucide-react";
+import RefrigerationCategorySEO from "@/components/site/RefrigerationCategorySEO";
+
+const REFRIGERATION_SUB_ID = "sub-fp-5";
 
 export default function SubCategoryClient() {
   const parts =
@@ -265,6 +268,21 @@ export default function SubCategoryClient() {
           </div>
         )}
       </div>
+      {/* ─── Refrigeration category SEO section ─── */}
+      {subId === REFRIGERATION_SUB_ID && (
+        <RefrigerationCategorySEO
+          products={subProducts.map((p) => ({
+            id: p.id,
+            name: p.name,
+            model: p.model,
+            capacity: p.capacity,
+            power: p.power,
+            shortDesc: p.shortDesc,
+          }))}
+          mainCatName={mainCat?.name}
+        />
+      )}
+
       <Footer socials={[]} contacts={[]} content={{}} />
     </main>
   );

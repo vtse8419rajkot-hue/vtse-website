@@ -23,6 +23,7 @@ export interface ProductCardData {
   images?: string[];
   imageUrl?: string;
   seoHashtags?: string[];
+  homepageOrder?: number;
   [k: string]: any;
 }
 

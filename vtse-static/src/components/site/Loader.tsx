@@ -6,8 +6,10 @@ import { motion, AnimatePresence } from "framer-motion";
 export default function Loader() {
   const [progress, setProgress] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
     // Premium loader — animate progress 0→100 over ~1.4s, then fade
     const start = Date.now();
     const duration = 1400;
@@ -28,12 +30,12 @@ export default function Loader() {
 
   return (
     <AnimatePresence>
-      {loading && (
+      {loading && mounted && (
         <motion.div
           initial={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.5 }}
-          className="fixed inset-0 z-[9999] flex items-center justify-center bg-gradient-to-br from-[#0F2B23] via-[#0d6b6b] to-[#062f2f]"
+          className="fixed inset-0 z-[9999] flex items-center justify-center bg-gradient-to-br from-[#0F2B23] via-[#0d6b6b] to-[#062f2f]" suppressHydrationWarning
         >
           {/* Animated background circles */}
           <div className="absolute inset-0 overflow-hidden">
