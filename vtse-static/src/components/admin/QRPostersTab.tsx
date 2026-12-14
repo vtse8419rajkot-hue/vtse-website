@@ -1,14 +1,17 @@
 "use client";
 
 /**
- * QRPostersTab — Premium professional A4 QR poster generator.
+ * QRPostersTab — Premium VERTICAL portrait poster generator.
  *
- * Size: 25cm × 16cm landscape (2953×1890 px @ 300 DPI)
- * Theme: Modern, high-professional, aesthetic, authentic
- * - Deep navy gradient + gold accents + clean white
- * - Glassmorphism touches, subtle shadows
- * - Premium typography hierarchy
- * - Layout: Product name → Photo → QR → Company branding → Footer
+ * High-professional, authentic, aesthetic design.
+ * Portrait orientation (A4 ratio 210:297).
+ *
+ * Design philosophy:
+ * - Clean vertical composition with clear visual hierarchy
+ * - Premium deep navy + gold + warm white palette
+ * - Professional typography with elegant spacing
+ * - Subtle decorative elements (gold lines, geometric shapes)
+ * - Product name → Photo → QR → Company branding → Contact
  */
 
 import { useEffect, useState, useRef, useMemo } from "react";
@@ -45,16 +48,18 @@ const API_BASE = "https://vtse-api.vtse-rjt.workers.dev";
 const PHONE_DISPLAY = "+91 99985 28142";
 const EMAIL = "vtse.rjt@gmail.com";
 
-// Premium brand tokens
-const NAVY = "#0A1F44";       // Deep navy
-const NAVY_DARK = "#050E22";   // Darker navy for gradients
-const GOLD = "#D4A857";        // Premium gold
-const GOLD_LIGHT = "#E8C588";  // Light gold
+// Premium palette — refined for authentic professional look
+const NAVY = "#0A1F44";
+const NAVY_DEEP = "#050E22";
+const GOLD = "#C9A14A";       // Refined gold (less bright, more authentic)
+const GOLD_LIGHT = "#E0C078";
+const CREAM = "#FBF8F1";
 const WHITE = "#FFFFFF";
-const CREAM = "#FAF7F2";       // Warm cream
+const TEXT_DARK = "#1A1A2E";
+const TEXT_MUTED = "#6B7280";
 
 function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
-  const inputCls = "px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#D4A857]/30 focus:border-[#D4A857] transition-colors";
+  const inputCls = "px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#C9A14A]/30 focus:border-[#C9A14A] transition-colors";
   return <input {...props} className={`${inputCls} ${props.className || ""}`} />;
 }
 
@@ -65,7 +70,7 @@ function generateSlug(name: string): string {
 function Spinner({ label }: { label?: string }) {
   return (
     <div className="flex flex-col items-center justify-center py-20 text-slate-400">
-      <Loader2 className="w-8 h-8 animate-spin text-[#D4A857]" />
+      <Loader2 className="w-8 h-8 animate-spin text-[#C9A14A]" />
       {label ? <p className="mt-3 text-sm">{label}</p> : null}
     </div>
   );
@@ -139,9 +144,9 @@ export default function QRPostersTab({ toast }: { toast: ToastFn }) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
         <div>
           <h2 className="text-2xl font-bold text-[#0A1F44] flex items-center gap-2">
-            <ImageIcon className="text-[#D4A857]" /> QR Posters
+            <ImageIcon className="text-[#C9A14A]" /> QR Posters
           </h2>
-          <p className="text-sm text-slate-500">Premium 25×16cm landscape posters — professional & aesthetic</p>
+          <p className="text-sm text-slate-500">Premium vertical posters — professional & authentic</p>
         </div>
         <div className="flex gap-2">
           <div className="relative">
@@ -152,22 +157,22 @@ export default function QRPostersTab({ toast }: { toast: ToastFn }) {
             <RefreshCw size={14} /> Refresh
           </button>
           <button onClick={handleBatchDownload} disabled={batchDownloading}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#D4A857] to-[#B8902F] text-white text-sm font-semibold shadow-md hover:shadow-lg transition-shadow disabled:opacity-50">
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#C9A14A] to-[#A88638] text-white text-sm font-semibold shadow-md hover:shadow-lg transition-shadow disabled:opacity-50">
             {batchDownloading ? <Loader2 size={14} className="animate-spin" /> : <Archive size={14} />}
             {batchDownloading ? `${batchProgress.current}/${batchProgress.total}` : "Download All (ZIP)"}
           </button>
         </div>
       </div>
 
-      <div className="mb-4 p-4 rounded-xl bg-gradient-to-r from-[#D4A857]/10 to-[#0A1F44]/5 border border-[#D4A857]/20">
+      <div className="mb-4 p-4 rounded-xl bg-gradient-to-r from-[#C9A14A]/10 to-[#0A1F44]/5 border border-[#C9A14A]/20">
         <div className="flex items-start gap-3">
-          <ImageIcon className="text-[#D4A857] shrink-0 mt-0.5" size={20} />
+          <ImageIcon className="text-[#C9A14A] shrink-0 mt-0.5" size={20} />
           <div className="text-sm text-slate-700">
-            <p className="font-semibold text-[#0A1F44] mb-1">Premium Poster Design</p>
+            <p className="font-semibold text-[#0A1F44] mb-1">Premium Vertical Poster</p>
             <ul className="space-y-0.5 text-xs text-slate-600">
-              <li>• 25×16cm landscape format (print-ready @ 300 DPI)</li>
-              <li>• Modern, professional, aesthetic design</li>
-              <li>• Product name → Photo → QR code → Company branding → Contact</li>
+              <li>• Vertical portrait format (A4 ratio)</li>
+              <li>• High-professional, authentic, aesthetic design</li>
+              <li>• Product name → Photo → QR → Company branding → Contact</li>
               <li>• <strong>Download PNG</strong> or <strong>PDF</strong> · <strong>Batch ZIP</strong> for all</li>
             </ul>
           </div>
@@ -193,14 +198,14 @@ export default function QRPostersTab({ toast }: { toast: ToastFn }) {
                 <tr><td colSpan={3} className="px-4 py-12 text-center text-slate-400">No machines match &quot;{search}&quot;</td></tr>
               ) : (
                 filtered.map((p) => (
-                  <tr key={p.id} className="border-t border-slate-100 hover:bg-[#D4A857]/5 cursor-pointer transition-colors" onClick={() => setSelected(p)}>
+                  <tr key={p.id} className="border-t border-slate-100 hover:bg-[#C9A14A]/5 cursor-pointer transition-colors" onClick={() => setSelected(p)}>
                     <td className="px-4 py-3">
                       <div className="font-medium text-slate-800 line-clamp-1">{p.name}</div>
                       <div className="text-[11px] text-slate-400 font-mono">{p.id}</div>
                     </td>
                     <td className="px-4 py-3 hidden sm:table-cell text-slate-600 font-mono text-xs">{p.model || "—"}</td>
                     <td className="px-4 py-3 text-right">
-                      <button className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#D4A857] to-[#B8902F] text-white text-xs font-medium hover:shadow-lg transition-shadow"
+                      <button className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#C9A14A] to-[#A88638] text-white text-xs font-medium hover:shadow-lg transition-shadow"
                         onClick={(e) => { e.stopPropagation(); setSelected(p); }}>
                         <ImageIcon size={12} /> Create Poster
                       </button>
@@ -282,7 +287,7 @@ function PosterModal({ product, onClose, onToast }: { product: Product; onClose:
         a.href = url; a.download = `${slug}-poster.png`;
         document.body.appendChild(a); a.click(); document.body.removeChild(a);
         URL.revokeObjectURL(url);
-        onToast("Premium poster PNG ready — downloaded (25×16cm 300 DPI)");
+        onToast("Premium poster PNG ready — downloaded (A4 300 DPI)");
       }, "image/png", 0.95);
     } catch (e: any) { onToast("Download failed: " + e.message, "error"); }
     finally { setDownloading(false); }
@@ -293,26 +298,25 @@ function PosterModal({ product, onClose, onToast }: { product: Product; onClose:
     try {
       const canvas = await renderPosterCanvas(fullProduct, slug, imgError ? null : productImg, qrCanvas);
       const imgData = canvas.toDataURL("image/png", 0.95);
-      // 25cm × 16cm in mm = 250mm × 160mm
-      const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: [250, 160] });
-      pdf.addImage(imgData, "PNG", 0, 0, 250, 160, undefined, "FAST");
+      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+      pdf.addImage(imgData, "PNG", 0, 0, 210, 297, undefined, "FAST");
       pdf.save(`${slug}-poster.pdf`);
-      onToast("Premium poster PDF ready — downloaded (25×16cm)");
+      onToast("Premium poster PDF ready — downloaded (A4)");
     } catch (e: any) { onToast("PDF failed: " + e.message, "error"); }
     finally { setDownloadingPdf(false); }
   };
 
   return (
     <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white rounded-3xl shadow-2xl max-w-6xl w-full max-h-[95vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-white rounded-3xl shadow-2xl max-w-5xl w-full max-h-[95vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between p-5 border-b border-slate-100 sticky top-0 bg-white z-10 rounded-t-3xl">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#D4A857] to-[#B8902F] flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#C9A14A] to-[#A88638] flex items-center justify-center">
               <ImageIcon className="text-white" size={20} />
             </div>
             <div>
               <h2 className="text-lg font-bold text-[#0A1F44]">Premium QR Poster</h2>
-              <p className="text-xs text-slate-500">25×16cm landscape · Professional & aesthetic</p>
+              <p className="text-xs text-slate-500">Vertical portrait · Professional & authentic</p>
             </div>
           </div>
           <button onClick={onClose} className="p-2 rounded-lg hover:bg-slate-100 text-slate-500"><X size={18} /></button>
@@ -320,7 +324,7 @@ function PosterModal({ product, onClose, onToast }: { product: Product; onClose:
 
         <div className="p-6 flex flex-col lg:flex-row gap-6">
           <div className="flex-1 flex items-start justify-center">
-            <div className="w-full">
+            <div className="w-full max-w-[380px]">
               <PosterPreview product={fullProduct} slug={slug} shortUrl={shortUrl} productImg={imgError ? null : productImg} loading={loadingDetails} qrRef={qrRef} />
               {!productImg && !loadingDetails && (
                 <div className="mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-2">
@@ -338,32 +342,32 @@ function PosterModal({ product, onClose, onToast }: { product: Product; onClose:
               <p className="text-xs text-slate-500 font-mono mt-1">{fullProduct.model}</p>
               <div className="mt-2 pt-2 border-t border-slate-200">
                 <p className="text-xs text-slate-400 uppercase tracking-wide mb-0.5">Short URL</p>
-                <code className="text-xs text-[#D4A857] font-semibold">{shortUrl}</code>
+                <code className="text-xs text-[#C9A14A] font-semibold">{shortUrl}</code>
               </div>
             </div>
 
             <button onClick={handleDownloadPNG} disabled={downloading || loadingDetails}
-              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-gradient-to-r from-[#D4A857] to-[#B8902F] text-white text-sm font-semibold shadow-md hover:shadow-lg transition-shadow disabled:opacity-50">
+              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-gradient-to-r from-[#C9A14A] to-[#A88638] text-white text-sm font-semibold shadow-md hover:shadow-lg transition-shadow disabled:opacity-50">
               {downloading ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
-              {downloading ? "Generating..." : "Download PNG (300 DPI)"}
+              {downloading ? "Generating..." : "Download PNG (A4 300 DPI)"}
             </button>
 
             <button onClick={handleDownloadPDF} disabled={downloadingPdf || loadingDetails}
-              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-white border-2 border-[#D4A857] text-[#D4A857] text-sm font-semibold hover:bg-[#D4A857]/5 transition-colors disabled:opacity-50">
+              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-white border-2 border-[#C9A14A] text-[#C9A14A] text-sm font-semibold hover:bg-[#C9A14A]/5 transition-colors disabled:opacity-50">
               {downloadingPdf ? <Loader2 size={16} className="animate-spin" /> : <FileText size={16} />}
-              {downloadingPdf ? "Generating..." : "Download PDF"}
+              {downloadingPdf ? "Generating..." : "Download PDF (A4)"}
             </button>
 
-            <div className="p-4 rounded-xl bg-gradient-to-br from-[#0A1F44]/5 to-[#D4A857]/10 border border-[#D4A857]/20">
-              <p className="text-xs font-semibold text-[#0A1F44] mb-2">Premium Design Features:</p>
+            <div className="p-4 rounded-xl bg-gradient-to-br from-[#0A1F44]/5 to-[#C9A14A]/10 border border-[#C9A14A]/20">
+              <p className="text-xs font-semibold text-[#0A1F44] mb-2">Design Features:</p>
               <ul className="space-y-1 text-xs text-slate-600">
-                <li>✓ Deep navy + gold premium theme</li>
-                <li>✓ Landscape 25×16cm format</li>
-                <li>✓ Glassmorphism accents</li>
-                <li>✓ Clean typography hierarchy</li>
+                <li>✓ Vertical portrait A4 format</li>
+                <li>✓ Deep navy + authentic gold</li>
+                <li>✓ Elegant typography hierarchy</li>
+                <li>✓ Premium spacing & composition</li>
                 <li>✓ QR on white (scan guaranteed)</li>
-                <li>✓ Subtle shadows & gradients</li>
-                <li>✓ Professional footer branding</li>
+                <li>✓ Professional company branding</li>
+                <li>✓ Subtle geometric accents</li>
               </ul>
             </div>
           </div>
@@ -374,7 +378,7 @@ function PosterModal({ product, onClose, onToast }: { product: Product; onClose:
 }
 
 // ═══════════════════════════════════════════════════════════════
-// Poster Preview — WYSIWYG (landscape 25:16 ratio)
+// Poster Preview — WYSIWYG (vertical A4 portrait)
 // ═══════════════════════════════════════════════════════════════
 
 function PosterPreview({ product, slug, shortUrl, productImg, loading, qrRef }: {
@@ -382,77 +386,79 @@ function PosterPreview({ product, slug, shortUrl, productImg, loading, qrRef }: 
   loading: boolean; qrRef: React.RefObject<HTMLDivElement>;
 }) {
   return (
-    <div className="bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200" style={{ aspectRatio: "25/16" }}>
-      <div className="flex h-full">
-        {/* LEFT — Navy gradient panel with product info */}
-        <div className="w-[35%] bg-gradient-to-br from-[#0A1F44] to-[#050E22] p-4 flex flex-col justify-between relative overflow-hidden">
-          {/* Decorative gold circle */}
-          <div className="absolute -top-8 -right-8 w-24 h-24 rounded-full bg-[#D4A857]/10"></div>
-          <div className="absolute -bottom-4 -left-4 w-16 h-16 rounded-full bg-[#D4A857]/5"></div>
+    <div className="bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200" style={{ aspectRatio: "210/297" }}>
+      {/* ═══ TOP HEADER — Navy with gold accents ═══ */}
+      <div className="bg-gradient-to-br from-[#0A1F44] to-[#050E22] px-5 py-4 relative overflow-hidden">
+        {/* Decorative gold line top */}
+        <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-[#C9A14A] to-transparent"></div>
 
-          {/* Top — Company branding */}
-          <div className="relative z-10">
-            <div className="flex items-center gap-2 mb-3">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#D4A857] to-[#B8902F] flex items-center justify-center">
-                <span className="text-white font-bold text-[10px]">VTSE</span>
-              </div>
-              <div>
-                <p className="text-white text-[10px] font-bold tracking-wide">VISHVAKARMA</p>
-                <p className="text-[#D4A857] text-[6px]">Techno Steel Equipments</p>
-              </div>
+        <div className="flex items-center justify-between relative z-10">
+          <div className="flex items-center gap-2">
+            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#C9A14A] to-[#A88638] flex items-center justify-center shadow-md">
+              <span className="text-white font-bold text-[10px]">VTSE</span>
             </div>
-            <div className="h-px bg-gradient-to-r from-[#D4A857] to-transparent"></div>
-          </div>
-
-          {/* Middle — Product name */}
-          <div className="relative z-10 my-3">
-            <p className="text-[#D4A857] text-[7px] font-bold uppercase tracking-widest mb-1">Premium Machine</p>
-            <h3 className="text-white text-sm font-bold leading-tight line-clamp-3">{product.name}</h3>
-            {product.model && <p className="text-[#D4A857] text-[8px] mt-1 font-mono opacity-80">{product.model}</p>}
-          </div>
-
-          {/* Bottom — QR code */}
-          <div className="relative z-10">
-            <p className="text-[#D4A857] text-[7px] font-bold uppercase tracking-widest mb-1.5">Scan for more details</p>
-            <div className="bg-white p-1.5 rounded-lg shadow-lg inline-block" ref={qrRef}>
-              <QRCodeCanvas value={shortUrl} size={70} level="H" marginSize={4} includeMargin={true} fgColor="#000000" bgColor="#ffffff" />
+            <div>
+              <p className="text-white text-[11px] font-bold tracking-wide leading-tight">VISHVAKARMA</p>
+              <p className="text-[#C9A14A] text-[6px] tracking-wide">Techno Steel Equipments</p>
             </div>
+          </div>
+          <div className="text-right">
+            <p className="text-[#C9A14A] text-[6px] font-semibold tracking-widest">ISO 9001:2015</p>
+            <p className="text-white/50 text-[5px]">CERTIFIED</p>
           </div>
         </div>
+      </div>
 
-        {/* RIGHT — Product photo area */}
-        <div className="w-[65%] bg-gradient-to-br from-[#FAF7F2] to-white flex flex-col">
-          {/* Top gold accent bar */}
-          <div className="h-1 bg-gradient-to-r from-[#D4A857] via-[#E8C588] to-[#D4A857]"></div>
+      {/* ═══ PRODUCT NAME SECTION ═══ */}
+      <div className="bg-[#FBF8F1] px-5 py-3 text-center border-b border-[#C9A14A]/20">
+        <p className="text-[#C9A14A] text-[7px] font-bold uppercase tracking-[0.2em] mb-1">Premium Machine</p>
+        <h3 className="text-[#0A1F44] text-sm font-bold leading-tight line-clamp-2">{product.name}</h3>
+        {product.model && <p className="text-[#6B7280] text-[7px] mt-1 font-mono">{product.model}</p>}
+      </div>
 
-          {/* Product photo */}
-          <div className="flex-1 flex items-center justify-center p-6 relative">
-            {loading ? (
-              <Loader2 className="w-8 h-8 animate-spin text-[#D4A857]" />
-            ) : productImg ? (
-              <img src={productImg} alt={product.name} className="max-w-full max-h-full object-contain drop-shadow-2xl"
-                onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
-            ) : (
-              <Package className="w-16 h-16 text-slate-300" />
-            )}
+      {/* ═══ PRODUCT PHOTO (center, large) ═══ */}
+      <div className="bg-white flex items-center justify-center p-4" style={{ minHeight: "38%" }}>
+        {loading ? (
+          <Loader2 className="w-8 h-8 animate-spin text-[#C9A14A]" />
+        ) : productImg ? (
+          <img src={productImg} alt={product.name} className="max-w-full max-h-full object-contain"
+            style={{ filter: "drop-shadow(0 4px 12px rgba(10,31,68,0.15))" }}
+            onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
+        ) : (
+          <Package className="w-16 h-16 text-slate-300" />
+        )}
+      </div>
+
+      {/* ═══ DECORATIVE GOLD DIVIDER ═══ */}
+      <div className="flex items-center justify-center py-2 bg-white">
+        <div className="h-px w-12 bg-[#C9A14A]"></div>
+        <div className="w-1.5 h-1.5 rounded-full bg-[#C9A14A] mx-2"></div>
+        <div className="h-px w-12 bg-[#C9A14A]"></div>
+      </div>
+
+      {/* ═══ QR CODE SECTION ═══ */}
+      <div className="bg-gradient-to-br from-[#0A1F44] to-[#050E22] px-5 py-4 flex flex-col items-center">
+        <p className="text-[#C9A14A] text-[8px] font-bold uppercase tracking-[0.2em] mb-2">Scan for more details</p>
+        <div className="bg-white p-2 rounded-lg shadow-xl" ref={qrRef}>
+          <QRCodeCanvas value={shortUrl} size={80} level="H" marginSize={4} includeMargin={true} fgColor="#000000" bgColor="#ffffff" />
+        </div>
+        <p className="text-white/60 text-[6px] mt-2 tracking-wide">Scan to view full product details</p>
+      </div>
+
+      {/* ═══ FOOTER — Contact info ═══ */}
+      <div className="bg-[#050E22] px-4 py-2">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-[#C9A14A] text-[5px] font-bold uppercase tracking-widest">Phone</p>
+            <p className="text-white text-[8px] font-bold">{PHONE_DISPLAY}</p>
           </div>
-
-          {/* Bottom — Contact info bar */}
-          <div className="bg-gradient-to-r from-[#0A1F44] to-[#050E22] px-4 py-2">
-            <div className="flex items-center justify-between text-white">
-              <div>
-                <p className="text-[#D4A857] text-[6px] font-bold uppercase tracking-wide">Phone</p>
-                <p className="text-[9px] font-bold">{PHONE_DISPLAY}</p>
-              </div>
-              <div className="text-center border-x border-white/20 px-3">
-                <p className="text-[#D4A857] text-[6px] font-bold uppercase tracking-wide">Email</p>
-                <p className="text-[7px]">{EMAIL}</p>
-              </div>
-              <div className="text-right">
-                <p className="text-[#D4A857] text-[6px] font-bold uppercase tracking-wide">Website</p>
-                <p className="text-[8px] text-[#D4A857] font-bold">vke-vidhi.com</p>
-              </div>
-            </div>
+          <div className="text-center border-x border-white/10 px-2">
+            <p className="text-[#C9A14A] text-[5px] font-bold uppercase tracking-widest">Email</p>
+            <p className="text-white/80 text-[6px]">{EMAIL}</p>
+          </div>
+          <div className="text-right">
+            <p className="text-[#C9A14A] text-[5px] font-bold uppercase tracking-widest">Website</p>
+            <p className="text-[#C9A14A] text-[7px] font-bold">vke-vidhi.com</p>
           </div>
         </div>
       </div>
@@ -461,161 +467,133 @@ function PosterPreview({ product, slug, shortUrl, productImg, loading, qrRef }: 
 }
 
 // ═══════════════════════════════════════════════════════════════
-// Render Poster to Canvas (25×16cm @ 300 DPI = 2953×1890 px)
+// Render Poster to Canvas (A4 portrait 2480×3508 @ 300 DPI)
 // ═══════════════════════════════════════════════════════════════
 
 async function renderPosterCanvas(
   product: Product, slug: string, productImg: string | null, qrCanvas: HTMLCanvasElement | null,
 ): Promise<HTMLCanvasElement> {
-  // 25cm × 16cm @ 300 DPI
-  const W = 2953;  // 25cm at 300 DPI
-  const H = 1890;  // 16cm at 300 DPI
+  const W = 2480;  // A4 width @ 300 DPI
+  const H = 3508;  // A4 height @ 300 DPI
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas not supported");
-  const S = W / 250; // scale factor (mm to px)
+  const S = W / 210; // mm to px scale
 
-  // ─── Background (cream/white gradient) ───
-  const bgGrad = ctx.createLinearGradient(0, 0, W, H);
-  bgGrad.addColorStop(0, "#FAF7F2");
-  bgGrad.addColorStop(1, "#FFFFFF");
-  ctx.fillStyle = bgGrad;
+  // ─── Background (white) ───
+  ctx.fillStyle = "#FFFFFF";
   ctx.fillRect(0, 0, W, H);
 
-  // ─── LEFT PANEL (navy gradient, 35% width) ───
-  const leftW = W * 0.35;
-  const leftGrad = ctx.createLinearGradient(0, 0, leftW, H);
-  leftGrad.addColorStop(0, "#0A1F44");
-  leftGrad.addColorStop(1, "#050E22");
-  ctx.fillStyle = leftGrad;
-  ctx.fillRect(0, 0, leftW, H);
+  // ═══ 1. TOP HEADER (navy gradient) ═══
+  const headerH = 55 * S;
+  const headerGrad = ctx.createLinearGradient(0, 0, W, headerH);
+  headerGrad.addColorStop(0, "#0A1F44");
+  headerGrad.addColorStop(1, "#050E22");
+  ctx.fillStyle = headerGrad;
+  ctx.fillRect(0, 0, W, headerH);
 
-  // Decorative gold circles (subtle)
-  ctx.fillStyle = "rgba(212, 168, 87, 0.08)";
-  ctx.beginPath();
-  ctx.arc(leftW - 30 * S, 40 * S, 60 * S, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "rgba(212, 168, 87, 0.05)";
-  ctx.beginPath();
-  ctx.arc(30 * S, H - 30 * S, 40 * S, 0, Math.PI * 2);
-  ctx.fill();
+  // Gold accent line at top
+  const topLineGrad = ctx.createLinearGradient(0, 0, W, 0);
+  topLineGrad.addColorStop(0, "transparent");
+  topLineGrad.addColorStop(0.5, "#C9A14A");
+  topLineGrad.addColorStop(1, "transparent");
+  ctx.fillStyle = topLineGrad;
+  ctx.fillRect(0, 0, W, 1.5 * S);
 
-  // ─── Company branding (top-left) ───
-  const logoSize = 18 * S;
-  const logoX = 12 * S;
-  const logoY = 12 * S;
-
-  // VTSE circle (gold gradient)
-  const logoGrad = ctx.createRadialGradient(logoX + logoSize / 2, logoY + logoSize / 2, 0, logoX + logoSize / 2, logoY + logoSize / 2, logoSize / 2);
-  logoGrad.addColorStop(0, "#E8C588");
-  logoGrad.addColorStop(1, "#B8902F");
+  // VTSE logo (gold gradient circle)
+  const logoSize = 22 * S;
+  const logoX = 15 * S;
+  const logoY = (headerH - logoSize) / 2;
+  const logoGrad = ctx.createRadialGradient(
+    logoX + logoSize / 2, logoY + logoSize / 2, 0,
+    logoX + logoSize / 2, logoY + logoSize / 2, logoSize / 2
+  );
+  logoGrad.addColorStop(0, "#E0C078");
+  logoGrad.addColorStop(1, "#A88638");
   ctx.fillStyle = logoGrad;
   ctx.beginPath();
   ctx.arc(logoX + logoSize / 2, logoY + logoSize / 2, logoSize / 2, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = `bold ${8 * S}px Arial, sans-serif`;
+  ctx.font = `bold ${9 * S}px Arial, sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText("VTSE", logoX + logoSize / 2, logoY + logoSize / 2);
 
   // Company name
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = `bold ${10 * S}px Arial, sans-serif`;
+  ctx.font = `bold ${11 * S}px Arial, sans-serif`;
   ctx.textAlign = "left";
-  ctx.textBaseline = "top";
-  ctx.fillText("VISHVAKARMA", logoX + logoSize + 5 * S, logoY + 2 * S);
-  ctx.fillStyle = "#D4A857";
+  ctx.textBaseline = "middle";
+  ctx.fillText("VISHVAKARMA", logoX + logoSize + 6 * S, logoY + logoSize / 2 - 4 * S);
+  ctx.fillStyle = "#C9A14A";
+  ctx.font = `${6 * S}px Arial, sans-serif`;
+  ctx.fillText("Techno Steel Equipments", logoX + logoSize + 6 * S, logoY + logoSize / 2 + 5 * S);
+
+  // ISO text (right)
+  ctx.fillStyle = "#C9A14A";
+  ctx.font = `bold ${6 * S}px Arial, sans-serif`;
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  ctx.fillText("ISO 9001:2015", W - 15 * S, logoY + logoSize / 2 - 4 * S);
+  ctx.fillStyle = "rgba(255,255,255,0.5)";
   ctx.font = `${5 * S}px Arial, sans-serif`;
-  ctx.fillText("Techno Steel Equipments", logoX + logoSize + 5 * S, logoY + 12 * S);
+  ctx.fillText("CERTIFIED", W - 15 * S, logoY + logoSize / 2 + 5 * S);
 
-  // Gold divider line
-  const divGrad = ctx.createLinearGradient(12 * S, 0, leftW - 12 * S, 0);
-  divGrad.addColorStop(0, "#D4A857");
-  divGrad.addColorStop(1, "transparent");
-  ctx.fillStyle = divGrad;
-  ctx.fillRect(12 * S, 40 * S, leftW - 24 * S, 1 * S);
+  // ═══ 2. PRODUCT NAME SECTION (cream background) ═══
+  const nameY = headerH;
+  const nameH = 50 * S;
+  ctx.fillStyle = "#FBF8F1";
+  ctx.fillRect(0, nameY, W, nameH);
 
-  // ─── Product name (middle-left) ───
-  ctx.fillStyle = "#D4A857";
+  // Bottom border (gold)
+  ctx.fillStyle = "rgba(201, 161, 74, 0.2)";
+  ctx.fillRect(0, nameY + nameH - 1, W, 1);
+
+  // "PREMIUM MACHINE" label
+  ctx.fillStyle = "#C9A14A";
   ctx.font = `bold ${7 * S}px Arial, sans-serif`;
-  ctx.textAlign = "left";
-  ctx.textBaseline = "top";
-  ctx.fillText("PREMIUM MACHINE", 12 * S, 50 * S);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("PREMIUM MACHINE", W / 2, nameY + 12 * S);
 
-  // Product name (white, large)
-  ctx.fillStyle = "#FFFFFF";
-  ctx.font = `bold ${13 * S}px Arial, sans-serif`;
-  // Wrap to 3 lines
-  const nameMaxW = leftW - 24 * S;
+  // Product name (wrapped, centered)
+  ctx.fillStyle = "#0A1F44";
+  ctx.font = `bold ${14 * S}px Arial, sans-serif`;
+  const nameMaxW = W - 30 * S;
   const words = product.name.split(" ");
-  let line = "";
-  let lineY = 60 * S;
-  const lineH = 15 * S;
-  let lineCount = 0;
+  let line1 = "";
+  let line2 = "";
   for (const w of words) {
-    const test = line + (line ? " " : "") + w;
-    if (ctx.measureText(test).width > nameMaxW && line) {
-      ctx.fillText(line, 12 * S, lineY);
-      line = w;
-      lineY += lineH;
-      lineCount++;
-      if (lineCount >= 3) break;
-    } else {
-      line = test;
-    }
+    const test = line1 + (line1 ? " " : "") + w;
+    if (ctx.measureText(test).width > nameMaxW) {
+      if (!line2) line2 = w;
+      else line2 += " " + w;
+    } else { line1 = test; }
   }
-  if (line && lineCount < 3) ctx.fillText(line, 12 * S, lineY);
+  if (line2) {
+    ctx.fillText(line1, W / 2, nameY + 26 * S);
+    ctx.fillText(line2, W / 2, nameY + 36 * S);
+  } else {
+    ctx.fillText(line1, W / 2, nameY + 30 * S);
+  }
 
   // Model
   if (product.model) {
-    ctx.fillStyle = "#D4A857";
+    ctx.fillStyle = "#6B7280";
     ctx.font = `${7 * S}px Arial, sans-serif`;
-    ctx.fillText(product.model, 12 * S, lineY + lineH + 2 * S);
+    ctx.fillText(product.model, W / 2, nameY + 44 * S);
   }
 
-  // ─── QR code (bottom-left) ───
-  const qrLabelY = H - 55 * S;
-  ctx.fillStyle = "#D4A857";
-  ctx.font = `bold ${7 * S}px Arial, sans-serif`;
-  ctx.textAlign = "left";
-  ctx.textBaseline = "top";
-  ctx.fillText("SCAN FOR MORE DETAILS", 12 * S, qrLabelY);
-
-  const qrSize = 35 * S;
-  const qrX = 12 * S;
-  const qrY = qrLabelY + 8 * S;
-  // White panel with shadow
-  ctx.shadowColor = "rgba(0,0,0,0.3)";
-  ctx.shadowBlur = 8 * S;
-  ctx.shadowOffsetY = 2 * S;
+  // ═══ 3. PRODUCT PHOTO (center, large) ═══
+  const photoY = nameY + nameH;
+  const photoH = 120 * S;
   ctx.fillStyle = "#FFFFFF";
-  ctx.fillRect(qrX, qrY, qrSize, qrSize);
-  ctx.shadowColor = "transparent";
-  ctx.shadowBlur = 0;
-  ctx.shadowOffsetY = 0;
-  if (qrCanvas) {
-    ctx.drawImage(qrCanvas, qrX + 2 * S, qrY + 2 * S, qrSize - 4 * S, qrSize - 4 * S);
-  }
+  ctx.fillRect(0, photoY, W, photoH);
 
-  // ─── RIGHT PANEL (product photo + footer) ───
-  const rightX = leftW;
-  const rightW = W - leftW;
-
-  // Top gold accent bar
-  const accentGrad = ctx.createLinearGradient(rightX, 0, W, 0);
-  accentGrad.addColorStop(0, "#D4A857");
-  accentGrad.addColorStop(0.5, "#E8C588");
-  accentGrad.addColorStop(1, "#D4A857");
-  ctx.fillStyle = accentGrad;
-  ctx.fillRect(rightX, 0, rightW, 3 * S);
-
-  // Product photo area
-  const photoY = 3 * S;
-  const photoH = H - 3 * S - 20 * S; // minus footer height
   if (productImg) {
     try {
       const img = new Image();
@@ -626,69 +604,120 @@ async function renderPosterCanvas(
         img.src = productImg;
         setTimeout(() => reject(new Error("timeout")), 15000);
       });
-      const maxW = rightW - 30 * S;
+      const maxW = W - 50 * S;
       const maxH = photoH - 20 * S;
       const scale = Math.min(maxW / img.width, maxH / img.height);
       const dw = img.width * scale;
       const dh = img.height * scale;
-      const dx = rightX + (rightW - dw) / 2;
+      const dx = (W - dw) / 2;
       const dy = photoY + (photoH - dh) / 2;
-      // Shadow
-      ctx.shadowColor = "rgba(0,0,0,0.15)";
-      ctx.shadowBlur = 15 * S;
-      ctx.shadowOffsetY = 5 * S;
+      // Drop shadow
+      ctx.shadowColor = "rgba(10, 31, 68, 0.15)";
+      ctx.shadowBlur = 12 * S;
+      ctx.shadowOffsetY = 4 * S;
       ctx.drawImage(img, dx, dy, dw, dh);
       ctx.shadowColor = "transparent";
       ctx.shadowBlur = 0;
       ctx.shadowOffsetY = 0;
     } catch {
       ctx.fillStyle = "#cbd5e0";
-      ctx.font = `${10 * S}px Arial, sans-serif`;
+      ctx.font = `${12 * S}px Arial, sans-serif`;
       ctx.textAlign = "center";
-      ctx.fillText("Machine Photo", rightX + rightW / 2, photoY + photoH / 2);
+      ctx.fillText("Machine Photo", W / 2, photoY + photoH / 2);
     }
   } else {
     ctx.fillStyle = "#cbd5e0";
-    ctx.font = `${10 * S}px Arial, sans-serif`;
+    ctx.font = `${12 * S}px Arial, sans-serif`;
     ctx.textAlign = "center";
-    ctx.fillText("Machine Photo", rightX + rightW / 2, photoY + photoH / 2);
+    ctx.fillText("Machine Photo", W / 2, photoY + photoH / 2);
   }
 
-  // ─── Footer (bottom-right, navy gradient) ───
-  const footerY = H - 20 * S;
-  const footerGrad = ctx.createLinearGradient(rightX, footerY, W, H);
-  footerGrad.addColorStop(0, "#0A1F44");
-  footerGrad.addColorStop(1, "#050E22");
-  ctx.fillStyle = footerGrad;
-  ctx.fillRect(rightX, footerY, rightW, 20 * S);
+  // ═══ 4. DECORATIVE GOLD DIVIDER ═══
+  const divY = photoY + photoH;
+  const divH = 15 * S;
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(0, divY, W, divH);
+
+  // Gold line with center dot
+  const lineY = divY + divH / 2;
+  ctx.fillStyle = "#C9A14A";
+  ctx.fillRect(W / 2 - 30 * S, lineY - 0.5 * S, 25 * S, 1 * S);
+  ctx.fillRect(W / 2 + 5 * S, lineY - 0.5 * S, 25 * S, 1 * S);
+  ctx.beginPath();
+  ctx.arc(W / 2, lineY, 2 * S, 0, Math.PI * 2);
+  ctx.fill();
+
+  // ═══ 5. QR CODE SECTION (navy gradient) ═══
+  const qrY = divY + divH;
+  const qrH = 80 * S;
+  const qrGrad = ctx.createLinearGradient(0, qrY, W, qrY + qrH);
+  qrGrad.addColorStop(0, "#0A1F44");
+  qrGrad.addColorStop(1, "#050E22");
+  ctx.fillStyle = qrGrad;
+  ctx.fillRect(0, qrY, W, qrH);
+
+  // "SCAN FOR MORE DETAILS" text
+  ctx.fillStyle = "#C9A14A";
+  ctx.font = `bold ${9 * S}px Arial, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  ctx.fillText("SCAN FOR MORE DETAILS", W / 2, qrY + 8 * S);
+
+  // QR code on white panel with shadow
+  const qrSize = 42 * S;
+  const qrX = (W - qrSize) / 2;
+  const qrYPos = qrY + 20 * S;
+  ctx.shadowColor = "rgba(0,0,0,0.3)";
+  ctx.shadowBlur = 8 * S;
+  ctx.shadowOffsetY = 3 * S;
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(qrX, qrYPos, qrSize, qrSize);
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  if (qrCanvas) {
+    ctx.drawImage(qrCanvas, qrX + 3 * S, qrYPos + 3 * S, qrSize - 6 * S, qrSize - 6 * S);
+  }
+
+  // Subtext
+  ctx.fillStyle = "rgba(255,255,255,0.6)";
+  ctx.font = `${6 * S}px Arial, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  ctx.fillText("Scan to view full product details", W / 2, qrYPos + qrSize + 5 * S);
+
+  // ═══ 6. FOOTER (dark navy) ═══
+  const footerY = qrY + qrH;
+  ctx.fillStyle = "#050E22";
+  ctx.fillRect(0, footerY, W, H - footerY);
 
   // Phone
-  ctx.fillStyle = "#D4A857";
+  ctx.fillStyle = "#C9A14A";
   ctx.font = `bold ${5 * S}px Arial, sans-serif`;
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
-  ctx.fillText("PHONE", rightX + 8 * S, footerY + 3 * S);
+  ctx.fillText("PHONE", 15 * S, footerY + 6 * S);
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = `bold ${8 * S}px Arial, sans-serif`;
-  ctx.fillText(PHONE_DISPLAY, rightX + 8 * S, footerY + 8 * S);
+  ctx.font = `bold ${9 * S}px Arial, sans-serif`;
+  ctx.fillText(PHONE_DISPLAY, 15 * S, footerY + 12 * S);
 
   // Email (center)
-  ctx.fillStyle = "#D4A857";
+  ctx.fillStyle = "#C9A14A";
   ctx.font = `bold ${5 * S}px Arial, sans-serif`;
   ctx.textAlign = "center";
-  ctx.fillText("EMAIL", rightX + rightW * 0.5, footerY + 3 * S);
-  ctx.fillStyle = "#FFFFFF";
-  ctx.font = `${6 * S}px Arial, sans-serif`;
-  ctx.fillText(EMAIL, rightX + rightW * 0.5, footerY + 8 * S);
+  ctx.fillText("EMAIL", W / 2, footerY + 6 * S);
+  ctx.fillStyle = "rgba(255,255,255,0.8)";
+  ctx.font = `${7 * S}px Arial, sans-serif`;
+  ctx.fillText(EMAIL, W / 2, footerY + 12 * S);
 
   // Website (right)
-  ctx.fillStyle = "#D4A857";
+  ctx.fillStyle = "#C9A14A";
   ctx.font = `bold ${5 * S}px Arial, sans-serif`;
   ctx.textAlign = "right";
-  ctx.fillText("WEBSITE", W - 8 * S, footerY + 3 * S);
-  ctx.fillStyle = "#D4A857";
-  ctx.font = `bold ${7 * S}px Arial, sans-serif`;
-  ctx.fillText("vke-vidhi.com", W - 8 * S, footerY + 8 * S);
+  ctx.fillText("WEBSITE", W - 15 * S, footerY + 6 * S);
+  ctx.fillStyle = "#C9A14A";
+  ctx.font = `bold ${8 * S}px Arial, sans-serif`;
+  ctx.fillText("vke-vidhi.com", W - 15 * S, footerY + 12 * S);
 
   return canvas;
 }
